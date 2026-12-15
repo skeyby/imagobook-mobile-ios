@@ -1,0 +1,204 @@
+import OpenBookCore
+import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
+
+struct PhotoCarouselView: View {
+    let photos: [Media]
+    @State private var selectedPageIndex = 0
+    @State private var loadedAspectRatios: [String: CGFloat] = [:]
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var selectedIndex: Int { min(selectedPageIndex, max(0, photos.count - 1)) }
+    private var selection: Binding<Int> {
+        Binding(get: { selectedIndex }, set: { index in
+            guard photos.indices.contains(index) else { return }
+            selectedPageIndex = index
+        })
+    }
+
+    private var aspectRatio: CGFloat {
+        guard !photos.isEmpty else { return 1 }
+        let photo = photos[selectedIndex]
+        if let ratio = loadedAspectRatios[photo.id] { return ratio }
+        guard let width = photo.mediaWidth, let height = photo.mediaHeight, width > 0, height > 0 else { return 1 }
+        return CGFloat(width) / CGFloat(height)
+    }
+
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack(alignment: .bottom) {
+                if photos.count == 1, let photo = photos.first {
+                    page(photo, size: geometry.size)
+                } else if photos.count > 1 {
+                    #if os(iOS)
+                    TabView(selection: selection) {
+                        ForEach(photos.indices, id: \.self) { index in
+                            page(photos[index], size: geometry.size)
+                                .tag(index)
+                        }
+                    }
+                    .tabViewStyle(.page(indexDisplayMode: .never))
+                    #else
+                    MacPhotoPager(count: photos.count, selection: selection) { index in
+                        page(photos[index], size: geometry.size)
+                    }
+                    #endif
+                }
+
+                if photos.count > 1 {
+                    HStack(spacing: 16) {
+                        Button { move(-1) } label: { Image(systemName: "chevron.left") }
+                            .disabled(selectedIndex == 0)
+                            .accessibilityLabel("Foto precedente")
+                        Text("\(selectedIndex + 1) / \(photos.count)")
+                            .monospacedDigit()
+                            .accessibilityLabel("Foto \(selectedIndex + 1) di \(photos.count)")
+                        Button { move(1) } label: { Image(systemName: "chevron.right") }
+                            .disabled(selectedIndex == photos.count - 1)
+                            .accessibilityLabel("Foto successiva")
+                    }
+                    .font(.subheadline.bold())
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, 16).padding(.vertical, 10)
+                    .background(.regularMaterial, in: Capsule())
+                    .padding(12)
+                }
+            }
+        }
+        .aspectRatio(aspectRatio, contentMode: .fit)
+        .frame(maxWidth: .infinity)
+        .onChange(of: photos.map(\.id)) { previous, current in
+            let selectedID = previous.indices.contains(selectedPageIndex) ? previous[selectedPageIndex] : nil
+            selectedPageIndex = selectedID.flatMap { current.firstIndex(of: $0) } ?? 0
+            loadedAspectRatios = loadedAspectRatios.filter { current.contains($0.key) }
+        }
+    }
+
+    private func page(_ photo: Media, size: CGSize) -> some View {
+        RemotePhotoView(photo: photo, width: size.width) { ratio in
+            guard ratio.isFinite, ratio > 0,
+                  abs((loadedAspectRatios[photo.id] ?? 0) - ratio) > 0.00001 else { return }
+            loadedAspectRatios[photo.id] = ratio
+        }
+        .frame(width: size.width, height: size.height, alignment: .top)
+        .clipped()
+    }
+
+    private func move(_ offset: Int) {
+        let index = selectedIndex + offset
+        guard photos.indices.contains(index) else { return }
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
+            selectedPageIndex = index
+        }
+    }
+}
+
+#if os(macOS)
+/// Native paging owns trackpad transitions and reports the committed page back
+/// to the same selection used by the arrows and counter.
+private struct MacPhotoPager<Page: View>: NSViewControllerRepresentable {
+    let count: Int
+    @Binding var selection: Int
+    let page: (Int) -> Page
+
+    func makeCoordinator() -> Coordinator { Coordinator(parent: self) }
+
+    func makeNSViewController(context: Context) -> NSPageController {
+        let controller = NSPageController()
+        controller.view = NSView()
+        controller.delegate = context.coordinator
+        controller.transitionStyle = .horizontalStrip
+        controller.arrangedObjects = Array(0..<count)
+        controller.selectedIndex = selection
+        return controller
+    }
+
+    func updateNSViewController(_ controller: NSPageController, context: Context) {
+        context.coordinator.parent = self
+        if controller.arrangedObjects.count != count {
+            controller.arrangedObjects = Array(0..<count)
+        }
+        for (index, host) in context.coordinator.hosts where index < count {
+            host.rootView = page(index)
+        }
+        if controller.selectedIndex != selection { controller.selectedIndex = selection }
+    }
+
+    @MainActor final class Coordinator: NSObject, NSPageControllerDelegate {
+        var parent: MacPhotoPager
+        var hosts: [Int: NSHostingController<Page>] = [:]
+
+        init(parent: MacPhotoPager) { self.parent = parent }
+
+        func pageController(_ pageController: NSPageController, identifierFor object: Any) -> NSPageController.ObjectIdentifier {
+            String(object as! Int)
+        }
+
+        func pageController(_ pageController: NSPageController, viewControllerForIdentifier identifier: NSPageController.ObjectIdentifier) -> NSViewController {
+            let index = Int(identifier)!
+            let host = NSHostingController(rootView: parent.page(index))
+            hosts[index] = host
+            return host
+        }
+
+        func pageController(_ pageController: NSPageController, didTransitionTo object: Any) {
+            let index = object as! Int
+            if parent.selection != index { parent.selection = index }
+        }
+
+        func pageControllerDidEndLiveTransition(_ pageController: NSPageController) {
+            pageController.completeTransition()
+        }
+    }
+}
+#endif
+
+private struct RemotePhotoView: View {
+    let photo: Media
+    let width: CGFloat
+    let onAspectRatio: (CGFloat) -> Void
+    @State private var retry = 0
+
+    var body: some View {
+        AsyncImage(url: photo.mediaPreviewUrl) { phase in
+            switch phase {
+            case .success(let image):
+                FullWidthPhoto(image: image, width: width, onAspectRatio: onAspectRatio)
+                    .accessibilityLabel(photo.mediaAltText.flatMap { $0.isEmpty ? nil : $0 } ?? "Fotografia")
+            case .failure:
+                VStack(spacing: 12) {
+                    Label("Foto non disponibile", systemImage: "photo")
+                    Button("Riprova") { retry += 1 }.buttonStyle(.bordered)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            default:
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .id(retry)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background(.quaternary)
+    }
+}
+
+/// Measure the displayed image at the available width, without constraining its
+/// natural height to the carousel's provisional frame or optional API dimensions.
+struct FullWidthPhoto: View {
+    let image: Image
+    let width: CGFloat
+    let onAspectRatio: (CGFloat) -> Void
+
+    var body: some View {
+        image.resizable().scaledToFit()
+            .frame(width: width)
+            .fixedSize(horizontal: false, vertical: true)
+            .onGeometryChange(for: CGFloat.self) { geometry in
+                geometry.size.height
+            } action: { height in
+                guard width > 0, height > 0 else { return }
+                onAspectRatio(width / height)
+            }
+    }
+}

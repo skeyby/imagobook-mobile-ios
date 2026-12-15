@@ -1,0 +1,197 @@
+import Foundation
+import Testing
+@testable import OpenBookCore
+
+private func fixturePosts() throws -> [[String: Any]] {
+    let url = Bundle.module.url(forResource: "posts-timeline", withExtension: "json", subdirectory: "Fixtures")!
+    return try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as! [[String: Any]]
+}
+
+private func postObject(_ number: Int, images: Bool) throws -> [String: Any] {
+    var post = try fixturePosts()[0]
+    post["postId"] = String(format: "01900000-0000-7000-8000-%012d", number)
+    post["postAttachments"] = images ? [
+        ["mediaId": "01900000-0000-7000-8000-000000000101", "mediaUrl": "https://media.example/photo.jpg",
+         "mediaPreviewUrl": "https://media.example/preview.jpg", "mediaMimeType": "image/jpeg",
+         "mediaWidth": 1200, "mediaHeight": 800, "mediaAltText": "Una fotografia"]
+    ] : []
+    return post
+}
+
+private let boundary = "2026-12-15T10:00:00.123456+02:00"
+private func nextPage(_ number: Int) throws -> URL {
+    try Instance("https://example.org").url("/rest/v1/posts", query: [
+        .init(name: "engine", value: "timeline"), .init(name: "sort", value: "postTimelineAt"),
+        .init(name: "direction", value: "desc"), .init(name: "limit", value: "20"),
+        .init(name: "after", value: String(format: "01900000-0000-7000-8000-%012d", number)),
+        .init(name: "afterAt", value: boundary)
+    ])
+}
+
+private final class TimelineProtocol: URLProtocol, @unchecked Sendable {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        do {
+            let scenario = request.value(forHTTPHeaderField: "X-Scenario") ?? "photos"
+            let query = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)!.queryItems ?? []
+            let value: (String) -> String? = { name in query.first { $0.name == name }?.value }
+            guard request.url?.path == "/rest/v1/posts", request.url?.host == "example.org",
+                  request.value(forHTTPHeaderField: "Authorization") == "Bearer test-token",
+                  value("engine") == "timeline", value("sort") == "postTimelineAt", value("direction") == "desc",
+                  value("limit") == "20", value("after") == nil || value("afterAt") == boundary else {
+                throw OpenBookError.message("Unexpected timeline request")
+            }
+            let hasCursor = value("after") != nil
+            var status = 200
+            var posts: [[String: Any]]
+            var headers = ["Content-Type": "application/json"]
+            if scenario == "longFeed" {
+                let cursor = value("after")
+                if cursor == nil {
+                    posts = [try postObject(1, images: true), try postObject(2, images: true)]
+                    headers["Link"] = "<\(try nextPage(2))>; rel=\"next\""
+                } else if cursor == (try postObject(2, images: true))["postId"] as? String {
+                    posts = [try postObject(3, images: false), try postObject(4, images: false)]
+                    headers["Link"] = "<\(try nextPage(4))>; rel=\"next\""
+                } else if cursor == (try postObject(4, images: false))["postId"] as? String {
+                    posts = [try postObject(5, images: true)]
+                    headers["Link"] = "<\(try nextPage(5))>; rel=\"next\""
+                } else {
+                    posts = [try postObject(6, images: true)]
+                }
+            } else if scenario == "empty" {
+                posts = []
+                // Empty server pages must stop even if the server supplies a next link.
+                headers["Link"] = "<\(try nextPage(1))>; rel=\"next\""
+            } else if scenario == "error" && hasCursor {
+                status = 503; posts = []
+            } else if scenario == "invalidCursor" && hasCursor {
+                status = 422; posts = []
+            } else if !hasCursor {
+                posts = [try postObject(1, images: scenario != "skip")]
+                headers["Link"] = "<\(try nextPage(1))>; rel=\"next\""
+            } else {
+                posts = [try postObject(2, images: true), try postObject(2, images: true)]
+                if scenario == "repeat" { headers["Link"] = "<\(try nextPage(1))>; rel=\"next\"" }
+            }
+            let data = try JSONSerialization.data(withJSONObject: status == 200 ? posts : [])
+            client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: headers)!, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: data)
+            client?.urlProtocolDidFinishLoading(self)
+        } catch { client?.urlProtocol(self, didFailWithError: error) }
+    }
+    override func stopLoading() { }
+}
+
+@MainActor @Suite struct PhotoFeedTests {
+    private func credentials() throws -> Credentials {
+        let token = try JSONDecoder().decode(TokenResponse.self, from: Data(#"{"access_token":"test-token","token_type":"Bearer","expires_in":3600}"#.utf8))
+        return try Credentials(instance: Instance("https://example.org"), clientID: "test-client", token: token)
+    }
+
+    private func api(_ scenario: String = "photos") -> APIClient {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [TimelineProtocol.self]
+        configuration.httpAdditionalHeaders = ["X-Scenario": scenario]
+        return APIClient(session: URLSession(configuration: configuration))
+    }
+
+    @Test func skipsNonPhotoPageAndKeepsServerOrderAndDeduplication() async throws {
+        let feed = PhotoFeed(api: api("skip"))
+        let auth = try credentials()
+        await feed.load(reset: true) { auth }
+        #expect(feed.errorMessage == nil)
+        #expect(feed.timeline.posts.count == 2)
+        #expect(feed.posts.map(\.id) == [String(format: "01900000-0000-7000-8000-%012d", 2)])
+        #expect(!feed.timeline.hasNext)
+    }
+
+    @Test func keepsOriginalContinuationAndAppendsNextPhotos() async throws {
+        let feed = PhotoFeed(api: api())
+        let auth = try credentials()
+        await feed.load(reset: true) { auth }
+        #expect(feed.posts.count == 1)
+        #expect(feed.timeline.nextPage == (try nextPage(1)))
+        await feed.load(reset: false) { auth }
+        #expect(feed.posts.count == 2)
+        #expect(!feed.timeline.hasNext)
+    }
+
+    @Test func continuesPastNonPhotoPagesAfterAnAlreadyVisiblePage() async throws {
+        let feed = PhotoFeed(api: api("longFeed"))
+        let auth = try credentials()
+        await feed.load(reset: true) { auth }
+        #expect(feed.posts.count == 2)
+        #expect(feed.timeline.nextPage == (try nextPage(2)))
+        await feed.load(reset: false) { auth }
+        #expect(feed.posts.map(\.id) == [1, 2, 5].map { String(format: "01900000-0000-7000-8000-%012d", $0) })
+        #expect(feed.timeline.nextPage == (try nextPage(5)))
+        await feed.load(reset: false) { auth }
+        #expect(feed.posts.count == 4)
+        #expect(feed.timeline.posts.count == 6)
+        #expect(!feed.timeline.hasNext)
+        #expect(feed.errorMessage == nil)
+    }
+
+    @Test(arguments: ["empty", "repeat"]) func emptyPagesAndRepeatedCursorsStop(scenario: String) async throws {
+        let feed = PhotoFeed(api: api(scenario))
+        let auth = try credentials()
+        await feed.load(reset: true) { auth }
+        if feed.timeline.hasNext { await feed.load(reset: false) { auth } }
+        #expect(!feed.timeline.hasNext)
+        #expect(feed.errorMessage == nil)
+    }
+
+    @Test(arguments: ["error", "invalidCursor"]) func paginationErrorsPreservePhotosAndAllowExplicitRecovery(scenario: String) async throws {
+        let feed = PhotoFeed(api: api(scenario))
+        let auth = try credentials()
+        await feed.load(reset: true) { auth }
+        await feed.load(reset: false) { auth }
+        #expect(feed.posts.count == 1)
+        #expect(feed.errorMessage != nil)
+        #expect(feed.needsRestart == (scenario == "invalidCursor"))
+        if feed.needsRestart {
+            await feed.retry { auth }
+            #expect(feed.errorMessage == nil)
+            #expect(feed.posts.count == 1)
+        }
+    }
+
+    @Test func refusesUntrustedPaginationBeforeSendingCredentials() async throws {
+        let client = api()
+        let auth = try credentials()
+        let valid = try nextPage(1).absoluteString
+        for unsafe in [valid.replacingOccurrences(of: "example.org", with: "other.example"),
+                       valid.replacingOccurrences(of: "engine=timeline", with: "engine=world"),
+                       valid.replacingOccurrences(of: "/rest/v1/posts", with: "/oauth/token"),
+                       valid + "&engine=timeline"] {
+            await #expect(throws: (any Error).self) {
+                _ = try await client.timeline(nextPage: URL(string: unsafe)!, credentials: auth)
+            }
+        }
+    }
+
+    @Test func filtersAttachmentsByMediaTypeAndPreservesMixedPost() throws {
+        var object = try postObject(1, images: true)
+        var media = object["postAttachments"] as! [[String: Any]]
+        var video = media[0]; video["mediaMimeType"] = "video/mp4"; video["mediaId"] = "video"
+        var second = media[0]; second["mediaMimeType"] = "image/png"; second["mediaId"] = "second"
+        media.append(video); media.append(second)
+        object["postAttachments"] = media
+        let post = try JSONDecoder().decode(Post.self, from: JSONSerialization.data(withJSONObject: object))
+        #expect(post.photos.map(\.id) == [media[0]["mediaId"] as! String, "second"])
+        #expect(post.postAttachments?.count == 3)
+    }
+
+    @Test func cancelledReadCannotPublishResults() async throws {
+        let feed = PhotoFeed(api: api())
+        let auth = try credentials()
+        let task = Task { await feed.load(reset: true) { auth } }
+        task.cancel()
+        await task.value
+        #expect(!feed.timeline.hasLoaded)
+        #expect(feed.posts.isEmpty)
+        #expect(feed.errorMessage == nil)
+    }
+}
