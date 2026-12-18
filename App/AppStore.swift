@@ -10,6 +10,8 @@ final class AppStore: ObservableObject {
     @Published private(set) var requiresReauthentication = false
     @Published var errorMessage: String?
     let api: APIClient
+    let likes: PostLikes
+    let account: PersonProfile
     private var sessionGeneration = 0
     var sessionRevision: Int { sessionGeneration }
     private let keychain = KeychainStore()
@@ -18,6 +20,8 @@ final class AppStore: ObservableObject {
 
     init(api: APIClient = APIClient()) {
         self.api = api
+        likes = PostLikes(api: api)
+        account = PersonProfile(source: .currentAccount, api: api)
         do { credentials = try keychain.load() }
         catch { errorMessage = error.localizedDescription }
     }
@@ -50,6 +54,8 @@ final class AppStore: ObservableObject {
             let credentials = try Credentials(instance: instance, clientID: clientID, token: token)
             try keychain.save(credentials)
             renewal.reset()
+            likes.reset()
+            account.reset()
             requiresReauthentication = false
             sessionGeneration += 1
             self.credentials = credentials
@@ -65,10 +71,26 @@ final class AppStore: ObservableObject {
         do {
             try keychain.clear()
             renewal.reset()
+            likes.reset()
+            account.reset()
             requiresReauthentication = false
             sessionGeneration += 1
             credentials = nil
         } catch { errorMessage = error.localizedDescription }
+    }
+
+    func loadPhotos(_ feed: PhotoFeed, reset: Bool) async {
+        let revision = likes.revision
+        if let posts = await feed.load(reset: reset, credentials: authorizedCredentials) {
+            likes.ingest(posts, ifRevision: revision)
+        }
+    }
+
+    func retryPhotos(_ feed: PhotoFeed) async {
+        let revision = likes.revision
+        if let posts = await feed.retry(credentials: authorizedCredentials) {
+            likes.ingest(posts, ifRevision: revision)
+        }
     }
 
     func authorizedCredentials() async throws -> Credentials {

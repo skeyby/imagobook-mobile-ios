@@ -23,6 +23,41 @@ Documento di lavoro del 15 dicembre 2026. Le proposte generali restano da discut
 - Dettaglio al tocco della foto, descrizione, commenti e interazioni sono rinviati al giro successivo; il prototipo non presenta un'azione di dettaglio ancora vuota.
 - Nessuna pubblicazione, ricerca, griglia profilo, collezione o notifica in questo giro.
 
+## Estensione concordata: autore e Mi piace
+
+- Overlay in basso a sinistra con foto profilo e nome dell'autore originale, su materiale traslucido leggibile rispetto alla fotografia e al tema.
+- Cuore rosso minimale in basso a destra solo quando il post ha già un Mi piace dell'utente corrente.
+- Doppio tocco/clic su una fotografia per mettere o togliere Mi piace. Nei post multifoto il like appartiene al post e resta coerente passando da un'immagine all'altra.
+- Swipe e frecce mantengono la navigazione del carosello. Stato confermato dal server e nessun reinvio automatico dopo errori o esiti incerti.
+- Questa estensione non introduce ancora il dettaglio della foto o altre interazioni social.
+
+## Estensione concordata: profilo minimale
+
+- Tocco/clic su avatar o nome nell'overlay per aprire il profilo dell'autore originale.
+- Nome visualizzato come titolo della pagina, al posto di «Profilo», sia per gli altri utenti sia per il proprio account. La testata sotto il titolo contiene foto profilo, nick e subito la biografia, senza ripetere il nome, copertina o campi aggiuntivi.
+- Sotto la testata, fotografie srotolate verticalmente come nella Home, senza griglia. Stesso codice per filtro client-side, scroll infinito, caroselli, content warning, overlay e doppio tocco/clic per i Mi piace.
+- Stato dei like condiviso tra Home e profili; ritorno indietro conservando la posizione e la foto selezionata del carosello di origine.
+- La sorgente REST del profilo comprende i post e i rilanci previsti dal contratto. L'overlay identifica sempre l'autore originale. Per profili remoti la lista è una vista parziale dei contenuti noti all'istanza.
+- Dettaglio fotografico, commenti, follow e pubblicazione rimangono fuori da questa estensione.
+
+## Estensione concordata: account nel menu
+
+- In alto a destra, avatar dell'utente autenticato al posto dell'icona generica; l'icona rimane come fallback se la foto non è disponibile.
+- Nel menu, prima di Aggiorna, avatar e nome visualizzato selezionabili per aprire il proprio profilo. Il nome utente è solo il fallback se manca un nome visualizzato. Schermata, galleria e interazioni sono le stesse dei profili altrui.
+- Il menu è un popover ancorato all'avatar, dimensionato sul contenuto entro la larghezza disponibile. Il nome rimane su una riga; nomi che superano lo spazio dello schermo vengono abbreviati con i puntini.
+- L'identità proviene da `/me`; eventuali errori hanno un nuovo tentativo esplicito e non vengono interpretati come un account senza profilo.
+
+## Estensione concordata: Content Warning
+
+I post protetti mostrano la prima anteprima fortemente sfocata, con il testo dell'avviso e l'invito a toccare/cliccare al centro. L'intero riquadro apre le foto. Prima della conferma si carica solo quella prima anteprima, sempre sfocata; carosello, altre immagini e interazioni vengono creati dopo. La stessa presentazione vale in Home e nei profili. Se il post cambia avviso o allegati si torna alla copertura; se anteprima o testo mancano rimane un avviso generico utilizzabile.
+
+## Estensione concordata: testata a scomparsa
+
+- Titolo della Home abbreviato in «Imago».
+- Scorrendo verso i contenuti successivi la barra del titolo scorre via; invertendo la direzione riappare, anche prima di tornare in cima.
+- Avatar e menu rimangono flottanti in alto a destra, indipendenti dalla barra, e utilizzabili anche nei profili.
+- Lo svelamento della barra non cambia dimensioni o posizione del contenitore del feed. I rimbalzi ai bordi e le piccole oscillazioni non devono farla lampeggiare.
+
 ## Direzione tecnica iniziale
 
 Le [linee guida](../AGENTS.md) riprendono SwiftUI, Swift 6 e i target minimi iOS 17/macOS 14 dalla gemella. Sono una base iniziale, modificabile se emergeranno esigenze diverse durante la progettazione.
@@ -59,9 +94,9 @@ Fonte verificata: [`openapi.json`](https://github.com/skeyby/openbook/blob/main/
 
 ## Esperienza confermata e proposte di layout
 
-- **Home:** nel primo prototipo è una striscia verticale continua di sole fotografie e caroselli, senza scritte sopra o sotto. Autore, contesto, didascalia e conversazione appartengono al futuro dettaglio. Conservare posizione del feed e pagina del carosello tornando dal dettaglio.
+- **Home:** striscia verticale continua di fotografie e caroselli, senza intestazioni sopra o sotto. Le estensioni confermate aggiungono autore e cuore in overlay. Contesto completo, didascalia e conversazione appartengono al futuro dettaglio. Conservare posizione del feed e pagina del carosello tornando da un profilo o dal futuro dettaglio.
 - **Dettaglio foto/post:** immagine o carosello, didascalia completa e conversazione. Caricare i commenti quando si entra nel dettaglio, mantenendo il post come unità delle interazioni anche se contiene più foto.
-- **Profilo:** proposta di testata essenziale e griglia dei post con immagini, filtrati localmente. Aprire un elemento porta al post completo e ai suoi commenti, mantenendo il punto di partenza. Stabilire come rappresentare i rilanci.
+- **Profilo:** testata e lista verticale fotografica confermate nell’estensione sopra. Una griglia e l’apertura del dettaglio con commenti restano proposte future.
 - **Creazione:** selezione di una o più immagini, riordino, descrizioni alternative, didascalia e visibilità. Il numero massimo segue l'istanza. Ritaglio, filtri e altri strumenti di editing non sono ancora decisi.
 - **Scoperta:** ricerca persone e navigazione per hashtag come base possibile. Un'eventuale griglia Mondo deve spiegare quale insieme di contenuti rappresenta.
 - **Attività e salvati:** notifiche e collezioni sono candidati supportati dalle API; decidere la priorità rispetto al primo percorso completo.
@@ -71,11 +106,11 @@ La navigazione parte dal canovaccio di OpenBook Mobile. La disposizione dei coma
 
 ## Decisioni da discutere
 
-1. **Rilanci:** compaiono nella Home? La griglia profilo rappresenta solo fotografie dell'autore o anche fotografie rilanciate? L'autore originale deve restare riconoscibile.
+1. **Rilanci:** Home e lista profilo seguono attualmente le rispettive sorgenti REST, inclusi i rilanci previsti dal contratto, mantenendo riconoscibile l’autore originale. Resta da decidere la presentazione del contesto di rilancio nel futuro dettaglio o in eventuali griglie.
 2. **Media diversi dalle foto:** come rappresentare gli allegati non fotografici dei post misti? Come aprire un post senza immagini raggiunto da notifiche o commenti? Queste destinazioni sono distinte dai feed filtrati. Separare le scelte di lettura dalla possibilità di creare video/audio nella prima versione.
 3. **Rapporti e ritaglio:** griglia quadrata o rettangolare? Nel feed rapporto originale o altezza limitata? L'apertura deve comunque permettere di vedere l'immagine completa. Nessuna trasformazione distruttiva implicita sugli originali.
 4. **Accesso alle istanze:** scelta libera dell'istanza come nella gemella, oppure un'istanza proposta inizialmente con possibilità di cambiarla? Il modello multi-account non è ancora deciso.
-5. **Perimetro iniziale:** quali interazioni servono al primo rilascio? Like/commenti/follow sono una proposta di base; salvati, notifiche, rilanci e geotag possono essere ordinati per priorità. Definire anche quali azioni e contatori compaiono nel feed e quali solo nel dettaglio.
+5. **Perimetro iniziale:** i Mi piace sono confermati nelle estensioni sopra. Commenti/follow restano da discutere; salvati, notifiche, rilanci e geotag possono essere ordinati per priorità. Definire anche quali altre azioni e contatori compaiono nel feed e quali solo nel dettaglio.
 6. **Identità visiva:** marchio, icona, colori e tono dell'interfaccia. Italiano come lingua iniziale, seguendo la gemella; localizzazioni ulteriori da valutare.
 
 ## Sequenza proposta per il lavoro

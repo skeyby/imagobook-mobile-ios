@@ -7,12 +7,24 @@ Contratto di riferimento: `../openbook/docs/api/openapi.json` dalla radice del r
 | `POST /oauth/register` | Registrazione pubblica per istanza, nome ImagoBook e callback dedicata; nessun client secret. |
 | `/oauth/authorize` | Browser di sistema, Authorization Code, scope `api`, PKCE S256 e state casuale. Il percorso è descritto nello schema di sicurezza. |
 | `POST /oauth/token` | Scambio del codice e rinnovo serializzato; errori OAuth definitivi richiedono nuovo accesso. |
+| `GET /rest/v1/me` | Identità dell'account autenticato dal contenitore `myPerson`: avatar nel menu e collegamento al proprio profilo. Nessuna identità dedotta dalla timeline. Risposta `200` con identificativo valido; errori mostrati nel menu con retry esplicito. |
 | `GET /rest/v1/posts` | Solo timeline personale, non Mondo e non `/me/posts`. `Link rel=next` validato e seguito senza ricostruire timestamp/cursori. Nessun filtro aggiunto al server. |
+| `GET /rest/v1/persons/{personId}` | Profilo aperto dall'autore: avatar, nick, nome e biografia. Verifica dell'identità restituita; copertina e campi aggiuntivi non sono visualizzati né caricati come media. |
+| `GET /rest/v1/persons/{personId}/posts` | Galleria verticale dello stesso profilo, `sort=postTimelineAt`, `direction=desc`, senza `engine` o `limit`. Riusa filtro fotografico e paginazione della Home, validando origine, percorso del profilo e parametri di continuazione. |
+| `PUT /rest/v1/posts/{postId}/like` | Aggiunge Mi piace; successo solo con `201` o `204`, senza corpo richiesta/risposta. |
+| `DELETE /rest/v1/posts/{postId}/like` | Rimuove Mi piace; successo solo con `204`, incluso like già assente. `404` rimane un errore. |
+| `GET /rest/v1/posts/{postId}` | Rilegge stato e conteggi dopo una reazione o su recupero esplicito, con `200` e verifica dell'identità del post restituito. Non apre ancora una schermata di dettaglio. |
 
 Durante il login, `invalid_client` invalida la registrazione pubblica salvata per quell'istanza e permette una nuova registrazione al prossimo tentativo esplicito. Per gli errori nella callback, destinazione e state vengono verificati prima di applicare questa invalidazione.
 
 I post sono filtrati localmente per allegati immagine. Le dimensioni e le descrizioni alternative possono mancare; i post misti restano nel modello, mentre il carosello attuale mostra solo immagini. L'ordine degli allegati immagine è quello del server. I rilanci conservano autore originale e contesto distinti.
 
+Per `postCW=true`, il client usa `postCWText` nell'avviso e carica soltanto il `mediaPreviewUrl` della prima immagine per mostrarlo fortemente sfocato. Il contratto consente che questo URL coincida con `mediaUrl`: la sfocatura è applicata dal client alla rappresentazione visiva del file ricevuto. La conferma rende disponibili carosello e altri allegati; la preview non riceve credenziali API. Nessun endpoint o filtro server aggiuntivo è richiesto.
+
 Nessuna richiesta condizionale o cache di risposte private persistente. Le letture richiedono una sessione attiva; errori non sono interpretati come feed vuoto. Pagine server vuote e continuazioni ripetute terminano la lettura; una pagina senza immagini non la termina. `422` sulla paginazione permette di ripartire dall'inizio.
 
-Le altre operazioni del contratto non sono integrate. Non sono eseguite richieste per dettagli, commenti, profili, metadati istanza o interazioni in questo giro.
+Il cuore usa `postMyInteractions.postLiked`. Le scritture sono serializzate per post, senza retry automatici né contatori ottimistici. Una risposta valida conferma il nuovo stato anche se la rilettura fallisce; errori di rete/5xx o successi inattesi richiedono una rilettura prima di un altro toggle. La rilettura non reinvia la scrittura. Risposte del feed iniziate prima di una reazione o di un suo esito incerto non possono sovrascriverne lo stato più recente.
+
+Il feed del profilo conserva il cursore composito `after`/`afterAt`, inclusi precisione e fuso orario originali. Comprende anche rilanci: l'overlay continua a riferirsi all'autore originale. Per profili remoti i post sono quelli noti all'istanza, una vista parziale e non un archivio remoto completo. Metadati del profilo e lista hanno caricamenti, errori e retry distinti; `401`, `403` e `404` rimuovono i dati non più disponibili.
+
+Le altre operazioni del contratto non sono integrate. Non sono eseguite richieste per commenti, metadati istanza o altre interazioni in questo giro. L'overlay autore usa il riferimento già presente nel post: il profilo completo si legge solo quando viene aperto. Gli URL di avatar e fotografie non ricevono credenziali API.

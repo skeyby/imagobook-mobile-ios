@@ -1,108 +1,142 @@
 import OpenBookCore
+import Observation
 import SwiftUI
 
 struct PhotoTimelineView: View {
     @EnvironmentObject private var store: AppStore
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.pixelLength) private var pixelLength
     @State private var feed: PhotoFeed
+    @State private var path: [String] = []
+    @State private var showsAccount = false
+    @State private var availableWidth: CGFloat = 360
+    @State private var header = ScrollHeaderState()
+    @ScaledMetric(relativeTo: .headline) private var headerHeight = 54
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.pixelLength) private var pixelLength
     let instanceHost: String
 
-    init(instanceHost: String, feed: PhotoFeed = PhotoFeed()) {
+    init(instanceHost: String, api: APIClient) {
         self.instanceHost = instanceHost
-        _feed = State(initialValue: feed)
+        _feed = State(initialValue: PhotoFeed(api: api))
     }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                LazyVStack(spacing: 3 * pixelLength) {
-                    ForEach(feed.posts) { post in
-                        PhotoPostView(post: post)
-                            .task(id: feed.timeline.nextPage) {
-                                guard post.id == feed.posts.last?.id else { return }
-                                await feed.load(reset: false, credentials: store.authorizedCredentials)
-                            }
-                    }
-                    if let error = feed.errorMessage {
-                        VStack(spacing: 12) {
-                            Text(error).foregroundStyle(.secondary)
-                            Button(feed.needsRestart ? "Ricarica dall’inizio" : "Riprova") {
-                                Task { await feed.retry(credentials: store.authorizedCredentials) }
-                            }
-                            .buttonStyle(.bordered)
-                        }
-                        .padding(24)
-                    } else if feed.timeline.hasLoaded && feed.posts.isEmpty && !feed.isLoading {
-                        ContentUnavailableView("Nessuna foto nella tua timeline", systemImage: "photo", description: Text("I post con immagini appariranno qui."))
-                            .padding(.vertical, 40)
-                    }
-                    if feed.isLoading {
-                        ProgressView("Caricamento…").padding(24)
-                    }
-                }
-                .frame(maxWidth: .infinity)
+        NavigationStack(path: $path) {
+            PhotoPostList(feed: feed, emptyTitle: "Nessuna foto nella tua timeline", onOpenProfile: openProfile,
+                          onScrollOffsetChange: header.update) {
+                Color.clear.frame(height: headerHeight).accessibilityHidden(true)
             }
-            .background(colorScheme == .dark ? Color.black : Color.white)
-            .refreshable { await feed.load(reset: true, credentials: store.authorizedCredentials) }
-            .navigationTitle("ImagoBook")
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar {
-                ToolbarItem(placement: .primaryAction) {
-                    Menu {
-                        Text(instanceHost)
-                        Button("Aggiorna", systemImage: "arrow.clockwise") {
-                            Task { await feed.load(reset: true, credentials: store.authorizedCredentials) }
+                .overlay(alignment: .top) {
+                    ZStack {
+                        if header.isVisible {
+                            Text("Imago")
+                                .font(.headline)
+                                .padding(.horizontal, 72)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: headerHeight)
+                                .background(.regularMaterial)
+                                .accessibilityAddTraits(.isHeader)
+                                .accessibilityIdentifier("home-title")
+                                .transition(.move(edge: .top).combined(with: .opacity))
                         }
-                        .disabled(feed.isLoading)
-                        Button("Scollega istanza", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
-                            store.disconnect()
-                        }
-                    } label: {
-                        Label("Account", systemImage: "person.crop.circle")
                     }
+                    .allowsHitTesting(false)
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: header.isVisible)
                 }
-            }
-            .task {
-                if !feed.timeline.hasLoaded {
-                    await feed.load(reset: true, credentials: store.authorizedCredentials)
+                .navigationTitle("Imago")
+                #if os(iOS)
+                .toolbar(.hidden, for: .navigationBar)
+                #endif
+                .navigationDestination(for: String.self) { personID in
+                    PhotoProfileView(personID: personID, api: store.api, onOpenProfile: openProfile)
+                        .id(personID)
                 }
-            }
         }
+        .overlay(alignment: .topTrailing) {
+            accountButton.padding(.top, 5).padding(.trailing, 16)
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { availableWidth = $0 }
+        .task {
+            if store.account.person == nil && store.account.errorMessage == nil { await loadAccount() }
+        }
+    }
+
+    private var accountButton: some View {
+        Button { showsAccount.toggle() } label: {
+            PersonAvatarView(url: store.account.person?.personProfile.personAvatar, size: 28)
+                .accessibilityHidden(true)
+                .frame(width: 44, height: 44)
+                .background(.regularMaterial, in: Circle())
+                .overlay {
+                    Circle().strokeBorder(.primary.opacity(0.08), lineWidth: pixelLength)
+                        .allowsHitTesting(false)
+                }
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(store.account.person.map { "Account di \($0.displayName)" } ?? "Account")
+        .accessibilityIdentifier("account-menu")
+        .popover(isPresented: $showsAccount, arrowEdge: .top) {
+            AccountMenuView(instanceHost: instanceHost, isFeedLoading: feed.isLoading,
+                            availableWidth: availableWidth,
+                            refreshTitle: path.isEmpty ? "Aggiorna" : "Aggiorna Home",
+                            onOpenProfile: { id in
+                                showsAccount = false
+                                openProfile(id: id)
+                            }, onRefresh: {
+                                showsAccount = false
+                                Task {
+                                    await loadAccount()
+                                    await store.loadPhotos(feed, reset: true)
+                                }
+                            }, onDisconnect: {
+                                showsAccount = false
+                                store.disconnect()
+                            })
+                .presentationCompactAdaptation(.popover)
+        }
+    }
+
+    private func openProfile(_ person: PersonReference) {
+        openProfile(id: person.id)
+    }
+
+    private func openProfile(id personID: String) {
+        let id = personID.lowercased()
+        guard path.last != id else { return }
+        path.append(id)
+    }
+
+    private func loadAccount() async {
+        await store.account.load(credentials: store.authorizedCredentials)
     }
 }
 
-private struct PhotoPostView: View {
-    let post: Post
-    @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.pixelLength) private var pixelLength
-    @State private var isRevealed = false
+/// Direction tracking is not observable: only visibility changes redraw the
+/// header. Its overlay never changes the scroll view's height or offset.
+@MainActor @Observable
+private final class ScrollHeaderState {
+    private(set) var isVisible = true
+    @ObservationIgnored private var previousOffset: CGFloat = 0
+    @ObservationIgnored private var direction = 0
+    @ObservationIgnored private var directionStart: CGFloat = 0
 
-    var body: some View {
-        let frame = RoundedRectangle(cornerRadius: 4)
-        VStack(alignment: .leading, spacing: 0) {
-            if post.postCW && !isRevealed {
-                VStack(spacing: 12) {
-                    Label("Avviso sul contenuto", systemImage: "eye.slash")
-                    if let warning = post.postCWText, !warning.isEmpty { Text(warning) }
-                    Button("Mostra foto") { isRevealed = true }.buttonStyle(.bordered)
-                }
-                .padding(24).frame(maxWidth: .infinity)
-                .background(.quaternary)
-            } else {
-                PhotoCarouselView(photos: post.photos)
-            }
+    func update(_ offset: CGFloat) {
+        let delta = offset - previousOffset
+        defer { previousOffset = offset }
+        if offset <= 4 {
+            isVisible = true
+            direction = 0
+            directionStart = offset
+            return
         }
-        .background(.primary.opacity(colorScheme == .dark ? 0.055 : 0.032), in: frame)
-        .clipShape(frame)
-        .overlay {
-            frame.strokeBorder(.primary.opacity(colorScheme == .dark ? 0.05 : 0.035), lineWidth: pixelLength)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
+        guard abs(delta) > 0.1 else { return }
+        let nextDirection = delta > 0 ? 1 : -1
+        if nextDirection != direction {
+            directionStart = previousOffset
+            direction = nextDirection
         }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Foto di \(post.postAuthor.personName)")
+        let distance = abs(offset - directionStart)
+        if direction > 0 && offset > 54 && distance >= 16 { isVisible = false }
+        if direction < 0 && distance >= 12 { isVisible = true }
     }
 }

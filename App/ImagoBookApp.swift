@@ -22,7 +22,7 @@ private struct RootView: View {
     var body: some View {
         Group {
             if let credentials = store.credentials {
-                PhotoTimelineView(instanceHost: credentials.instance.origin.host ?? "OpenBook")
+                PhotoTimelineView(instanceHost: credentials.instance.origin.host ?? "OpenBook", api: store.api)
                     .id(store.sessionRevision)
             } else {
                 ConnectView()

@@ -12,8 +12,8 @@ public struct Post: Decodable, Identifiable, Sendable {
     public let postLanguage: String?
     public let postVisibility: String
     public let postPublishedAt: String
-    public private(set) var postTimelineAt: String?
-    public private(set) var postAnnounce: Announce?
+    public let postTimelineAt: String?
+    public let postAnnounce: Announce?
     public let postEditedAt: String?
     public let postSourceUri: String?
     public let postCustomEmojis: [String: URL]?
@@ -40,19 +40,9 @@ public struct Post: Decodable, Identifiable, Sendable {
         public let postDirectAnnounced: Bool
         public let postBookmarked: Bool?
     }
-    public func isOwned(by personID: String?) -> Bool {
-        guard let personID else { return false }
-        return postAuthor.personId.lowercased() == personID.lowercased()
-    }
-    public func preservingFeedContext(of original: Post) -> Post {
-        var copy = self
-        copy.postTimelineAt = original.postTimelineAt
-        copy.postAnnounce = original.postAnnounce
-        return copy
-    }
 }
 
-public struct Media: Decodable, Identifiable, Sendable {
+public struct Media: Decodable, Identifiable, Equatable, Sendable {
     public var id: String { mediaId }
     public let mediaId: String
     public let mediaUrl: URL
@@ -70,16 +60,11 @@ public struct Location: Decodable, Sendable {
     public let locationCountryName: String?
     public let locationLatitude: Double?
     public let locationLongitude: Double?
-    public var displayName: String {
-        [locationName, locationRegion, locationCountryName].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
-    }
 }
 
 public struct PostsPage: Sendable {
     public let posts: [Post]
     public let nextPage: URL?
-    public var hasNext: Bool { nextPage != nil }
-
     public init(posts: [Post], nextPage: URL?) {
         self.posts = posts
         self.nextPage = nextPage

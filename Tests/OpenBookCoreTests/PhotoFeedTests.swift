@@ -118,6 +118,16 @@ private final class TimelineProtocol: URLProtocol, @unchecked Sendable {
         #expect(!feed.timeline.hasNext)
     }
 
+    @Test func returnsOnlyFetchedPostsForReactionStateIngestion() async throws {
+        let feed = PhotoFeed(api: api("longFeed"))
+        let auth = try credentials()
+        let first = try #require(await feed.load(reset: true) { auth })
+        #expect(first.count == 2)
+        let more = try #require(await feed.load(reset: false) { auth })
+        #expect(more.map(\.id) == [3, 4, 5].map { String(format: "01900000-0000-7000-8000-%012d", $0) })
+        #expect(feed.timeline.posts.count == 5)
+    }
+
     @Test func continuesPastNonPhotoPagesAfterAnAlreadyVisiblePage() async throws {
         let feed = PhotoFeed(api: api("longFeed"))
         let auth = try credentials()
@@ -167,7 +177,7 @@ private final class TimelineProtocol: URLProtocol, @unchecked Sendable {
                        valid.replacingOccurrences(of: "/rest/v1/posts", with: "/oauth/token"),
                        valid + "&engine=timeline"] {
             await #expect(throws: (any Error).self) {
-                _ = try await client.timeline(nextPage: URL(string: unsafe)!, credentials: auth)
+                _ = try await client.posts(source: .timeline, nextPage: URL(string: unsafe)!, credentials: auth)
             }
         }
     }

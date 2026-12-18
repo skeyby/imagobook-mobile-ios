@@ -6,6 +6,11 @@ import AppKit
 
 struct PhotoCarouselView: View {
     let photos: [Media]
+    var author: PersonReference? = nil
+    var isLiked = false
+    var isLikePending = false
+    var onToggleLike: (() -> Void)? = nil
+    var onOpenAuthor: (() -> Void)? = nil
     @State private var selectedPageIndex = 0
     @State private var loadedAspectRatios: [String: CGFloat] = [:]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -47,24 +52,32 @@ struct PhotoCarouselView: View {
                     #endif
                 }
 
-                if photos.count > 1 {
-                    HStack(spacing: 16) {
-                        Button { move(-1) } label: { Image(systemName: "chevron.left") }
-                            .disabled(selectedIndex == 0)
-                            .accessibilityLabel("Foto precedente")
-                        Text("\(selectedIndex + 1) / \(photos.count)")
-                            .monospacedDigit()
-                            .accessibilityLabel("Foto \(selectedIndex + 1) di \(photos.count)")
-                        Button { move(1) } label: { Image(systemName: "chevron.right") }
-                            .disabled(selectedIndex == photos.count - 1)
-                            .accessibilityLabel("Foto successiva")
+                HStack(spacing: 8) {
+                    Group {
+                        if let author { PhotoAuthorBadge(author: author, onOpen: onOpenAuthor) }
+                        else { Color.clear.frame(width: 0, height: 1) }
                     }
-                    .font(.subheadline.bold())
-                    .buttonStyle(.plain)
-                    .padding(.horizontal, 16).padding(.vertical, 10)
-                    .background(.regularMaterial, in: Capsule())
-                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .allowsHitTesting(onOpenAuthor != nil)
+
+                    if photos.count > 1 { pageControls.fixedSize() }
+
+                    Color.clear.frame(height: 34)
+                        .overlay(alignment: .trailing) {
+                            if isLiked {
+                                Image(systemName: "heart.fill")
+                                    .font(.system(size: 20, weight: .regular))
+                                    .foregroundStyle(.red)
+                                    .frame(width: 34, height: 34)
+                                    .background(.ultraThinMaterial, in: Circle())
+                                    .accessibilityLabel("Hai messo Mi piace")
+                                    .accessibilityIdentifier("post-like-indicator")
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .trailing)
+                        .allowsHitTesting(false)
                 }
+                .padding(12)
             }
         }
         .aspectRatio(aspectRatio, contentMode: .fit)
@@ -77,7 +90,8 @@ struct PhotoCarouselView: View {
     }
 
     private func page(_ photo: Media, size: CGSize) -> some View {
-        RemotePhotoView(photo: photo, width: size.width) { ratio in
+        RemotePhotoView(photo: photo, width: size.width, isLiked: isLiked,
+                        isLikePending: isLikePending, onToggleLike: onToggleLike) { ratio in
             guard ratio.isFinite, ratio > 0,
                   abs((loadedAspectRatios[photo.id] ?? 0) - ratio) > 0.00001 else { return }
             loadedAspectRatios[photo.id] = ratio
@@ -86,12 +100,71 @@ struct PhotoCarouselView: View {
         .clipped()
     }
 
+    private var pageControls: some View {
+        HStack(spacing: 16) {
+            Button { move(-1) } label: { Image(systemName: "chevron.left") }
+                .disabled(selectedIndex == 0)
+                .accessibilityLabel("Foto precedente")
+            Text("\(selectedIndex + 1) / \(photos.count)")
+                .monospacedDigit()
+                .accessibilityLabel("Foto \(selectedIndex + 1) di \(photos.count)")
+            Button { move(1) } label: { Image(systemName: "chevron.right") }
+                .disabled(selectedIndex == photos.count - 1)
+                .accessibilityLabel("Foto successiva")
+        }
+        .font(.subheadline.bold())
+        .buttonStyle(.plain)
+        .padding(.horizontal, 16).padding(.vertical, 10)
+        .background(.regularMaterial, in: Capsule())
+    }
+
     private func move(_ offset: Int) {
         let index = selectedIndex + offset
         guard photos.indices.contains(index) else { return }
         withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
             selectedPageIndex = index
         }
+    }
+}
+
+private struct PhotoAuthorBadge: View {
+    let author: PersonReference
+    let onOpen: (() -> Void)?
+    @ScaledMetric(relativeTo: .caption) private var avatarSize = 24
+
+    private var name: String {
+        author.personName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? author.personUsername : author.personName
+    }
+
+    var body: some View {
+        Group {
+            if let onOpen {
+                Button(action: onOpen) { badge }
+                    .buttonStyle(.plain)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Apri profilo di \(name), \(author.handle)")
+            } else {
+                badge
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Autore: \(name), \(author.handle)")
+            }
+        }
+        .accessibilityIdentifier("photo-author")
+    }
+
+    private var badge: some View {
+        HStack(spacing: 6) {
+            PersonAvatarView(url: author.personAvatar, size: avatarSize)
+            .accessibilityHidden(true)
+            Text(name)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+                .truncationMode(.tail)
+        }
+        .padding(.leading, 5).padding(.trailing, 9).padding(.vertical, 5)
+        .background(.ultraThinMaterial, in: Capsule())
     }
 }
 
@@ -158,6 +231,9 @@ private struct MacPhotoPager<Page: View>: NSViewControllerRepresentable {
 private struct RemotePhotoView: View {
     let photo: Media
     let width: CGFloat
+    let isLiked: Bool
+    let isLikePending: Bool
+    let onToggleLike: (() -> Void)?
     let onAspectRatio: (CGFloat) -> Void
     @State private var retry = 0
 
@@ -166,7 +242,16 @@ private struct RemotePhotoView: View {
             switch phase {
             case .success(let image):
                 FullWidthPhoto(image: image, width: width, onAspectRatio: onAspectRatio)
+                    .contentShape(Rectangle())
+                    .simultaneousGesture(TapGesture(count: 2).onEnded {
+                        if !isLikePending { onToggleLike?() }
+                    })
                     .accessibilityLabel(photo.mediaAltText.flatMap { $0.isEmpty ? nil : $0 } ?? "Fotografia")
+                    .accessibilityIdentifier("post-photo-\(photo.id)")
+                    .accessibilityValue(isLikePending ? "Aggiornamento Mi piace" : (isLiked ? "Mi piace" : "Nessun Mi piace"))
+                    .accessibilityAction(named: Text(isLiked ? "Togli Mi piace" : "Metti Mi piace")) {
+                        if !isLikePending { onToggleLike?() }
+                    }
             case .failure:
                 VStack(spacing: 12) {
                     Label("Foto non disponibile", systemImage: "photo")

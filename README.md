@@ -6,10 +6,15 @@ A small native SwiftUI photo client for OpenBook, running on iPhone, iPad and ma
 
 - Connect to an OpenBook instance; session credentials stay in Keychain, separately from OpenBook Mobile.
 - Browse your personal timeline, with client-side filtering of posts containing image attachments and infinite scrolling.
+- Home is headed **Imago**. Its title bar slides away while scrolling forward through the feed and returns on reverse scrolling; the account avatar stays floating at the top-right and keeps its menu available.
 - View full-width photos with subtly rounded corners and a one-pixel border adapted to light/dark appearance. Posts have three physical pixels of spacing showing the white/light or black/dark feed background, without author headers or card margins. Swipe horizontally through multi-image posts; image height follows the loaded photo's natural proportions. Previous/next controls also support Mac and accessibility use.
-- Refresh the feed, retry failed reads and reveal photos protected by content warnings.
+- Refresh the feed and retry failed reads. Posts with content warnings show a strongly blurred first preview, centered warning text and a tap/click invitation. Reveal the post to use its photos, carousel and reactions; the first preview is the only post image loaded before confirmation.
+- See the original author's avatar and name in a translucent bottom-left photo overlay. A minimal red heart at bottom-right marks posts you have liked.
+- Double tap/click a loaded photo to add or remove a like. Swipes and arrow controls continue to navigate the carousel; likes are shared across all photos in the post and follow server-confirmed state.
+- Tap the author's avatar/name to open a minimal profile: the display name is the page title, with avatar, handle and biography below it, followed by the same full-width photo feed. Profiles reuse Home's carousels, client-side filtering, infinite scrolling and shared like state. Back preserves the originating feed and carousel position. Your own profile uses the same presentation.
+- The top-right account menu shows your avatar. Inside, select your avatar and display name above **Aggiorna** to open your own profile using the same profile screen and photo feed. The anchored popover sizes to its content, keeping names on one line and truncating only when they exceed the available width.
 
-Photo details, captions, comments, likes, publication, profiles, search and notifications are deferred. Tapping a photograph does not open a detail screen yet. Mixed posts retain their original data, but this prototype displays only their image attachments. App artwork and distribution configuration are not included.
+Photo details, captions, comments, publication, search and notifications are deferred. A single tap on a photo does not open a detail screen yet. Mixed posts retain their original data, but this prototype displays only their image attachments. Remote profiles show posts already known to the instance, including boosts; they are not complete remote archives. App artwork and distribution configuration are not included.
 
 ## Run locally
 
@@ -41,4 +46,4 @@ Unsigned builds verify compilation. Run normally with local signing to exercise 
 
 `App/` contains the SwiftUI app and platform integration. `Sources/OpenBookCore/` contains API, OAuth and feed state. `Tests/OpenBookCoreTests/` contains transport, pagination and session tests. No third-party dependencies are used.
 
-See [architecture](docs/ARCHITECTURE.md), [API coverage](docs/API_COVERAGE.md), [kickoff decisions](docs/KICKOFF.md), [initial review](docs/REVIEW.md) and [agent guidelines](AGENTS.md).
+See [architecture](docs/ARCHITECTURE.md), [API coverage](docs/API_COVERAGE.md), [kickoff decisions](docs/KICKOFF.md), [current review](docs/REVIEW_CURRENT.md), [initial review](docs/REVIEW.md) and [agent guidelines](AGENTS.md).

@@ -8,7 +8,7 @@ private final class NoRedirects: NSObject, URLSessionTaskDelegate {
     }
 }
 
-/// OAuth and personal timeline transport, adapted from OpenBook Mobile.
+/// Authenticated REST and OAuth transport, adapted from OpenBook Mobile.
 public struct APIClient: Sendable {
     private let session: URLSession
 
@@ -40,23 +40,67 @@ public struct APIClient: Sendable {
         return try await decode(request, tokenExchange: true).0
     }
 
-    public func timeline(nextPage: URL? = nil, credentials: Credentials) async throws -> PostsPage {
+    public func posts(source: PhotoFeedSource, nextPage: URL? = nil, credentials: Credentials) async throws -> PostsPage {
+        try source.validate()
         let url: URL
         if let nextPage {
-            try validateTimelinePage(nextPage, instance: credentials.instance)
+            try validatePostPage(nextPage, source: source, instance: credentials.instance)
             url = nextPage
         } else {
-            url = credentials.instance.url("/rest/v1/posts", query: [
-                .init(name: "engine", value: "timeline"), .init(name: "limit", value: "20"),
-                .init(name: "sort", value: "postTimelineAt"), .init(name: "direction", value: "desc")
-            ])
+            url = credentials.instance.url(source.path, query: source.query)
         }
         var request = URLRequest(url: url)
         request.setValue("Bearer \(credentials.accessToken)", forHTTPHeaderField: "Authorization")
         let (posts, response): ([Post], HTTPURLResponse) = try await decode(request)
         let next = try posts.isEmpty ? nil : nextLink(response, relativeTo: url)
-        if let next { try validateTimelinePage(next, instance: credentials.instance) }
+        if let next { try validatePostPage(next, source: source, instance: credentials.instance) }
         return PostsPage(posts: posts, nextPage: next)
+    }
+
+    public func person(id: String, credentials: Credentials) async throws -> Person {
+        try PhotoFeedSource.person(id).validate()
+        var request = URLRequest(url: credentials.instance.url("/rest/v1/persons/\(id.lowercased())"))
+        request.setValue("Bearer \(credentials.accessToken)", forHTTPHeaderField: "Authorization")
+        let (person, reply): (Person, HTTPURLResponse) = try await decode(request)
+        guard reply.statusCode == 200, person.id.lowercased() == id.lowercased() else {
+            throw OpenBookError.message("Il profilo ricevuto non corrisponde a quello richiesto.")
+        }
+        return person
+    }
+
+    public func me(credentials: Credentials) async throws -> Person {
+        struct Me: Decodable { let myPerson: Person }
+        var request = URLRequest(url: credentials.instance.url("/rest/v1/me"))
+        request.setValue("Bearer \(credentials.accessToken)", forHTTPHeaderField: "Authorization")
+        let (me, reply): (Me, HTTPURLResponse) = try await decode(request)
+        guard reply.statusCode == 200, UUID(uuidString: me.myPerson.id) != nil else {
+            throw OpenBookError.message("Il server non ha restituito un account valido.")
+        }
+        return me.myPerson
+    }
+
+    public func post(id: String, credentials: Credentials) async throws -> Post {
+        let (post, reply): (Post, HTTPURLResponse) = try await decode(postRequest(id: id, credentials: credentials))
+        guard reply.statusCode == 200, post.id.lowercased() == id.lowercased() else {
+            throw OpenBookError.message("Il post ricevuto non corrisponde a quello richiesto.")
+        }
+        return post
+    }
+
+    public func setLike(postID: String, liked: Bool, credentials: Credentials) async throws {
+        var request = try postRequest(id: postID, suffix: "/like", credentials: credentials)
+        request.httpMethod = liked ? "PUT" : "DELETE"
+        let (_, reply) = try await response(request)
+        guard liked ? [201, 204].contains(reply.statusCode) : reply.statusCode == 204 else {
+            throw OpenBookError.message("Risposta inattesa all’aggiornamento del Mi piace. Ricarica lo stato del post.")
+        }
+    }
+
+    private func postRequest(id: String, suffix: String = "", credentials: Credentials) throws -> URLRequest {
+        guard UUID(uuidString: id) != nil else { throw OpenBookError.message("Identificativo del post non valido.") }
+        var request = URLRequest(url: credentials.instance.url("/rest/v1/posts/\(id.lowercased())\(suffix)"))
+        request.setValue("Bearer \(credentials.accessToken)", forHTTPHeaderField: "Authorization")
+        return request
     }
 
     private func nextLink(_ response: HTTPURLResponse, relativeTo base: URL) throws -> URL? {
@@ -74,26 +118,34 @@ public struct APIClient: Sendable {
         return nil
     }
 
-    private func validateTimelinePage(_ url: URL, instance: Instance) throws {
+    private func validatePostPage(_ url: URL, source: PhotoFeedSource, instance: Instance) throws {
         let origin = instance.origin
         let defaultPort = origin.scheme == "https" ? 443 : 80
         let parts = URLComponents(url: url, resolvingAgainstBaseURL: false)
         let items = parts?.queryItems ?? []
         let query = Dictionary(items.map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { first, _ in first })
+        var allowed: Set<String> = ["sort", "direction", "after", "afterAt"]
+        if case .timeline = source { allowed.formUnion(["engine", "limit"]) }
         guard url.scheme == origin.scheme, url.host == origin.host,
               (url.port ?? defaultPort) == (origin.port ?? defaultPort),
               url.user == nil, url.password == nil, url.fragment == nil,
-              parts?.percentEncodedPath == "/rest/v1/posts", Set(items.map(\.name)).count == items.count,
-              Set(query.keys).isSubset(of: ["engine", "limit", "sort", "direction", "after", "afterAt"]),
-              query["engine"] == "timeline", (query["sort"] ?? "postTimelineAt") == "postTimelineAt",
+              parts?.percentEncodedPath == source.path, Set(items.map(\.name)).count == items.count,
+              Set(query.keys).isSubset(of: allowed),
+              (source != .timeline || query["engine"] == "timeline"), (query["sort"] ?? "postTimelineAt") == "postTimelineAt",
               (query["direction"] ?? "desc") == "desc", query["after"].flatMap(UUID.init(uuidString:)) != nil,
               !(query["afterAt"] ?? "").isEmpty,
               query["limit"].map({ Int($0).map { (1...100).contains($0) } ?? false }) ?? true else {
-            throw OpenBookError.message("La pagina successiva non appartiene alla tua timeline. Ricarica dall’inizio.")
+            throw OpenBookError.message("La pagina successiva non appartiene al feed selezionato. Ricarica dall’inizio.")
         }
     }
 
     private func decode<T: Decodable>(_ input: URLRequest, tokenExchange: Bool = false) async throws -> (T, HTTPURLResponse) {
+        let (data, reply) = try await response(input, tokenExchange: tokenExchange)
+        do { return (try JSONDecoder().decode(T.self, from: data), reply) }
+        catch { throw OpenBookError.message("La risposta non corrisponde al formato API atteso. La specifica potrebbe essere cambiata.") }
+    }
+
+    private func response(_ input: URLRequest, tokenExchange: Bool = false) async throws -> (Data, HTTPURLResponse) {
         var request = input
         request.setValue("application/json, application/problem+json", forHTTPHeaderField: "Accept")
         request.cachePolicy = .reloadIgnoringLocalCacheData
@@ -125,8 +177,7 @@ public struct APIClient: Sendable {
                 ? fallback : (problem?.detail ?? problem?.title ?? fallback)
             throw OpenBookError.http(response.statusCode, message)
         }
-        do { return (try JSONDecoder().decode(T.self, from: data), response) }
-        catch { throw OpenBookError.message("La risposta non corrisponde al formato API atteso. La specifica potrebbe essere cambiata.") }
+        return (data, response)
     }
 }
 

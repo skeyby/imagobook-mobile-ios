@@ -15,6 +15,10 @@ public struct Person: Decodable, Identifiable, Sendable {
     public let personFollowingCount: Int?
     public let personRoles: [String]?
     public var handle: String { "@\(personUsername)@\(personDomain)" }
+    public var displayName: String {
+        let name = personProfile.personName.trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? personUsername : name
+    }
 
     public struct Profile: Decodable, Sendable {
         public let personName: String

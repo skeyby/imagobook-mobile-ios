@@ -72,6 +72,7 @@ import Testing
         #expect(person.personFollowersCount == nil)
         #expect(person.personFollowingCount == 12)
         #expect(person.personProfile.personName == "Alex Example")
+        #expect(person.displayName == "Alex Example")
         var object = try JSONSerialization.jsonObject(with: data) as! [String: Any]
         object["personType"] = "futureType"
         object["personFollowersCount"] = 0
@@ -82,6 +83,9 @@ import Testing
         #expect(minimal.personFollowersCount == 0)
         #expect(minimal.personFollowingCount == nil)
         #expect(minimal.personType == "futureType")
+        object["personProfile"] = ["personName": " \n "]
+        let unnamed = try JSONDecoder().decode(Person.self, from: JSONSerialization.data(withJSONObject: object))
+        #expect(unnamed.displayName == unnamed.personUsername)
     }
 
     @Test func tokenRotationKeepsPreviousRefreshToken() throws {

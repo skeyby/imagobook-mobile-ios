@@ -28,7 +28,8 @@ if args.record:
     fixtures.mkdir(parents=True, exist_ok=True)
     examples = {
         'person': spec['components']['schemas']['Person']['examples'][0],
-        'posts-timeline': spec['paths']['/posts']['get']['responses']['200']['content']['application/json']['examples']['timeline']['value']
+        'posts-timeline': spec['paths']['/posts']['get']['responses']['200']['content']['application/json']['examples']['timeline']['value'],
+        'person-posts': spec['paths']['/persons/{personId}/posts']['get']['responses']['200']['content']['application/json']['example']
     }
     for name, value in examples.items():
         (fixtures / f'{name}.json').write_text(json.dumps(value, indent=2) + '\n')

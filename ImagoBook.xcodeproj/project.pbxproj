@@ -5,6 +5,86 @@
 	"objectVersion" = "56";
 	"archiveVersion" = "1";
 	"objects" = {
+		"689742D224DBE4C11D2036EF" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/AccountMenuView.swift";
+			"sourceTree" = "<group>";
+		};
+		"219612E65711D4D255731257" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "689742D224DBE4C11D2036EF";
+		};
+		"43F4C8393E1E734E4B18830D" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/PhotoContentWarningView.swift";
+			"sourceTree" = "<group>";
+		};
+		"CD1AEE98030E4C2AD4E822A7" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "43F4C8393E1E734E4B18830D";
+		};
+		"55EA8C738A35BF87B664AE1F" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/PersonAvatarView.swift";
+			"sourceTree" = "<group>";
+		};
+		"21FF3E781AADB1CA02F9EE03" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "55EA8C738A35BF87B664AE1F";
+		};
+		"22E57AD635925C714BC3A765" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Sources/OpenBookCore/ProfileBiography.swift";
+			"sourceTree" = "<group>";
+		};
+		"60A4ED56570EE3AC28A819F5" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "22E57AD635925C714BC3A765";
+		};
+		"F1C9F63193C79A5116EF3DB6" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Sources/OpenBookCore/PersonProfile.swift";
+			"sourceTree" = "<group>";
+		};
+		"2724DB0C05064D0A0862C88C" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "F1C9F63193C79A5116EF3DB6";
+		};
+		"F1DF01A0224BF674829A8DA9" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/PhotoProfileView.swift";
+			"sourceTree" = "<group>";
+		};
+		"4619BAFDB139245FD6C6150C" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "F1DF01A0224BF674829A8DA9";
+		};
+		"F5265ECFFE12DF4FB77643C6" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/PhotoPostList.swift";
+			"sourceTree" = "<group>";
+		};
+		"60117473F29950A6D6024A09" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "F5265ECFFE12DF4FB77643C6";
+		};
+		"3C092C45A3BED055309F418A" = {
+			"path" = "Sources/OpenBookCore/PostLikes.swift";
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"sourceTree" = "<group>";
+		};
+		"920D73F01E17A50DD0366ED1" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "3C092C45A3BED055309F418A";
+		};
 		"3843CFE97786CB2656EB34E5" = {
 			"path" = "Sources/OpenBookCore/Models.swift";
 			"isa" = "PBXFileReference";
@@ -28,12 +108,17 @@
 			"isa" = "PBXSourcesBuildPhase";
 			"buildActionMask" = "2147483647";
 			"files" = (
+				"219612E65711D4D255731257",
+				"CD1AEE98030E4C2AD4E822A7",
+				"21FF3E781AADB1CA02F9EE03",
 				"85A5AFECDB65E023213277A8",
 				"D0876DE8261DC3D7FDEB2D94",
 				"1AED35F51C531CF22CE81124",
 				"144851D86A1671FAB6B6F825",
 				"2F6E327DF27FC70386CC008A",
 				"79A9C114ED0FE0B67355ACBA",
+				"60117473F29950A6D6024A09",
+				"4619BAFDB139245FD6C6150C",
 			);
 			"runOnlyForDeploymentPostprocessing" = "0";
 		};
@@ -116,6 +201,9 @@
 				"3843CFE97786CB2656EB34E5",
 				"ABBBFD8F11DE81D4DD6D415E",
 				"3C696A5AE7765ECA666BBF8C",
+				"3C092C45A3BED055309F418A",
+				"F1C9F63193C79A5116EF3DB6",
+				"22E57AD635925C714BC3A765",
 			);
 			"sourceTree" = "<group>";
 		};
@@ -397,6 +485,9 @@
 				"F5C2753BD6F50E287952F722",
 				"BDC074DD3DFB9327046C61BA",
 				"C20521D646CBE400441BBD9A",
+				"920D73F01E17A50DD0366ED1",
+				"2724DB0C05064D0A0862C88C",
+				"60A4ED56570EE3AC28A819F5",
 			);
 			"runOnlyForDeploymentPostprocessing" = "0";
 		};
@@ -445,6 +536,9 @@
 			"isa" = "PBXGroup";
 			"name" = "App";
 			"children" = (
+				"689742D224DBE4C11D2036EF",
+				"43F4C8393E1E734E4B18830D",
+				"55EA8C738A35BF87B664AE1F",
 				"2E1418341971551D202DC2AF",
 				"3BF2C0908FA1A949F0857078",
 				"90BC6912DFB2C4682877C176",
@@ -453,6 +547,8 @@
 				"0112DAE3F84CB4DF5179BE01",
 				"79A64683552F47F211D562F1",
 				"1EB09BAB82EAB5EA3E057222",
+				"F5265ECFFE12DF4FB77643C6",
+				"F1DF01A0224BF674829A8DA9",
 			);
 			"sourceTree" = "<group>";
 		};
