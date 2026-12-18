@@ -3,7 +3,28 @@ import Observation
 
 extension Post {
     public var photos: [Media] {
-        (postAttachments ?? []).filter { $0.mediaMimeType.lowercased().hasPrefix("image/") }
+        (postAttachments ?? []).filter(\.isImage)
+    }
+
+    public var visualMedia: [Media] { (postAttachments ?? []).filter { $0.isImage || $0.isVideo } }
+}
+
+extension Media {
+    public var isImage: Bool { mediaMimeType.lowercased().hasPrefix("image/") }
+    public var isVideo: Bool { mediaMimeType.lowercased().hasPrefix("video/") }
+
+    /// A video URL is never an implicit image download, including behind a CW.
+    public var imagePreviewURL: URL? {
+        guard isImage || (isVideo && mediaPreviewUrl != mediaUrl),
+              ["https", "http"].contains(mediaPreviewUrl.scheme?.lowercased() ?? ""),
+              mediaPreviewUrl.host != nil, mediaPreviewUrl.user == nil, mediaPreviewUrl.password == nil else { return nil }
+        return mediaPreviewUrl
+    }
+
+    public var videoURL: URL? {
+        guard isVideo, ["https", "http"].contains(mediaUrl.scheme?.lowercased() ?? ""),
+              mediaUrl.host != nil, mediaUrl.user == nil, mediaUrl.password == nil else { return nil }
+        return mediaUrl
     }
 }
 
@@ -39,7 +60,7 @@ public final class PhotoFeed {
     public private(set) var isLoading = false
     public private(set) var errorMessage: String?
     public private(set) var needsRestart = false
-    public var posts: [Post] { timeline.posts.filter { !$0.photos.isEmpty } }
+    public var posts: [Post] { timeline.posts.filter { !$0.visualMedia.isEmpty } }
     @ObservationIgnored private let api: APIClient
 
     public init(source: PhotoFeedSource = .timeline, api: APIClient = APIClient()) {
@@ -64,8 +85,8 @@ public final class PhotoFeed {
                 try Task.checkCancellation()
                 fetched.append(contentsOf: page.posts)
                 updated.apply(page, replacing: false)
-                // Skip pages without new photographs, including duplicate-only pages.
-                if page.posts.contains(where: { !previousIDs.contains($0.id) && !$0.photos.isEmpty }) { break }
+                // Skip pages without new images/videos, including duplicate-only pages.
+                if page.posts.contains(where: { !previousIDs.contains($0.id) && !$0.visualMedia.isEmpty }) { break }
             } while updated.hasNext
             timeline = updated
             needsRestart = false
@@ -73,7 +94,7 @@ public final class PhotoFeed {
         } catch is CancellationError { }
         catch let error as URLError where error.code == .cancelled { }
         catch {
-            // Preserve progress through non-photo pages so Retry resumes at the failed page.
+            // Preserve progress through non-visual pages so Retry resumes at the failed page.
             if !reset { timeline = updated }
             if case OpenBookError.http(let status, _) = error {
                 needsRestart = status == 422

@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct ImagoBookApp: App {
     @StateObject private var store = AppStore()
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
@@ -12,6 +13,9 @@ struct ImagoBookApp: App {
                 #if os(macOS)
                 .frame(minWidth: 360, minHeight: 540)
                 #endif
+        }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            store.videos.setSceneActive(phase == .active)
         }
     }
 }

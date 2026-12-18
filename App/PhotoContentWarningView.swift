@@ -31,9 +31,9 @@ struct PhotoContentWarningView: View {
                     Text(warningText).font(.headline)
                 }
                 #if os(macOS)
-                Text("Fai clic per mostrare le foto").font(.subheadline)
+                Text("Fai clic per mostrare il post").font(.subheadline)
                 #else
-                Text("Tocca per mostrare le foto").font(.subheadline)
+                Text("Tocca per mostrare il post").font(.subheadline)
                 #endif
             }
             .multilineTextAlignment(.center)
@@ -48,8 +48,8 @@ struct PhotoContentWarningView: View {
                 GeometryReader { geometry in
                     Rectangle().fill(.quaternary)
                         .overlay {
-                            if let photo {
-                                AsyncImage(url: photo.mediaPreviewUrl) { phase in
+                            if let photo, let preview = photo.imagePreviewURL {
+                                AsyncImage(url: preview) { phase in
                                     if let image = phase.image {
                                         FullWidthPhoto(image: image, width: geometry.size.width) { ratio in
                                             guard ratio.isFinite, ratio > 0, loadedAspectRatio != ratio else { return }
@@ -75,7 +75,7 @@ struct PhotoContentWarningView: View {
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(warningText.map { "Avviso sul contenuto: \($0)" } ?? "Avviso sul contenuto")
-        .accessibilityHint("Mostra le foto del post")
+        .accessibilityHint("Mostra immagini e video del post")
         .accessibilityIdentifier("content-warning-reveal")
     }
 }

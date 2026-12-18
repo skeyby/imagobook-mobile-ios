@@ -12,6 +12,7 @@ final class AppStore: ObservableObject {
     let api: APIClient
     let likes: PostLikes
     let account: PersonProfile
+    let videos = VideoPlaybackCoordinator()
     private var sessionGeneration = 0
     var sessionRevision: Int { sessionGeneration }
     private let keychain = KeychainStore()
@@ -56,6 +57,7 @@ final class AppStore: ObservableObject {
             renewal.reset()
             likes.reset()
             account.reset()
+            videos.reset()
             requiresReauthentication = false
             sessionGeneration += 1
             self.credentials = credentials
@@ -73,6 +75,7 @@ final class AppStore: ObservableObject {
             renewal.reset()
             likes.reset()
             account.reset()
+            videos.reset()
             requiresReauthentication = false
             sessionGeneration += 1
             credentials = nil

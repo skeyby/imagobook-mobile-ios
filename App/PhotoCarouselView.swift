@@ -5,6 +5,7 @@ import AppKit
 #endif
 
 struct PhotoCarouselView: View {
+    @EnvironmentObject private var store: AppStore
     let photos: [Media]
     var author: PersonReference? = nil
     var isLiked = false
@@ -14,6 +15,11 @@ struct PhotoCarouselView: View {
     @State private var selectedPageIndex = 0
     @State private var loadedAspectRatios: [String: CGFloat] = [:]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    #if os(macOS)
+    @Environment(\.videoFeedViewport) private var videoViewport
+    @Environment(\.videoFeedIsActive) private var videoFeedActive
+    @Environment(\.scenePhase) private var scenePhase
+    #endif
 
     private var selectedIndex: Int { min(selectedPageIndex, max(0, photos.count - 1)) }
     private var selection: Binding<Int> {
@@ -27,7 +33,7 @@ struct PhotoCarouselView: View {
         guard !photos.isEmpty else { return 1 }
         let photo = photos[selectedIndex]
         if let ratio = loadedAspectRatios[photo.id] { return ratio }
-        guard let width = photo.mediaWidth, let height = photo.mediaHeight, width > 0, height > 0 else { return 1 }
+        guard let width = photo.mediaWidth, let height = photo.mediaHeight, width > 0, height > 0 else { return photo.isVideo ? 16 / 9 : 1 }
         return CGFloat(width) / CGFloat(height)
     }
 
@@ -48,36 +54,43 @@ struct PhotoCarouselView: View {
                     #else
                     MacPhotoPager(count: photos.count, selection: selection) { index in
                         page(photos[index], size: geometry.size)
+                            // Each NSHostingController is a separate SwiftUI root.
+                            .environmentObject(store)
+                            .environment(\.videoFeedViewport, videoViewport)
+                            .environment(\.videoFeedIsActive, videoFeedActive)
+                            .environment(\.scenePhase, scenePhase)
                     }
                     #endif
                 }
 
-                HStack(spacing: 8) {
-                    Group {
-                        if let author { PhotoAuthorBadge(author: author, onOpen: onOpenAuthor) }
-                        else { Color.clear.frame(width: 0, height: 1) }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .allowsHitTesting(onOpenAuthor != nil)
-
-                    if photos.count > 1 { pageControls.fixedSize() }
-
-                    Color.clear.frame(height: 34)
-                        .overlay(alignment: .trailing) {
-                            if isLiked {
-                                Image(systemName: "heart.fill")
-                                    .font(.system(size: 20, weight: .regular))
-                                    .foregroundStyle(.red)
-                                    .frame(width: 34, height: 34)
-                                    .background(.ultraThinMaterial, in: Circle())
-                                    .accessibilityLabel("Hai messo Mi piace")
-                                    .accessibilityIdentifier("post-like-indicator")
-                            }
+                if !videoControlsVisible {
+                    HStack(spacing: 8) {
+                        Group {
+                            if let author { PhotoAuthorBadge(author: author, onOpen: onOpenAuthor) }
+                            else { Color.clear.frame(width: 0, height: 1) }
                         }
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                        .allowsHitTesting(false)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .allowsHitTesting(onOpenAuthor != nil)
+
+                        if photos.count > 1 { pageControls.fixedSize() }
+
+                        Color.clear.frame(height: 34)
+                            .overlay(alignment: .trailing) {
+                                if isLiked {
+                                    Image(systemName: "heart.fill")
+                                        .font(.system(size: 20, weight: .regular))
+                                        .foregroundStyle(.red)
+                                        .frame(width: 34, height: 34)
+                                        .background(.ultraThinMaterial, in: Circle())
+                                        .accessibilityLabel("Hai messo Mi piace")
+                                        .accessibilityIdentifier("post-like-indicator")
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                            .allowsHitTesting(false)
+                    }
+                    .padding(12)
                 }
-                .padding(12)
             }
         }
         .aspectRatio(aspectRatio, contentMode: .fit)
@@ -90,27 +103,46 @@ struct PhotoCarouselView: View {
     }
 
     private func page(_ photo: Media, size: CGSize) -> some View {
-        RemotePhotoView(photo: photo, width: size.width, isLiked: isLiked,
-                        isLikePending: isLikePending, onToggleLike: onToggleLike) { ratio in
-            guard ratio.isFinite, ratio > 0,
-                  abs((loadedAspectRatios[photo.id] ?? 0) - ratio) > 0.00001 else { return }
-            loadedAspectRatios[photo.id] = ratio
+        Group {
+            if photo.isVideo {
+                PostVideoView(media: photo, isSelected: photos.indices.contains(selectedIndex) && photos[selectedIndex].id == photo.id,
+                              isLiked: isLiked, isLikePending: isLikePending, onToggleLike: onToggleLike) { ratio in
+                    recordAspectRatio(ratio, for: photo)
+                }
+                .id(photo.id + photo.mediaUrl.absoluteString)
+            } else {
+                RemotePhotoView(photo: photo, width: size.width, isLiked: isLiked,
+                                isLikePending: isLikePending, onToggleLike: onToggleLike) { ratio in
+                    recordAspectRatio(ratio, for: photo)
+                }
+            }
         }
         .frame(width: size.width, height: size.height, alignment: .top)
         .clipped()
+    }
+
+    private func recordAspectRatio(_ ratio: CGFloat, for media: Media) {
+        guard ratio.isFinite, ratio > 0,
+              abs((loadedAspectRatios[media.id] ?? 0) - ratio) > 0.00001 else { return }
+        loadedAspectRatios[media.id] = ratio
+    }
+
+    private var videoControlsVisible: Bool {
+        photos.indices.contains(selectedIndex) && photos[selectedIndex].isVideo &&
+            store.videos.mediaID == photos[selectedIndex].id && store.videos.showsControls && !store.videos.failed
     }
 
     private var pageControls: some View {
         HStack(spacing: 16) {
             Button { move(-1) } label: { Image(systemName: "chevron.left") }
                 .disabled(selectedIndex == 0)
-                .accessibilityLabel("Foto precedente")
+                .accessibilityLabel(photos.contains(where: \.isVideo) ? "Allegato precedente" : "Foto precedente")
             Text("\(selectedIndex + 1) / \(photos.count)")
                 .monospacedDigit()
-                .accessibilityLabel("Foto \(selectedIndex + 1) di \(photos.count)")
+                .accessibilityLabel("\(photos.contains(where: \.isVideo) ? "Allegato" : "Foto") \(selectedIndex + 1) di \(photos.count)")
             Button { move(1) } label: { Image(systemName: "chevron.right") }
                 .disabled(selectedIndex == photos.count - 1)
-                .accessibilityLabel("Foto successiva")
+                .accessibilityLabel(photos.contains(where: \.isVideo) ? "Allegato successivo" : "Foto successiva")
         }
         .font(.subheadline.bold())
         .buttonStyle(.plain)

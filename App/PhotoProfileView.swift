@@ -14,7 +14,7 @@ struct PhotoProfileView: View {
     }
 
     var body: some View {
-        PhotoPostList(feed: feed, emptyTitle: "Nessuna foto disponibile",
+        PhotoPostList(feed: feed, emptyTitle: "Nessuna foto o video disponibile",
                       onOpenProfile: onOpenProfile, refreshHeader: loadProfile) {
             PhotoProfileHeader(profile: profile, reload: loadProfile)
         }

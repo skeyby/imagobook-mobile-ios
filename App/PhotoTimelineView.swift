@@ -21,7 +21,7 @@ struct PhotoTimelineView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            PhotoPostList(feed: feed, emptyTitle: "Nessuna foto nella tua timeline", onOpenProfile: openProfile,
+            PhotoPostList(feed: feed, emptyTitle: "Nessuna foto o video nella tua timeline", onOpenProfile: openProfile,
                           onScrollOffsetChange: header.update) {
                 Color.clear.frame(height: headerHeight).accessibilityHidden(true)
             }

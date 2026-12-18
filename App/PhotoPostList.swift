@@ -13,6 +13,8 @@ struct PhotoPostList<Header: View>: View {
     let onScrollOffsetChange: ((CGFloat) -> Void)?
     @Namespace private var scrollSpace
     @State private var viewportHeight: CGFloat = 0
+    @State private var videoViewport: CGRect = .zero
+    @State private var isFeedActive = false
     private let header: () -> Header
 
     init(feed: PhotoFeed, emptyTitle: String, onOpenProfile: @escaping (PersonReference) -> Void,
@@ -50,12 +52,14 @@ struct PhotoPostList<Header: View>: View {
                     }
                     .padding(24)
                 } else if feed.timeline.hasLoaded && posts.isEmpty && !feed.isLoading {
-                    ContentUnavailableView(emptyTitle, systemImage: "photo", description: Text("I post con immagini appariranno qui."))
+                    ContentUnavailableView(emptyTitle, systemImage: "photo", description: Text("I post con immagini o video appariranno qui."))
                         .padding(.vertical, 40)
                 }
                 if feed.isLoading { ProgressView("Caricamento…").padding(24) }
             }
             .frame(maxWidth: .infinity)
+            .environment(\.videoFeedViewport, videoViewport)
+            .environment(\.videoFeedIsActive, isFeedActive)
             .onGeometryChange(for: CGFloat.self) { geometry in
                 // Clamp rubber banding at both ends so a bounce does not look
                 // like a deliberate change of scrolling direction.
@@ -64,6 +68,14 @@ struct PhotoPostList<Header: View>: View {
             } action: { onScrollOffsetChange?($0) }
         }
         .coordinateSpace(name: scrollSpace)
+        .onGeometryChange(for: CGRect.self) { geometry in
+            var frame = geometry.frame(in: .global)
+            frame.origin.y += geometry.safeAreaInsets.top
+            frame.size.height -= geometry.safeAreaInsets.top + geometry.safeAreaInsets.bottom
+            return frame
+        } action: { videoViewport = $0 }
+        .onAppear { isFeedActive = true }
+        .onDisappear { isFeedActive = false }
         .onGeometryChange(for: CGFloat.self) { geometry in
             geometry.size.height - geometry.safeAreaInsets.top - geometry.safeAreaInsets.bottom
         } action: { viewportHeight = $0 }
@@ -99,12 +111,12 @@ private struct PhotoPostView: View {
         let content = RevealedContent(warning: post.postCWText, attachments: post.postAttachments)
         VStack(alignment: .leading, spacing: 0) {
             if post.postCW && revealedContent != content {
-                PhotoContentWarningView(photo: post.photos.first, warning: post.postCWText) {
+                PhotoContentWarningView(photo: post.visualMedia.first, warning: post.postCWText) {
                     revealedContent = content
                 }
-                .id(post.photos.first?.mediaPreviewUrl)
+                .id(post.visualMedia.first?.mediaPreviewUrl)
             } else {
-                PhotoCarouselView(photos: post.photos, author: post.postAuthor,
+                PhotoCarouselView(photos: post.visualMedia, author: post.postAuthor,
                                   isLiked: store.likes.state(for: post).liked,
                                   isLikePending: store.likes.pending.contains(post.id),
                                   onToggleLike: toggleLike,
@@ -119,7 +131,7 @@ private struct PhotoPostView: View {
                 .accessibilityHidden(true)
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Foto di \(post.postAuthor.personName)")
+        .accessibilityLabel("Post di \(post.postAuthor.personName)")
         .alert("Mi piace", isPresented: Binding(get: { likeError != nil }, set: { if !$0 { likeError = nil } })) {
             Button("Ricarica stato") { updateLike(refreshOnly: true) }
             Button("Chiudi", role: .cancel) { likeError = nil }

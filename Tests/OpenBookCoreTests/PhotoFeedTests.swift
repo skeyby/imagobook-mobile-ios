@@ -70,6 +70,12 @@ private final class TimelineProtocol: URLProtocol, @unchecked Sendable {
                 status = 422; posts = []
             } else if !hasCursor {
                 posts = [try postObject(1, images: scenario != "skip")]
+                if scenario == "videoOnly" {
+                    var video = (posts[0]["postAttachments"] as! [[String: Any]])[0]
+                    video["mediaMimeType"] = "VIDEO/MP4"
+                    video["mediaUrl"] = "https://media.example/clip.mp4"
+                    posts[0]["postAttachments"] = [video]
+                }
                 headers["Link"] = "<\(try nextPage(1))>; rel=\"next\""
             } else {
                 posts = [try postObject(2, images: true), try postObject(2, images: true)]
@@ -191,7 +197,43 @@ private final class TimelineProtocol: URLProtocol, @unchecked Sendable {
         object["postAttachments"] = media
         let post = try JSONDecoder().decode(Post.self, from: JSONSerialization.data(withJSONObject: object))
         #expect(post.photos.map(\.id) == [media[0]["mediaId"] as! String, "second"])
+        #expect(post.visualMedia.map(\.id) == [media[0]["mediaId"] as! String, "video", "second"])
         #expect(post.postAttachments?.count == 3)
+    }
+
+    @Test func videoOnlyPageIsVisibleWithoutSkippingItsContinuation() async throws {
+        let feed = PhotoFeed(api: api("videoOnly"))
+        let auth = try credentials()
+        await feed.load(reset: true) { auth }
+        #expect(feed.posts.count == 1)
+        #expect(feed.posts.first?.photos.isEmpty == true)
+        #expect(feed.posts.first?.visualMedia.first?.isVideo == true)
+        #expect(feed.timeline.nextPage == (try nextPage(1)))
+        await feed.load(reset: false) { auth }
+        #expect(feed.posts.count == 2)
+        #expect(!feed.timeline.hasNext)
+    }
+
+    @Test func videoPreviewsDoNotTreatTheStreamAsAnImageAndURLsArePublicHTTPOnly() throws {
+        var object = try postObject(1, images: true)
+        var value = (object["postAttachments"] as! [[String: Any]])[0]
+        value["mediaMimeType"] = "video/mp4"
+        value["mediaUrl"] = "https://media.example/clip.mp4"
+        value["mediaPreviewUrl"] = value["mediaUrl"]
+        func media() throws -> Media { try JSONDecoder().decode(Media.self, from: JSONSerialization.data(withJSONObject: value)) }
+        #expect(try media().imagePreviewURL == nil)
+        #expect(try media().videoURL != nil)
+        value["mediaPreviewUrl"] = "https://media.example/poster.jpg"
+        #expect(try media().imagePreviewURL?.lastPathComponent == "poster.jpg")
+        for unsafe in ["file:///private/tmp/clip.mp4", "https://secret:token@media.example/clip.mp4", "data:video/mp4,test"] {
+            value["mediaUrl"] = unsafe
+            #expect(try media().videoURL == nil)
+        }
+        value["mediaMimeType"] = "audio/mpeg"
+        object["postAttachments"] = [value]
+        let post = try JSONDecoder().decode(Post.self, from: JSONSerialization.data(withJSONObject: object))
+        #expect(post.visualMedia.isEmpty)
+        #expect(post.postAttachments?.count == 1)
     }
 
     @Test func cancelledReadCannotPublishResults() async throws {

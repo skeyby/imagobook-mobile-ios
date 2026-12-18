@@ -9,7 +9,7 @@ Documento di lavoro del 15 dicembre 2026. Le proposte generali restano da discut
 - Foto e caroselli sono al centro della prima versione, insieme a didascalie e interazioni social.
 - OpenBook Mobile è la gemella «Facebook-like» e il riferimento tecnico da cui partire per le linee guida.
 - Il canovaccio generale di OpenBook Mobile rimane valido: ImagoBook cambia soprattutto la presentazione, rendendola molto più centrata sulle fotografie.
-- Feed e griglie fotografiche mostrano i post con almeno un allegato immagine. Il filtraggio avviene nel client dopo la lettura delle normali pagine REST; non richiede modifiche a OpenBook.
+- Feed e griglie fotografiche mostrano i post con almeno un allegato immagine o video, secondo l'estensione concordata sotto. Il filtraggio avviene nel client dopo la lettura delle normali pagine REST; non richiede modifiche a OpenBook.
 - Commenti e conversazione si mostrano entrando nel dettaglio della foto/post, senza occupare il feed con thread o anteprime dei commenti.
 - Il primo giro implementativo è autorizzato per un prototipo semplice da eseguire localmente.
 
@@ -58,6 +58,15 @@ I post protetti mostrano la prima anteprima fortemente sfocata, con il testo del
 - Avatar e menu rimangono flottanti in alto a destra, indipendenti dalla barra, e utilizzabili anche nei profili.
 - Lo svelamento della barra non cambia dimensioni o posizione del contenitore del feed. I rimbalzi ai bordi e le piccole oscillazioni non devono farla lampeggiare.
 
+## Estensione concordata: video
+
+- Home e profili includono anche i post con soli video; i caroselli misti mantengono l'ordine di immagini e video restituito dal server. Audio e altri tipi di allegato restano conservati nel modello, senza una presentazione dedicata.
+- Stessa larghezza, posizione, spaziatura, angoli e bordo delle foto. Altezza proporzionale al filmato effettivo, anche senza dimensioni nell'API.
+- Come nella gemella, autoplay inizialmente muto quando il video selezionato è sufficientemente visibile. Un solo player condiviso; le pagine nascoste del carosello non riproducono video. Uscendo dalla schermata si rilascia il player; in background si interrompe la riproduzione e si disattiva l'audio.
+- Tocco/clic per mostrare i controlli nativi e il comando per attivare/disattivare l'audio. Durante i controlli gli overlay del post e le frecce sono nascosti; il comando × li ripristina. A controlli nascosti rimane il doppio tocco/clic per il Mi piace.
+- Il Content Warning impedisce di creare il player: prima della conferma è ammessa solo l'immagine di anteprima del primo allegato, sfocata. Se il suo URL coincide con il filmato si usa la copertura generica.
+- Nessuna pubblicazione video, modifica al backend o nuova dipendenza fa parte di questa estensione.
+
 ## Direzione tecnica iniziale
 
 Le [linee guida](../AGENTS.md) riprendono SwiftUI, Swift 6 e i target minimi iOS 17/macOS 14 dalla gemella. Sono una base iniziale, modificabile se emergeranno esigenze diverse durante la progettazione.
@@ -78,18 +87,18 @@ Fonte verificata: [`openapi.json`](https://github.com/skeyby/openbook/blob/main/
 | Profili | Dati profilo, follow, follower/following e post del profilo. La lista dei post include anche rilanci; per i profili remoti è una vista locale parziale. `/me/posts` elenca invece i propri post, senza rilanci. |
 | Foto e caroselli | `postAttachments` ordinati, con URL, anteprima, MIME type, dimensioni eventualmente mancanti e testo alternativo. Più allegati restano un singolo post. |
 | Pubblicazione | Multipart con foto, didascalia anche vuota in presenza di allegati, ordine, testi alternativi e visibilità. Limiti da `/instance`; località opzionale risolta dal server a una città. |
-| Video | Previsti dal backend se abilitati dall'istanza. L'invio è differito: `202` e monitoraggio della pubblicazione, distinti dal successo immediato `201`. Il ruolo dei video nell'app resta da decidere. |
+| Video | Lettura da `postAttachments`, con URL, MIME type e dimensioni opzionali, usata nell'estensione concordata. La pubblicazione resta fuori scope: se abilitata dall'istanza, l'invio è differito (`202` e monitoraggio), distinto dal successo immediato `201`. |
 | Interazioni | Like dei post, commenti/risposte, follow e richieste di follow, rilanci, collezioni e notifiche sono documentati. I like dei commenti sono leggibili ma non modificabili via API. |
 | Ricerca | Ricerca profili, senza paginazione; il contratto letto non documenta una ricerca generale di foto o didascalie. |
 | Funzioni ulteriori | Non sono documentati endpoint per Stories, Reels dedicati, messaggistica privata o modifica del profilo. Non sono promesse per la prima versione. |
 
 ## Regole del feed fotografico
 
-- Il client riceve tutti i tipi di post restituiti da ogni pagina REST e seleziona quelli con almeno un allegato immagine, riconosciuto dal MIME type. Avatar, anteprime di video e immagini inserite nel Markdown non rendono un post fotografico.
-- Un post con più immagini rimane una sola voce con un carosello. Un post misto con immagini e altri allegati supera il filtro; la presentazione degli allegati non fotografici resta da definire, conservandone i dati.
-- La paginazione server resta invariata: per esempio, il server restituisce 20 post e il client ne aggiunge 3 alla lista perché solo questi contengono immagini. La lista è continua, con scroll infinito; avvicinandosi al fondo si carica la pagina server successiva e si applica lo stesso filtro.
+- Il client riceve tutti i tipi di post restituiti da ogni pagina REST e seleziona quelli con almeno un allegato immagine o video, riconosciuto dal MIME type. Avatar, anteprime e immagini inserite nel Markdown non rendono un post idoneo.
+- Un post con più allegati visivi rimane una sola voce con un carosello. Un post misto mostra immagini e video nell'ordine originale; altri tipi restano nel modello e la loro presentazione è da definire.
+- La paginazione server resta invariata: per esempio, il server restituisce 20 post e il client ne aggiunge 3 alla lista perché solo questi contengono immagini o video. La lista è continua, con scroll infinito; avvicinandosi al fondo si carica la pagina server successiva e si applica lo stesso filtro.
 - Il cursore e il `Link` di continuazione appartengono alla pagina originale, inclusi i post scartati. Non si ricostruiscono a partire dall'ultima fotografia visibile.
-- Se una pagina non contiene immagini ma ha una continuazione, il client passa automaticamente alla successiva. Non sono previsti limiti di pagine da scandire né pulsanti per proseguire manualmente. Restano la gestione ordinaria degli errori e il termine della sorgente indicato dal server.
+- Se una pagina non contiene immagini o video ma ha una continuazione, il client passa automaticamente alla successiva. Non sono previsti limiti di pagine da scandire né pulsanti per proseguire manualmente. Restano la gestione ordinaria degli errori e il termine della sorgente indicato dal server.
 - Ordinamento, deduplicazione, autore originale, contesto dei rilanci, visibilità e content warning rimangono quelli del post. La selezione locale non deve caricare anteprime protette prima della conferma dell'utente.
 
 ## Esperienza confermata e proposte di layout
@@ -107,8 +116,8 @@ La navigazione parte dal canovaccio di OpenBook Mobile. La disposizione dei coma
 ## Decisioni da discutere
 
 1. **Rilanci:** Home e lista profilo seguono attualmente le rispettive sorgenti REST, inclusi i rilanci previsti dal contratto, mantenendo riconoscibile l’autore originale. Resta da decidere la presentazione del contesto di rilancio nel futuro dettaglio o in eventuali griglie.
-2. **Media diversi dalle foto:** come rappresentare gli allegati non fotografici dei post misti? Come aprire un post senza immagini raggiunto da notifiche o commenti? Queste destinazioni sono distinte dai feed filtrati. Separare le scelte di lettura dalla possibilità di creare video/audio nella prima versione.
-3. **Rapporti e ritaglio:** griglia quadrata o rettangolare? Nel feed rapporto originale o altezza limitata? L'apertura deve comunque permettere di vedere l'immagine completa. Nessuna trasformazione distruttiva implicita sugli originali.
+2. **Altri media e creazione:** la lettura dei video è concordata sopra. Come rappresentare audio e altri allegati? Come aprire post senza media visivi raggiunti da notifiche o commenti? Queste destinazioni sono distinte dai feed filtrati. La creazione di video/audio resta da decidere.
+3. **Rapporti e ritaglio:** griglia quadrata o rettangolare? Nel feed è confermato il rapporto originale; un limite di altezza rimane un eventuale cambiamento da discutere. L'apertura deve comunque permettere di vedere l'immagine completa. Nessuna trasformazione distruttiva implicita sugli originali.
 4. **Accesso alle istanze:** scelta libera dell'istanza come nella gemella, oppure un'istanza proposta inizialmente con possibilità di cambiarla? Il modello multi-account non è ancora deciso.
 5. **Perimetro iniziale:** i Mi piace sono confermati nelle estensioni sopra. Commenti/follow restano da discutere; salvati, notifiche, rilanci e geotag possono essere ordinati per priorità. Definire anche quali altre azioni e contatori compaiono nel feed e quali solo nel dettaglio.
 6. **Identità visiva:** marchio, icona, colori e tono dell'interfaccia. Italiano come lingua iniziale, seguendo la gemella; localizzazioni ulteriori da valutare.

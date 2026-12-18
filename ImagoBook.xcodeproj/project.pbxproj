@@ -5,6 +5,26 @@
 	"objectVersion" = "56";
 	"archiveVersion" = "1";
 	"objects" = {
+		"AB9E6B3EEB097307CEBD92D9" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/PostVideoView.swift";
+			"sourceTree" = "<group>";
+		};
+		"42422D197757ADC0E64CDB27" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "AB9E6B3EEB097307CEBD92D9";
+		};
+		"9BB8AC66408851A44E4A7EE6" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/VideoPlaybackCoordinator.swift";
+			"sourceTree" = "<group>";
+		};
+		"E1941331CF349F2C035AE700" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "9BB8AC66408851A44E4A7EE6";
+		};
 		"689742D224DBE4C11D2036EF" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -108,6 +128,8 @@
 			"isa" = "PBXSourcesBuildPhase";
 			"buildActionMask" = "2147483647";
 			"files" = (
+				"42422D197757ADC0E64CDB27",
+				"E1941331CF349F2C035AE700",
 				"219612E65711D4D255731257",
 				"CD1AEE98030E4C2AD4E822A7",
 				"21FF3E781AADB1CA02F9EE03",
@@ -536,6 +558,8 @@
 			"isa" = "PBXGroup";
 			"name" = "App";
 			"children" = (
+				"AB9E6B3EEB097307CEBD92D9",
+				"9BB8AC66408851A44E4A7EE6",
 				"689742D224DBE4C11D2036EF",
 				"43F4C8393E1E734E4B18830D",
 				"55EA8C738A35BF87B664AE1F",
