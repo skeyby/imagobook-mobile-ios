@@ -3,6 +3,7 @@ import SwiftUI
 
 /// Neutral canvas and caption paper shared by Home, profiles and post detail.
 enum FeedAppearance {
+    static let portraitDiameter: CGFloat = 88
     static let captionFont: Font = .caption
     static let outlineOpacity: Double = 0.20
     static let outlineWidthPixels: CGFloat = 1
@@ -123,6 +124,9 @@ struct PhotoPostList<Header: View>: View {
                         .padding(.vertical, 40)
                 }
                 if feed.isLoading { ProgressView("Caricamento…").padding(24) }
+                if feed.source == .timeline {
+                    Color.clear.frame(height: FeedAppearance.portraitDiameter + 24).accessibilityHidden(true)
+                }
             }
             .frame(maxWidth: .infinity)
             .onGeometryChange(for: CGFloat.self) { geometry in
@@ -399,7 +403,7 @@ struct PostContentView: View {
 }
 
 /// A paper-like tab tucked under the photo, with a visible open-top outline.
-private struct CaptionAppendix: InsettableShape {
+struct CaptionAppendix: InsettableShape {
     var insetAmount: CGFloat = 0
     func inset(by amount: CGFloat) -> Self {
         var copy = self; copy.insetAmount += amount; return copy

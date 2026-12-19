@@ -118,7 +118,7 @@ struct ProfileActionRow<Follow: View, Portrait: View>: View {
     let shareID: String
     @ViewBuilder let follow: () -> Follow
     @ViewBuilder let portrait: (CGFloat) -> Portrait
-    private let diameter: CGFloat = 88
+    private let diameter = FeedAppearance.portraitDiameter
 
     var body: some View {
         let controlSize = FeedCircleButtonStyle.profile.diameter

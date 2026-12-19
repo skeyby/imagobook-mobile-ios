@@ -2,6 +2,14 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSCameraUsageDescription</key>
+	<string>Scatta una foto o registra un video per il tuo post.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Registra l’audio del video per il tuo post.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Se scegli di aggiungere la posizione, le coordinate verranno inviate alla tua istanza per trovare la città più vicina quando pubblichi.</string>
+	<key>NSLocationUsageDescription</key>
+	<string>Se scegli di aggiungere la posizione, le coordinate verranno inviate alla tua istanza per trovare la città più vicina quando pubblichi.</string>
 	<key>CFBundleDisplayName</key>
 	<string>ImagoBook</string>
 	<key>CFBundleURLTypes</key>

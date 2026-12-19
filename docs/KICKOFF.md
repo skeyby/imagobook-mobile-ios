@@ -4,6 +4,9 @@ Documento di lavoro del 15 dicembre 2026. Le proposte generali restano da discut
 
 ## Decisioni confermate
 
+- Primo compositore dalla Home con un pulsante centrale in basso delle dimensioni dell’avatar profilo. La fotocamera parte in modalità foto e offre la scelta dalla libreria e la modalità video. La pagina successiva dà priorità al media e permette di aggiungere descrizione, testo alternativo e posizione. Primo giro con un solo allegato.
+
+
 - Biografie e commenti rendono navigabili gli hashtag e le menzioni complete come nelle didascalie. La pagina hashtag riprende la testata del profilo con un grande # centrale e la condivisione del tag. Il pulsante di follow è disabilitato con una spiegazione finché manca il supporto REST.
 
 - Nella testata dei profili due comandi circolari affiancano l’avatar. A sinistra si può seguire un profilo o consultare lo stato della richiesta. La spunta permette di smettere di seguire il profilo e l’orologio di ritirare una richiesta in attesa. Entrambe le azioni richiedono conferma. A destra si condivide l’handle completo tramite il sistema operativo. Nel proprio profilo resta solo la condivisione e l’avatar rimane centrato.
@@ -119,7 +122,7 @@ Fonte verificata: [`openapi.json`](https://github.com/skeyby/openbook/blob/main/
 | Profili | Dati profilo, follow, follower/following e post del profilo. La lista dei post include anche rilanci; per i profili remoti è una vista locale parziale. `/me/posts` elenca invece i propri post, senza rilanci. |
 | Foto e caroselli | `postAttachments` ordinati, con URL, anteprima, MIME type, dimensioni eventualmente mancanti e testo alternativo. Più allegati restano un singolo post. |
 | Pubblicazione | Multipart con foto, didascalia anche vuota in presenza di allegati, ordine, testi alternativi e visibilità. Limiti da `/instance`; località opzionale risolta dal server a una città. |
-| Video | Lettura da `postAttachments`, con URL, MIME type e dimensioni opzionali, usata nell'estensione concordata. La pubblicazione resta fuori scope: se abilitata dall'istanza, l'invio è differito (`202` e monitoraggio), distinto dal successo immediato `201`. |
+| Video | Lettura da `postAttachments`, con URL, MIME type e dimensioni opzionali, usata nell'estensione concordata. Se la pubblicazione video è abilitata dall'istanza, l'invio è differito (`202` e monitoraggio), distinto dal successo immediato `201`. |
 | Interazioni | Like dei post, commenti/risposte, follow e richieste di follow, rilanci, collezioni e notifiche sono documentati. I like dei commenti sono leggibili ma non modificabili via API. |
 | Ricerca | Ricerca profili, senza paginazione; il contratto letto non documenta una ricerca generale di foto o didascalie. |
 | Funzioni ulteriori | Non sono documentati endpoint per Stories, Reels dedicati, messaggistica privata o modifica del profilo. Non sono promesse per la prima versione. |
@@ -148,10 +151,10 @@ La navigazione parte dal canovaccio di OpenBook Mobile. La disposizione dei coma
 ## Decisioni da discutere
 
 1. **Rilanci:** Home e lista profilo seguono attualmente le rispettive sorgenti REST, inclusi i rilanci previsti dal contratto, mantenendo riconoscibile l’autore originale. Resta da decidere la presentazione del contesto di rilancio nel futuro dettaglio o in eventuali griglie.
-2. **Altri media e creazione:** la lettura dei video è concordata sopra. Come rappresentare audio e altri allegati? Come aprire post senza media visivi raggiunti da notifiche o commenti? Queste destinazioni sono distinte dai feed filtrati. La creazione di video/audio resta da decidere.
+2. **Altri media e creazione:** la lettura dei video è concordata sopra. Come rappresentare audio e altri allegati? Come aprire post senza media visivi raggiunti da notifiche o commenti? Queste destinazioni sono distinte dai feed filtrati. Restano da decidere la creazione di caroselli e gli allegati audio.
 3. **Rapporti e ritaglio:** griglia quadrata o rettangolare? Nel feed è confermato il rapporto originale; un limite di altezza rimane un eventuale cambiamento da discutere. L'apertura deve comunque permettere di vedere l'immagine completa. Nessuna trasformazione distruttiva implicita sugli originali.
 4. **Accesso alle istanze:** scelta libera dell'istanza come nella gemella, oppure un'istanza proposta inizialmente con possibilità di cambiarla? Il modello multi-account non è ancora deciso.
-5. **Perimetro iniziale:** i Mi piace sono confermati nelle estensioni sopra. La scrittura dei commenti resta da discutere; salvati, notifiche, rilanci e geotag possono essere ordinati per priorità. Definire anche quali altre azioni e contatori compaiono nel feed e quali solo nel dettaglio.
+5. **Perimetro iniziale:** i Mi piace sono confermati nelle estensioni sopra. La scrittura dei commenti resta da discutere; salvati, notifiche e rilanci possono essere ordinati per priorità. Definire anche quali altre azioni e contatori compaiono nel feed e quali solo nel dettaglio.
 6. **Interfaccia e localizzazioni.** Restano da definire i colori e il tono dell'interfaccia. L'italiano è la lingua iniziale, come nell'app gemella. Altre lingue da valutare.
 
 ## Sequenza proposta per il lavoro

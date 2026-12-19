@@ -5,6 +5,56 @@
 	"objectVersion" = "56";
 	"archiveVersion" = "1";
 	"objects" = {
+		"095BA97ECE08FDE39916274C" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Sources/OpenBookCore/PostComposer.swift";
+			"sourceTree" = "<group>";
+		};
+		"0097C6C49BA71E789C74FB2A" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "095BA97ECE08FDE39916274C";
+		};
+		"2AB8BABD906B0318FDD6D11E" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "Sources/OpenBookCore/PostMedia.swift";
+			"sourceTree" = "<group>";
+		};
+		"788C28856F7D77E596878126" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "2AB8BABD906B0318FDD6D11E";
+		};
+		"33184DD06FA71128F24C84AF" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/PhotoComposerView.swift";
+			"sourceTree" = "<group>";
+		};
+		"281D93F57B6E336BDE3AE0D5" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "33184DD06FA71128F24C84AF";
+		};
+		"2B419ED53C0DC93D93DA45BC" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/PostLocationRequest.swift";
+			"sourceTree" = "<group>";
+		};
+		"D8DBC71B285A92BC185F3DF6" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "2B419ED53C0DC93D93DA45BC";
+		};
+		"5410386D84BBA11F21D20DE9" = {
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"path" = "App/PostCamera.swift";
+			"sourceTree" = "<group>";
+		};
+		"BA8D2EB89EB646941F70D333" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "5410386D84BBA11F21D20DE9";
+		};
 		"9CCC218A6D11511D5B6F6E85" = {
 			"path" = "Sources/OpenBookCore/PostContentConsent.swift";
 			"isa" = "PBXFileReference";
@@ -208,6 +258,9 @@
 			"isa" = "PBXSourcesBuildPhase";
 			"buildActionMask" = "2147483647";
 			"files" = (
+				"281D93F57B6E336BDE3AE0D5",
+				"D8DBC71B285A92BC185F3DF6",
+				"BA8D2EB89EB646941F70D333",
 				"42422D197757ADC0E64CDB27",
 				"E1941331CF349F2C035AE700",
 				"219612E65711D4D255731257",
@@ -298,6 +351,8 @@
 			"isa" = "PBXGroup";
 			"name" = "OpenBookCore";
 			"children" = (
+				"095BA97ECE08FDE39916274C",
+				"2AB8BABD906B0318FDD6D11E",
 				"DBAB126E76AC4AA9A0FA62B1",
 				"5BDFB515E234039D0A681E23",
 				"54DB836857256E95182A9E7D",
@@ -612,6 +667,8 @@
 			"isa" = "PBXSourcesBuildPhase";
 			"buildActionMask" = "2147483647";
 			"files" = (
+				"0097C6C49BA71E789C74FB2A",
+				"788C28856F7D77E596878126",
 				"DBAB126E76AC4AA9A0FA62B2",
 				"C378B4C00E76DBE9EED52CF9",
 				"6928E22696EFB5BAD99B2FAE",
@@ -676,6 +733,9 @@
 			"isa" = "PBXGroup";
 			"name" = "App";
 			"children" = (
+				"33184DD06FA71128F24C84AF",
+				"2B419ED53C0DC93D93DA45BC",
+				"5410386D84BBA11F21D20DE9",
 				"880725E3587945288311372E",
 				"D15D814167654F15924E57A8",
 				"AB9E6B3EEB097307CEBD92D9",

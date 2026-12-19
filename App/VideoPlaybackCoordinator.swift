@@ -86,8 +86,20 @@ final class VideoPlaybackCoordinator {
         stop()
     }
 
+    @ObservationIgnored private var composers = 0
+
+    func suspendForComposer() {
+        composers += 1
+        stop()
+    }
+
+    func resumeAfterComposer() {
+        composers = max(0, composers - 1)
+        choose()
+    }
+
     private func choose() {
-        guard sceneActive else { return }
+        guard sceneActive, composers == 0 else { return }
         if fullscreenOwner != nil { return }
         let best: UUID?
         if let manualOwner, candidates[manualOwner] != nil { best = manualOwner }

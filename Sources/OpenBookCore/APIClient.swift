@@ -117,6 +117,74 @@ public struct APIClient: Sendable {
         return follow.followStatus
     }
 
+    func createPost(_ draft: NewPost, file: DraftMediaFile, credentials: Credentials) async throws -> PostCreation {
+        struct Metadata: Decodable { let instanceUploadLimits: InstanceUploadLimits? }
+        var request = URLRequest(url: credentials.instance.url("/rest/v1/instance"))
+        request.setValue("Bearer \(credentials.accessToken)", forHTTPHeaderField: "Authorization")
+        let (metadata, reply): (Metadata, HTTPURLResponse) = try await decode(request)
+        guard reply.statusCode == 200, let limits = metadata.instanceUploadLimits else {
+            throw OpenBookError.message("L’istanza non comunica i limiti di caricamento.")
+        }
+        let files = [DraftAttachment(file: file)]
+        try limits.validate(files: files)
+        let bytes = try MultipartPost.bodyByteCount(draft: draft, files: files)
+        try limits.validate(requestBytes: bytes)
+        try Task.checkCancellation()
+        let task = Task.detached(priority: .userInitiated) { try MultipartPost(draft: draft, files: files) }
+        let body = try await withTaskCancellationHandler { try await task.value } onCancel: { task.cancel() }
+        defer { withExtendedLifetime(body) {} }
+        guard let actual = try body.url.resourceValues(forKeys: [.fileSizeKey]).fileSize, Int64(actual) == bytes else {
+            throw OpenBookError.message("Il file è cambiato durante la preparazione.")
+        }
+        request.url = credentials.instance.url("/rest/v1/posts")
+        request.httpMethod = "POST"
+        request.timeoutInterval = 120
+        request.setValue(body.contentType, forHTTPHeaderField: "Content-Type")
+        try Task.checkCancellation()
+        do {
+            let (data, reply) = try await response(request, uploadFile: body.url, publishingLocation: draft.postAttributes != nil)
+            switch reply.statusCode {
+            case 201: return .published
+            case 202:
+                struct Job: Decodable { let postPublicationId: UUID }
+                let id = (try? JSONDecoder().decode(Job.self, from: data))?.postPublicationId.uuidString.lowercased()
+                guard let location = reply.value(forHTTPHeaderField: "Location") else { return .deferred(monitorID: id) }
+                let monitor = publicationID(from: location, instance: credentials.instance)
+                return .deferred(monitorID: id == nil || id == monitor ? monitor : nil)
+            default: throw UnconfirmedPublication()
+            }
+        } catch let error as OpenBookError {
+            if case .http(let code, _) = error, (400..<500).contains(code), code != 408 { throw error }
+            throw UnconfirmedPublication()
+        } catch { throw UnconfirmedPublication() }
+    }
+
+    private func publicationID(from location: String, instance: Instance) -> String? {
+        guard let url = URL(string: location), let parts = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return nil }
+        let origin = instance.origin
+        let port = origin.scheme == "https" ? 443 : 80
+        let segments = url.path.split(separator: "/")
+        guard url.scheme == origin.scheme, url.host == origin.host, (url.port ?? port) == (origin.port ?? port),
+              url.user == nil, url.password == nil, parts.query == nil, url.fragment == nil,
+              segments.count == 4, segments[0] == "rest", segments[1] == "v1", segments[2] == "postPublication",
+              let id = UUID(uuidString: String(segments[3])),
+              url.path == "/rest/v1/postPublication/\(segments[3])" else { return nil }
+        return id.uuidString.lowercased()
+    }
+
+    func publicationStatus(id: String, credentials: Credentials) async throws -> PublicationStatus {
+        struct Job: Decodable {
+            let postPublicationId: UUID
+            let postPublicationStatus: PublicationStatus
+        }
+        guard let uuid = UUID(uuidString: id) else { throw OpenBookError.message("Identificativo non valido.") }
+        var request = URLRequest(url: credentials.instance.url("/rest/v1/postPublication/\(uuid.uuidString.lowercased())"))
+        request.setValue("Bearer \(credentials.accessToken)", forHTTPHeaderField: "Authorization")
+        let (job, reply): (Job, HTTPURLResponse) = try await decode(request)
+        guard reply.statusCode == 200, job.postPublicationId == uuid else { throw OpenBookError.message("Stato non valido.") }
+        return job.postPublicationStatus
+    }
+
     public func me(credentials: Credentials) async throws -> Person {
         struct Me: Decodable { let myPerson: Person }
         var request = URLRequest(url: credentials.instance.url("/rest/v1/me"))
@@ -237,14 +305,29 @@ public struct APIClient: Sendable {
         catch { throw OpenBookError.message("La risposta non corrisponde al formato API atteso. La specifica potrebbe essere cambiata.") }
     }
 
-    private func response(_ input: URLRequest, tokenExchange: Bool = false) async throws -> (Data, HTTPURLResponse) {
+    private func response(_ input: URLRequest, tokenExchange: Bool = false, uploadFile: URL? = nil,
+                          publishingLocation: Bool = false) async throws -> (Data, HTTPURLResponse) {
         var request = input
         request.setValue("application/json, application/problem+json", forHTTPHeaderField: "Accept")
         request.cachePolicy = .reloadIgnoringLocalCacheData
-        let (data, rawResponse) = try await session.data(for: request)
+        let data: Data
+        let rawResponse: URLResponse
+        if let uploadFile { (data, rawResponse) = try await session.upload(for: request, fromFile: uploadFile) }
+        else { (data, rawResponse) = try await session.data(for: request) }
         guard let response = rawResponse as? HTTPURLResponse else { throw OpenBookError.message("Risposta del server non valida.") }
         guard (200..<300).contains(response.statusCode) else {
             let problem = try? JSONDecoder().decode(Problem.self, from: data)
+            struct Validation: Decodable { let errors: [String: [String]] }
+            struct Failure: Decodable { let code: String }
+            if publishingLocation, response.statusCode == 422,
+               let fields = (try? JSONDecoder().decode(Validation.self, from: data))?.errors.keys, !fields.isEmpty,
+               fields.allSatisfy({ $0 == "postAttributes" || $0 == "postAttributes.postLocation" || $0.hasPrefix("postAttributes.postLocation.") }) {
+                throw OpenBookError.http(422, "L’istanza non ha accettato la posizione. Puoi disattivarla e riprovare.")
+            }
+            if uploadFile != nil, response.statusCode == 403,
+               (try? JSONDecoder().decode(Failure.self, from: data))?.code == "emailVerificationRequired" {
+                throw OpenBookError.http(403, "Verifica il tuo indirizzo email sul sito dell’istanza prima di pubblicare post o commenti. Dopo la verifica puoi riprovare senza accedere nuovamente.")
+            }
             if tokenExchange, [400, 401].contains(response.statusCode) {
                 switch problem?.error {
                 case "invalid_grant": throw OAuthTokenError.invalidGrant
@@ -259,6 +342,7 @@ public struct APIClient: Sendable {
             case 401: fallback = "Sessione scaduta o revocata. Scollega l’istanza e accedi nuovamente."
             case 403: fallback = "L’account non può accedere a questa risorsa."
             case 404: fallback = "Risorsa non trovata o non disponibile."
+            case 422 where uploadFile != nil: fallback = "Controlla il testo, il formato e le dimensioni dell’allegato."
             case 422: fallback = "Il riferimento per continuare non è più disponibile. Ricarica dall’inizio."
             case 429: fallback = "Troppe richieste. Riprova più tardi."
             case 503: fallback = "API temporaneamente non disponibili."

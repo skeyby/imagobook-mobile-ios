@@ -23,6 +23,7 @@ struct PhotoTimelineView: View {
     @State private var feed: PhotoFeed
     @State private var path: [ImagoRoute] = []
     @State private var availableWidth: CGFloat = 360
+    @State private var composing = false
     @State private var header = ScrollHeaderState()
     @ScaledMetric(relativeTo: .headline) private var headerHeight = 54
     @Environment(\.layoutDirection) private var layoutDirection
@@ -63,6 +64,25 @@ struct PhotoTimelineView: View {
                 .overlay(alignment: .topTrailing) {
                     accountButton(floating: true).padding(.top, 5).padding(.trailing, 16)
                 }
+                .overlay(alignment: .bottom) {
+                    Button { composing = true } label: {
+                        Image(systemName: "camera").font(.system(size: 36, weight: .medium))
+                    }
+                    .buttonStyle(FeedCircleButtonStyle(diameter: FeedAppearance.portraitDiameter))
+                    .accessibilityLabel("Crea post")
+                    .accessibilityIdentifier("home-camera")
+                    .help("Crea post")
+                    #if os(iOS)
+                    .padding(.bottom, 4)
+                    #else
+                    .padding(.bottom, 12)
+                    #endif
+                }
+                #if os(iOS)
+                .fullScreenCover(isPresented: $composing) { composer }
+                #else
+                .sheet(isPresented: $composing) { composer.frame(minWidth: 430, minHeight: 570) }
+                #endif
                 .navigationTitle("Imago")
                 #if os(iOS)
                 .toolbar(.hidden, for: .navigationBar)
@@ -90,6 +110,14 @@ struct PhotoTimelineView: View {
         .task {
             if store.account.person == nil && store.account.errorMessage == nil { await loadAccount() }
         }
+    }
+
+    private var composer: some View {
+        PhotoComposerView(session: store.sessionRevision) {
+            Task { await store.loadPhotos(feed, reset: true) }
+        }
+        .onAppear { store.videos.suspendForComposer() }
+        .onDisappear { store.videos.resumeAfterComposer() }
     }
 
     @ViewBuilder
@@ -161,7 +189,7 @@ struct PhotoTimelineView: View {
     }
 }
 
-private extension ToolbarContent {
+extension ToolbarContent {
     @ToolbarContentBuilder
     func flatBackground() -> some ToolbarContent {
         if #available(iOS 26, macOS 26, *) {
