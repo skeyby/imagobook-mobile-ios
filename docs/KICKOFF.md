@@ -7,6 +7,8 @@ Documento di lavoro del 15 dicembre 2026. Le proposte generali restano da discut
 - Nella testata dei profili due comandi circolari affiancano l’avatar. A sinistra si può seguire un profilo o vedere lo stato della richiesta. A destra si condivide l’handle completo tramite il sistema operativo. Nel proprio profilo resta solo la condivisione e l’avatar rimane centrato.
 
 - ImagoBook è un'app «Instagram-like» che usa il backend REST di OpenBook.
+- Il fascione usa la firma «Imago» a pennarello dello studio 01 · Inchiostro. Sopra la «a» c'è il cuore dello studio 07 con tratto intermedio e riempimento rosso (`#E83838`). Per «book» sotto la «o», richiamo a OpenBook, è approvata la variante 02 · Compatto dello [studio 08](../analysis/logo_design/book.html). Il fascione completo appare nella schermata di accesso e la firma breve nella Home. Il [catalogo](../App/Assets.xcassets) include le due versioni per i temi chiaro e scuro.
+- L'[icona dell'app](../App/AppIcon.icon) riprende la sola «a» con il cuore dello [studio 09](../analysis/logo_design/index.html) su iPhone, iPad e Mac.
 - Le piattaforme sono iPhone, iPad e macOS.
 - Foto e caroselli sono al centro della prima versione, insieme a didascalie e interazioni social.
 - OpenBook Mobile è la gemella «Facebook-like» e il riferimento tecnico da cui partire per le linee guida.
@@ -148,7 +150,7 @@ La navigazione parte dal canovaccio di OpenBook Mobile. La disposizione dei coma
 3. **Rapporti e ritaglio:** griglia quadrata o rettangolare? Nel feed è confermato il rapporto originale; un limite di altezza rimane un eventuale cambiamento da discutere. L'apertura deve comunque permettere di vedere l'immagine completa. Nessuna trasformazione distruttiva implicita sugli originali.
 4. **Accesso alle istanze:** scelta libera dell'istanza come nella gemella, oppure un'istanza proposta inizialmente con possibilità di cambiarla? Il modello multi-account non è ancora deciso.
 5. **Perimetro iniziale:** i Mi piace sono confermati nelle estensioni sopra. La scrittura dei commenti, il ritiro delle richieste e la possibilità di smettere di seguire un profilo restano da discutere; salvati, notifiche, rilanci e geotag possono essere ordinati per priorità. Definire anche quali altre azioni e contatori compaiono nel feed e quali solo nel dettaglio.
-6. **Identità visiva:** marchio, icona, colori e tono dell'interfaccia. Italiano come lingua iniziale, seguendo la gemella; localizzazioni ulteriori da valutare.
+6. **Interfaccia e localizzazioni.** Restano da definire i colori e il tono dell'interfaccia. L'italiano è la lingua iniziale, come nell'app gemella. Altre lingue da valutare.
 
 ## Sequenza proposta per il lavoro
 

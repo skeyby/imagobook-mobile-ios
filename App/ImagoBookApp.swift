@@ -46,9 +46,13 @@ private struct ConnectView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 28) {
-                    Image(systemName: "photo.on.rectangle.angled")
-                        .font(.system(size: 52)).foregroundStyle(.indigo)
-                        .accessibilityHidden(true)
+                    Image(.imagoBookLogo)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(maxWidth: 246)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityLabel("ImagoBook")
+                        .accessibilityAddTraits(.isHeader)
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Il tuo OpenBook,\nin fotografie.").font(.largeTitle.bold())
                         Text("Collega la tua istanza per vedere le foto della tua timeline.")
@@ -84,6 +88,9 @@ private struct ConnectView: View {
                 .frame(maxWidth: .infinity)
             }
             .navigationTitle("ImagoBook")
+            #if os(iOS)
+            .toolbar(.hidden, for: .navigationBar)
+            #endif
         }
     }
 

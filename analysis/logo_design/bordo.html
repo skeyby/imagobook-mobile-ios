@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="it">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inchiostro · Studio 04</title>
+<style>
+* { box-sizing:border-box }
+body { margin:0; color:#232520; background:#f4f3ef; font:16px/1.5 system-ui,sans-serif }
+main { max-width:1200px; margin:auto; padding:24px 4vw }
+h1,h2,p,figure,fieldset { margin:0 }
+header,footer,.row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px }
+header { padding-bottom:18px }
+h1 { font:normal clamp(30px,4vw,48px)/1.1 Georgia,serif; letter-spacing:-.04em }
+h2 { font-size:19px; font-weight:600; letter-spacing:-.02em }
+p,footer,small { font-size:14px; color:#5f5e59 }
+header p { font:12px ui-monospace,monospace; text-transform:uppercase; letter-spacing:.12em }
+section,footer { padding:22px 0; border-top:1px solid #cccac3 }
+a { color:inherit; text-underline-offset:4px }
+fieldset { border:0; padding:0; display:flex; flex-wrap:wrap; gap:14px }
+label { display:flex; gap:6px; align-items:center; min-height:40px; font-size:14px; cursor:pointer }
+input { accent-color:#252423; margin:0; cursor:pointer }
+button { font:500 14px system-ui; color:#222; background:#f4f3ef; border:1px solid #b5b4ac; border-radius:22px; min-height:40px; padding:6px 15px; cursor:pointer }
+button:hover { background:#e9e7e0 }
+.palettes { display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-top:16px }
+.palettes label { background:#fbfaf8; border:1px solid #d6d5cd; padding:10px 14px; border-radius:8px; gap:9px }
+.palettes label:has(:checked) { border-color:#32352f; background:white }
+.palettes i { width:32%; height:7px; border-radius:8px; margin-left:auto; background:linear-gradient(90deg,var(--from),var(--mid),var(--to)) }
+#controls { margin:10px 0 16px }
+#proof { --paper:#fff; --pen:#111; --invert:0 }
+#proof:has(#night:checked) { --paper:#212122; --pen:white; --invert:1 }
+.mineral { --from:#537977; --mid:#8a8782; --to:#b57552 }
+.earth { --from:#935950; --mid:#c48666; --to:#bca26d }
+.slate { --from:#59657d; --mid:#69858d; --to:#8d9f85 }
+.palettes .none i { background:#171817 }
+.paper { background:var(--paper); color:var(--pen); border-radius:8px; overflow:hidden }
+.banner { position:relative; display:grid; place-items:center; width:min(100%,560px); aspect-ratio:2/1; margin:auto }
+.word { position:relative; width:88%; aspect-ratio:2022/778; container-type:inline-size }
+.word canvas,.word::after { position:absolute; inset:0; width:100%; height:100% }
+.word::after { content:""; background:url('studi/01-inchiostro.png') center/100% 100% no-repeat; filter:invert(var(--invert)) }
+.word span { position:absolute; z-index:1; left:82%; top:73%; transform:translateX(-50%); font:400 5cqw/1 -apple-system,Helvetica,Arial,sans-serif; color:var(--pen); letter-spacing:.085em }
+#proof:has(#plain:checked) .word span { display:none }
+#cover { overflow:hidden }
+#proof:has(#zoom:checked) #cover .word { transform:scale(3); transform-origin:41% 48% }
+#proof:has(#zoom:checked) #cover .word span { display:none }
+.grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; margin:14px 0 6px }
+.strip { height:54px; display:grid; place-items:center }
+.strip .word { height:40px; width:auto }
+#proof:not(:has(#lit:checked)) .strip canvas { display:none }
+#proof:has(#system:checked) .strip .word, #proof:not(:has(#system:checked)) .strip strong { display:none }
+.strip strong { font-size:17px; font-weight:600 }
+.photo { background:url('studi/contesto.png') left center/303% auto no-repeat; aspect-ratio:1 }
+.coast { background-position:50% center }
+.street { background-position:right center }
+dialog { width:100%; height:100%; max-width:none; max-height:none; border:0; padding:20px; margin:0 }
+dialog[open] { display:grid; place-items:center; background:var(--paper); color:var(--pen) }
+dialog button { position:absolute; bottom:25px; left:50%; transform:translateX(-50%); white-space:nowrap }
+dialog p { color:inherit; text-align:center; font:normal clamp(22px,4vw,36px)/1.5 Georgia,serif }
+[hidden] { display:none!important }
+@media(max-width:850px) { .palettes { grid-template-columns:repeat(2,1fr) } }
+@media(max-width:700px) { .grid { grid-template-columns:1fr } header p { display:none } .photo { aspect-ratio:1.55 } }
+@media(max-width:480px) { fieldset { gap:8px } .palettes { gap:6px } .palettes label { padding:8px; gap:6px } .palettes i { width:20% } }
+</style>
+<main id="proof">
+<header>
+<h1>Inchiostro</h1>
+<p>Studio 04 · Grafia 01</p>
+<button id="isolate" type="button">Mostra solo il marchio</button>
+</header>
+<div class="paper" id="cover">
+<div class="banner"><div class="word" role="img" aria-label="Imago book"><span>book</span></div></div>
+</div>
+<fieldset class="palettes" aria-label="Colore del bordo">
+<label class="none"><input name="palette" type="radio" id="none">Senza bordo<i></i></label>
+<label class="mineral"><input name="palette" type="radio" id="mineral" checked>Patina<i></i></label>
+<label class="earth"><input name="palette" type="radio" id="earth">Terra<i></i></label>
+<label class="slate"><input name="palette" type="radio" id="slate">Ardesia<i></i></label>
+</fieldset>
+<div class="row" id="controls">
+<fieldset aria-label="Spessore del bordo">
+<label><input type="radio" name="width" value="0.5">0,5 px</label>
+<label><input type="radio" name="width" value="1" checked>1 px</label>
+<label><input type="radio" name="width" value="1.5">1,5 px</label>
+</fieldset>
+<fieldset aria-label="Fascione e sfondo">
+<label><input id="zoom" type="checkbox">Dettaglio ×3</label>
+<label><input id="plain" type="checkbox">Nascondi «book»</label>
+<label><input id="night" type="checkbox">Fondo scuro</label>
+</fieldset>
+</div>
+<section>
+<div class="row">
+<h2>Accanto alle fotografie</h2>
+<fieldset aria-label="Testata simulata">
+<label><input type="radio" name="header" id="system">Titolo di sistema</label>
+<label><input type="radio" name="header" checked>Solo firma</label>
+<label><input type="radio" name="header" id="lit">Firma con bordo</label>
+</fieldset>
+</div>
+<div class="grid">
+<div class="paper"><div class="strip"><div class="word" role="img" aria-label="Imago"></div><strong>Imago</strong></div><div class="photo" role="img" aria-label="Ritratto al sole, al tavolo di un caffè"></div></div>
+<div class="paper"><div class="strip"><div class="word" role="img" aria-label="Imago"></div><strong>Imago</strong></div><div class="photo coast" role="img" aria-label="Barca gialla in una baia turchese"></div></div>
+<div class="paper"><div class="strip"><div class="word" role="img" aria-label="Imago"></div><strong>Imago</strong></div><div class="photo street" role="img" aria-label="Ciclista tra luce e ombra in bianco e nero"></div></div>
+</div>
+<small>Testata simulata di 54 pt. Lo spessore del bordo è in pixel CSS e resta costante anche sulla firma piccola.</small>
+</section>
+<footer><a href="index.html">Il marchio e la «a»</a><a href="book.html">Il peso di «book»</a><a href="cuore.html">Il cuore sulla «a»</a><a href="luce.html">Studi precedenti · Grafie e aloni</a><a href="IDEE.md">Note di progetto</a><a href="#cover">Torna al fascione ↑</a></footer>
+<dialog id="glance" aria-label="Prima impressione">
+<div class="banner"><div class="word" role="img" aria-label="Imago"><span>book</span></div></div>
+<p hidden>Che parola hai letto?<br>Cosa pensi di poter fare qui?<br>Che dettaglio ricordi?</p>
+<button type="button">Nascondi il marchio</button>
+</dialog>
+</main>
+<script>
+const proof = document.getElementById('proof')
+
+// Render only the rim behind the unchanged PNG. Drawing without pixel reads
+// also works from file URLs, where a CSS mask can be blocked by CORS.
+const ink = new Image()
+function drawEdge(mark) {
+  const { width, height } = mark.getBoundingClientRect()
+  if (!width || !height) return
+  const palette = proof.querySelector('[name=palette]:checked')
+  const canvas = mark.querySelector('canvas')
+  canvas.hidden = palette.id === 'none'
+  if (canvas.hidden) return
+  const scale = Math.max(2, window.devicePixelRatio)
+  canvas.width = Math.round(width * scale)
+  canvas.height = Math.round(height * scale)
+  const ctx = canvas.getContext('2d')
+  const radius = Number(proof.querySelector('[name=width]:checked').value) * width / mark.offsetWidth
+  ctx.scale(canvas.width / width, canvas.height / height)
+  for (let i = 0; i < 12; i++) {
+    const angle = i * Math.PI / 6
+    ctx.drawImage(ink, radius * Math.cos(angle), radius * Math.sin(angle), width, height)
+  }
+  const colors = getComputedStyle(palette.parentElement)
+  const gradient = ctx.createLinearGradient(.12 * width, 0, .88 * width, height)
+  gradient.addColorStop(0, colors.getPropertyValue('--from').trim())
+  gradient.addColorStop(.5, colors.getPropertyValue('--mid').trim())
+  gradient.addColorStop(1, colors.getPropertyValue('--to').trim())
+  ctx.globalCompositeOperation = 'source-in'
+  ctx.fillStyle = gradient
+  ctx.fillRect(0, 0, width, height)
+}
+ink.onload = () => {
+  const marks = proof.querySelectorAll('.word')
+  const observer = new ResizeObserver(entries => entries.forEach(entry => drawEdge(entry.target)))
+  for (const mark of marks) {
+    mark.prepend(document.createElement('canvas'))
+    observer.observe(mark)
+  }
+  proof.addEventListener('change', () => marks.forEach(drawEdge))
+}
+ink.src = 'studi/01-inchiostro.png'
+
+const plain = document.getElementById('plain')
+function updateName() {
+  for (const mark of proof.querySelectorAll('.word:has(span)')) {
+    mark.setAttribute('aria-label', plain.checked ? 'Imago' : 'Imago book')
+  }
+}
+plain.addEventListener('change', updateName)
+updateName()
+
+const glance = document.getElementById('glance')
+const banner = glance.querySelector('.banner')
+const questions = glance.querySelector('p')
+const next = glance.querySelector('button')
+function showMark() {
+  banner.hidden = false
+  questions.hidden = true
+  next.textContent = 'Nascondi il marchio'
+  glance.showModal()
+}
+document.getElementById('isolate').addEventListener('click', showMark)
+if (location.hash === '#sguardo') showMark()
+next.addEventListener('click', () => {
+  if (banner.hidden) return glance.close()
+  banner.hidden = true
+  questions.hidden = false
+  next.textContent = 'Torna al confronto'
+})
+</script>
+</html>

@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="it">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Il peso di «book» · Studio 08</title>
+<style>
+* { box-sizing:border-box }
+body { margin:0; color:#232520; background:#f4f3ef; font:16px/1.5 system-ui,sans-serif }
+main { max-width:1200px; margin:auto; padding:24px 4vw }
+h1,h2,p,fieldset { margin:0 }
+header,footer,.row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px }
+header { padding-bottom:18px }
+h1 { font:normal clamp(30px,4vw,48px)/1.1 Georgia,serif; letter-spacing:-.04em }
+header p,.number { font:12px ui-monospace,monospace; text-transform:uppercase; letter-spacing:.12em }
+header p,footer { color:#5f5e59 }
+footer { font-size:14px; padding:18px 0; border-top:1px solid #cccac3 }
+a { color:inherit; text-underline-offset:4px }
+fieldset { border:0; padding:0; min-width:0 }
+label,button { cursor:pointer }
+button { font:500 14px system-ui; color:#222; background:#f4f3ef; border:1px solid #b5b4ac; border-radius:22px; min-height:40px; padding:6px 15px }
+button:hover { background:#e9e7e0 }
+input { accent-color:currentColor; margin:0; cursor:pointer }
+.row { padding:8px 0 15px; border-top:1px solid #cccac3 }
+.row fieldset,.row label { display:flex; align-items:center; gap:7px; flex-wrap:wrap }
+.row label { min-height:36px; font-size:14px }
+.row fieldset { gap:18px }
+.choices { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; margin:0 0 22px }
+.choices label { display:block; background:var(--paper); color:var(--pen); border:1px solid var(--line); border-radius:8px; overflow:hidden }
+.choices label:has(:checked) { outline:2px solid #454943; outline-offset:1px }
+.choices label:hover { border-color:#797d76 }
+.choices label:has(:focus-visible) { outline:3px solid #366394; outline-offset:1px }
+.caption { display:flex; gap:10px; align-items:center; padding:12px 18px; border-top:1px solid var(--line); font-size:14px }
+.caption strong { font-weight:600 }
+.caption small { margin-left:auto; color:var(--muted); font-size:13px }
+.number { color:var(--muted) }
+#proof { --paper:white; --pen:#111; --line:#dfded8; --muted:#656660; --invert:0 }
+#proof:has(#night:checked) { --paper:#212122; --pen:white; --line:#424245; --muted:#c0c0bc; --invert:1 }
+#proof:has(#night:checked) .choices { color-scheme:dark }
+.banner { position:relative; display:grid; place-items:center; width:100%; aspect-ratio:2.35; overflow:hidden }
+.word { position:relative; width:88%; aspect-ratio:2022/778; container-type:inline-size }
+.word::after { content:""; position:absolute; inset:0; background:url('studi/01-inchiostro.png') center/100% 100% no-repeat; filter:invert(var(--invert)) }
+/* The medium red heart from study 07. The fill ends underneath the ink. */
+.heart { position:absolute; top:26.8%; left:54.3%; width:7.53%; aspect-ratio:1; transform:translate(-50%,-94.5%) }
+.heart::before,.heart::after { content:""; position:absolute; inset:0 }
+.heart::before {
+  background:#e83838;
+  clip-path:polygon(46% 34%,57% 19%,69% 13%,79% 14%,85% 22%,85% 34%,79% 49%,66% 64%,42% 85%,25% 63%,16% 47%,17% 36%,22% 29%,33% 27%);
+}
+.heart::after { background:url('studi/06-intermedia.png') 1.07% 54.32% / 543% auto no-repeat; filter:invert(var(--invert)) }
+/* Match the original size, spacing and position in 00. Change only weight in 01. */
+.book { position:absolute; left:82%; top:73%; transform:translateX(-50%); font:400 5cqw/1 -apple-system,Helvetica,Arial,sans-serif; letter-spacing:.085em }
+.heavy .book,.compact .book { font-weight:700 }
+.compact .book { letter-spacing:.005em; left:81.5%; top:71.6% }
+.round .book { width:12%; height:auto; left:81.5%; top:73.3% }
+/* Frame the end of the signature without moving book relative to the lettering. */
+#proof:has(#detail:checked) .choices .word { position:absolute; width:220%; right:-10%; bottom:0 }
+#proof:has(#small:checked) .choices .word { width:min(204px,88%) }
+dialog { width:100%; height:100%; max-width:none; max-height:none; border:0; padding:20px; margin:0 }
+dialog[open] { display:grid; place-items:center; background:var(--paper); color:var(--pen) }
+dialog .banner { max-width:680px }
+dialog button { position:absolute; bottom:25px; left:50%; transform:translateX(-50%); white-space:nowrap }
+dialog p { color:inherit; text-align:center; font:normal clamp(22px,4vw,36px)/1.5 Georgia,serif }
+[hidden] { display:none!important }
+@media(max-width:940px) { .caption { flex-wrap:wrap; gap:5px 8px } .caption small { flex-basis:100%; margin-left:21px } }
+@media(max-width:700px) { .choices { grid-template-columns:1fr } header p { display:none } }
+@media(max-width:560px) { .row,.row fieldset { gap:0 12px } .caption { padding:10px 14px } }
+</style>
+<main id="proof">
+<header>
+<h1>Il peso di «book»</h1>
+<p>Studio 08 · Inchiostro</p>
+<button id="isolate" type="button">Mostra solo il marchio</button>
+</header>
+<div class="row">
+<fieldset aria-label="Inquadratura dei quattro marchi">
+<label><input name="view" type="radio" checked>Fascione</label>
+<label><input name="view" type="radio" id="detail">Dettaglio</label>
+<label><input name="view" type="radio" id="small">In piccolo</label>
+</fieldset>
+<label><input id="night" type="checkbox">Fondo scuro</label>
+</div>
+<fieldset class="choices" id="cover" aria-label="Versione di book da vedere da sola">
+<label>
+  <span class="banner" aria-hidden="true"><span class="word"><i class="heart"></i><span class="book">book</span></span></span>
+  <span class="caption"><input name="version" type="radio"><span class="number">00</span><strong>Attuale</strong><small>Regolare, lettere distanziate</small></span>
+</label>
+<label>
+  <span class="banner" aria-hidden="true"><span class="word heavy"><i class="heart"></i><span class="book">book</span></span></span>
+  <span class="caption"><input name="version" type="radio"><span class="number">01</span><strong>Più peso</strong><small>Grassetto, stessa spaziatura</small></span>
+</label>
+<label>
+  <span class="banner" aria-hidden="true"><span class="word compact"><i class="heart"></i><span class="book">book</span></span></span>
+  <span class="caption"><input name="version" type="radio" checked><span class="number">02</span><strong>Compatto</strong><small>Grassetto, più vicino alla «o»</small></span>
+</label>
+<label>
+  <span class="banner" aria-hidden="true"><span class="word round"><i class="heart"></i>
+    <svg class="book" viewBox="0 0 118 38" fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M4 4 V24.5 C4 37.5 23 37.5 23 24.5 S4 11.5 4 24.5"/>
+      <circle cx="43.5" cy="24.5" r="9.7"/>
+      <circle cx="73.5" cy="24.5" r="9.7"/>
+      <path d="M94.5 4 V34 M112 15 L94.5 28 M102 22.5 L114 34"/>
+    </svg>
+  </span></span>
+  <span class="caption"><input name="version" type="radio"><span class="number">03</span><strong>Rotondo</strong><small>Due «o» circolari, estremità morbide</small></span>
+</label>
+</fieldset>
+<footer><a href="index.html">Il marchio e la «a»</a><a href="IDEE.md">Note di progetto</a><a href="cuore.html">Il cuore sulla «a»</a><a href="bordo.html">Bordi</a><a href="luce.html">Grafie e aloni</a></footer>
+<dialog id="glance" aria-label="Prima impressione">
+<div class="banner" role="img" aria-label="Imago book con il cuore rosso sopra la a"></div>
+<p hidden>Quale parola hai visto per prima?<br>Hai letto anche «book»?<br>Ti sembra parte della firma?</p>
+<button type="button">Nascondi il marchio</button>
+</dialog>
+</main>
+<script>
+const glance = document.getElementById('glance')
+const banner = glance.querySelector('.banner')
+const questions = glance.querySelector('p')
+const next = glance.querySelector('button')
+function showMark() {
+  const selected = document.querySelector('[name=version]:checked').closest('label')
+  banner.replaceChildren(selected.querySelector('.word').cloneNode(true))
+  banner.hidden = false
+  questions.hidden = true
+  next.textContent = 'Nascondi il marchio'
+  glance.showModal()
+}
+document.getElementById('isolate').addEventListener('click', showMark)
+if (location.hash === '#sguardo') showMark()
+next.addEventListener('click', () => {
+  if (banner.hidden) return glance.close()
+  banner.hidden = true
+  questions.hidden = false
+  next.textContent = 'Torna al confronto'
+})
+</script>
+</html>

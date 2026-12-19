@@ -6,7 +6,7 @@ A small native SwiftUI photo and video client for OpenBook, running on iPhone, i
 
 - Connect to an OpenBook instance; session credentials stay in Keychain, separately from OpenBook Mobile.
 - Browse your personal timeline, with client-side filtering of posts containing image or video attachments and infinite scrolling.
-- Home is headed **Imago**. Its title bar slides away while scrolling forward through the feed and returns on reverse scrolling; the account avatar stays floating at the top-right and keeps its menu available.
+- The sign-in screen shows the full ImagoBook wordmark. Home uses the shorter **Imago** signature. Its title bar slides away while scrolling forward through the feed and returns on reverse scrolling. The account avatar stays at the top right with its menu available.
 - View full-width photos with subtly rounded corners and a one-pixel border adapted to light/dark appearance. Post rows have five physical pixels of spacing showing a soft light-gray or charcoal feed background, without author headers or card margins. Swipe horizontally through multi-image posts; image height follows the loaded photo's natural proportions. Previous/next controls also support Mac and accessibility use.
 - Videos use the same full-width layout and natural proportions, including mixed photo/video carousels in server order. The selected visible video autoplays muted; tap/click to reveal native playback controls and the audio toggle. Only one video plays at a time; leaving the feed or backgrounding the app stops playback. Returning starts muted. While video controls are open, close them with **×** to restore the post overlays and carousel arrows.
 - Refresh the feed and retry failed reads. Posts with content warnings show a strongly blurred first image preview, centered warning text and a tap/click invitation. Reveal the post to use its media, carousel and reactions; no video player is created before confirmation. If the video preview URL is the stream itself, a generic cover is shown instead.
@@ -19,11 +19,13 @@ A small native SwiftUI photo and video client for OpenBook, running on iPhone, i
 - On another profile, select the person-plus icon to follow or request approval. A clock means pending and a checkmark means following. Select either status to refresh it. The system share button shares the full handle, including on your own profile.
 - The top-right account menu shows your avatar. Inside, select your avatar and display name above **Aggiorna** to open your own profile using the same profile screen and photo/video feed. The anchored popover sizes to its content, keeping names on one line and truncating only when they exceed the available width.
 
-Comment publication/editing, post publication, a general search screen and notifications are deferred. Open post details from the caption appendix; images retain their existing carousel and double-tap/click gestures. Mixed posts retain their original data; the carousel displays image and video attachments, while post detail provides links to audio and other attachments. Video playback depends on formats supported by the platform and offers explicit retry on failure. Remote profiles show posts already known to the instance, including boosts; they are not complete remote archives. App artwork and distribution configuration are not included.
+Comment publication/editing, post publication, a general search screen and notifications are deferred. Open post details from the caption appendix; images retain their existing carousel and double-tap/click gestures. Mixed posts retain their original data; the carousel displays image and video attachments, while post detail provides links to audio and other attachments. Video playback depends on formats supported by the platform and offers explicit retry on failure. Remote profiles show posts already known to the instance, including boosts; they are not complete remote archives. Distribution configuration is not included.
+
+The [wordmark and signature](App/Assets.xcassets) adapt to light and dark appearances. The [app icon](App/AppIcon.icon) uses the handwritten “a” and red heart from the wordmark. The [design study](analysis/logo_design/index.html) includes both appearances and small-size previews.
 
 ## Run locally
 
-Requires full Xcode with Swift 6 support. Minimum deployment targets: iOS 17 and macOS 14.
+Use full Xcode with Swift 6 and Icon Composer support. The minimum deployment targets are iOS 17 and macOS 14.
 
 1. Open `ImagoBook.xcodeproj` in Xcode.
 2. Select the **ImagoBook** scheme and an iPhone/iPad simulator or **My Mac**.

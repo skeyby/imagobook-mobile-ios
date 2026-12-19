@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="it">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Il cuore sulla «a» · Studio 07</title>
+<style>
+* { box-sizing:border-box }
+body { margin:0; color:#232520; background:#f4f3ef; font:16px/1.5 system-ui,sans-serif }
+main { max-width:1200px; margin:auto; padding:24px 4vw }
+h1,h2,p,figure,fieldset { margin:0 }
+header,footer,.row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px }
+header { padding-bottom:18px }
+h1 { font:normal clamp(30px,4vw,48px)/1.1 Georgia,serif; letter-spacing:-.04em }
+h2 { font-size:19px; font-weight:600; letter-spacing:-.02em }
+p,footer,small { font-size:14px; color:#5f5e59 }
+header p { font:12px ui-monospace,monospace; text-transform:uppercase; letter-spacing:.12em }
+section,footer { padding:22px 0; border-top:1px solid #cccac3 }
+a { color:inherit; text-underline-offset:4px }
+fieldset { border:0; padding:0; margin:0; min-width:0; display:flex; flex-wrap:wrap; gap:14px }
+legend { padding:0; color:#5f5e59; font-size:13px }
+label { display:flex; gap:6px; align-items:center; min-height:40px; font-size:14px; cursor:pointer }
+input { accent-color:#252423; margin:0; cursor:pointer }
+button { font:500 14px system-ui; color:#222; background:#f4f3ef; border:1px solid #b5b4ac; border-radius:22px; min-height:40px; padding:6px 15px; cursor:pointer }
+button:hover { background:#e9e7e0 }
+.choices { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px }
+.choices label { flex-direction:column; gap:0; padding-bottom:12px; border:1px solid #d6d5cd }
+.choices label:has(:checked) { outline:2px solid #43483f; outline-offset:1px }
+.choices .caption { display:flex; gap:8px; align-items:center; min-height:32px }
+.choices input { accent-color:var(--pen) }
+#controls { margin:22px 0 14px }
+#proof { --paper:#fff; --pen:#111; --invert:0; --scale:1; --red:#e83838 }
+#proof:has(#red:checked), .filled { --fill:var(--red) }
+.hollow { --fill:transparent }
+#proof:has(#night:checked) { --paper:#212122; --pen:white; --invert:1 }
+#proof:has(#night:checked) .choices { color-scheme:dark }
+#proof:has(#small:checked) { --scale:.8 }
+#proof:has(#large:checked) { --scale:1.2 }
+.paper { background:var(--paper); color:var(--pen); border-radius:8px; overflow:hidden }
+.banner { position:relative; display:grid; place-items:center; width:min(100%,560px); aspect-ratio:2/1; margin:auto }
+.word { position:relative; width:88%; aspect-ratio:2022/778; container-type:inline-size }
+.word::after { content:""; position:absolute; inset:0; background:url('studi/01-inchiostro.png') center/100% 100% no-repeat; filter:invert(var(--invert)) }
+/* Same 400 × 400 heart windows as in study 06. The fill ends under the ink
+   so the original inner edge defines the visible red shape. */
+#proof {
+  --sheet:url('studi/05-pennarello.png'); --tile:.90% 49.69%; --size:7.72%; --foot:94%;
+  --inside:polygon(46% 34%,57% 19%,69% 13%,79% 14%,85% 22%,85% 34%,79% 49%,66% 64%,42% 85%,25% 63%,16% 47%,17% 36%,22% 29%,33% 27%);
+}
+#proof:has(#medium:checked) {
+  --sheet:url('studi/06-intermedia.png'); --tile:1.07% 54.32%; --size:7.53%; --foot:94.5%;
+}
+#proof:has(#fine:checked) {
+  --sheet:url('studi/05-accenti.png'); --tile:.56% 51.85%; --size:9.93%; --foot:87%;
+  --inside:polygon(49% 39%,59% 26%,69% 19%,77% 20%,79% 26%,76% 37%,68% 50%,41% 79%,23% 51%,21% 40%,24% 32%,31% 27%,40% 29%);
+}
+.heart {
+  position:absolute; top:26.8%; left:54.3%; width:var(--size); aspect-ratio:1;
+  transform-origin:50% var(--foot);
+  transform:translate(-50%,calc(-1 * var(--foot))) scale(var(--scale));
+}
+.heart::before,.heart::after { content:""; position:absolute; inset:0 }
+.heart::before { background:var(--fill,transparent); clip-path:var(--inside) }
+.heart::after { background:var(--sheet) var(--tile) / 543% auto no-repeat; filter:invert(var(--invert)) }
+.word span { position:absolute; z-index:1; left:82%; top:73%; transform:translateX(-50%); font:400 5cqw/1 -apple-system,Helvetica,Arial,sans-serif; color:var(--pen); letter-spacing:.085em }
+#proof:has(#plain:checked) .word span { display:none }
+.grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; margin:14px 0 6px }
+.strip { height:54px; display:grid; place-items:center }
+.strip .word { height:40px; width:auto }
+#proof:not(:has(#accent:checked)) .strip .heart { display:none }
+#proof:has(#system:checked) .strip .word, #proof:not(:has(#system:checked)) .strip strong { display:none }
+.strip strong { font-size:17px; font-weight:600 }
+.photo { background:url('studi/contesto.png') left center/303% auto no-repeat; aspect-ratio:1 }
+.coast { background-position:50% center }
+.street { background-position:right center }
+dialog { width:100%; height:100%; max-width:none; max-height:none; border:0; padding:20px; margin:0 }
+dialog[open] { display:grid; place-items:center; background:var(--paper); color:var(--pen) }
+dialog button { position:absolute; bottom:25px; left:50%; transform:translateX(-50%); white-space:nowrap }
+dialog p { color:inherit; text-align:center; font:normal clamp(22px,4vw,36px)/1.5 Georgia,serif }
+[hidden] { display:none!important }
+@media(max-width:700px) { .grid,.choices { grid-template-columns:1fr } header p { display:none } .photo { aspect-ratio:1.55 } }
+@media(max-width:560px) { fieldset { gap:8px } }
+</style>
+<main id="proof">
+<header>
+<h1>Il cuore sulla «a»</h1>
+<p>Studio 07 · Inchiostro</p>
+<button id="isolate" type="button">Mostra solo il marchio</button>
+</header>
+<fieldset class="choices" id="cover" aria-label="Riempimento del cuore sopra la a di Imago">
+<label class="paper filled">
+  <span class="banner" aria-hidden="true"><span class="word"><i class="heart"></i><span>book</span></span></span>
+  <span class="caption"><input name="fill" id="red" type="radio" checked>Rosso</span>
+</label>
+<label class="paper hollow">
+  <span class="banner" aria-hidden="true"><span class="word"><i class="heart"></i><span>book</span></span></span>
+  <span class="caption"><input name="fill" type="radio">Senza riempimento</span>
+</label>
+</fieldset>
+<div class="row" id="controls">
+<fieldset>
+<legend>Dimensione del cuore</legend>
+<label><input type="radio" name="size" id="small">Piccolo</label>
+<label><input type="radio" name="size" checked>Medio</label>
+<label><input type="radio" name="size" id="large">Grande</label>
+</fieldset>
+<fieldset>
+<legend>Punta del pennarello</legend>
+<label><input id="fine" type="radio" name="nib">Fine</label>
+<label><input id="medium" type="radio" name="nib" checked>Intermedia</label>
+<label><input type="radio" name="nib">Grossa</label>
+</fieldset>
+<fieldset>
+<legend>Anteprima</legend>
+<label><input id="plain" type="checkbox">Nascondi «book»</label>
+<label><input id="night" type="checkbox">Fondo scuro</label>
+</fieldset>
+</div>
+<section>
+<div class="row">
+<h2>Accanto alle fotografie</h2>
+<fieldset aria-label="Testata simulata">
+<label><input type="radio" name="header" id="system">Titolo di sistema</label>
+<label><input type="radio" name="header">Solo firma</label>
+<label><input type="radio" name="header" id="accent" checked>Con accento</label>
+</fieldset>
+</div>
+<div class="grid">
+<div class="paper"><div class="strip"><div class="word" role="img" aria-label="Imago"><i class="heart"></i></div><strong>Imago</strong></div><div class="photo" role="img" aria-label="Ritratto al sole, al tavolo di un caffè"></div></div>
+<div class="paper"><div class="strip"><div class="word" role="img" aria-label="Imago"><i class="heart"></i></div><strong>Imago</strong></div><div class="photo coast" role="img" aria-label="Barca gialla in una baia turchese"></div></div>
+<div class="paper"><div class="strip"><div class="word" role="img" aria-label="Imago"><i class="heart"></i></div><strong>Imago</strong></div><div class="photo street" role="img" aria-label="Ciclista tra luce e ombra in bianco e nero"></div></div>
+</div>
+<small>Testata simulata di 54 pt con 40 pt per la firma. Fotografie di esempio generate.</small>
+</section>
+<footer><a href="index.html">Il marchio e la «a»</a><a href="book.html">Il peso di «book»</a><a href="luce.html">Grafie e aloni</a><a href="bordo.html">Bordi</a><a href="IDEE.md">Note di progetto</a><a href="#cover">Torna al fascione ↑</a></footer>
+<dialog id="glance" aria-label="Prima impressione">
+<div class="banner"><div class="word" role="img" aria-label="Imago"><i class="heart"></i><span>book</span></div></div>
+<p hidden>Che parola hai letto?<br>Cosa pensi di poter fare qui?<br>Che dettaglio ricordi?</p>
+<button type="button">Nascondi il marchio</button>
+</dialog>
+</main>
+<script>
+const proof = document.getElementById('proof')
+
+function updateLabels() {
+  const heart = document.getElementById('red').checked ? 'cuore con interno rosso' : 'cuore senza riempimento'
+  for (const mark of proof.querySelectorAll('.word[role=img]')) {
+    const book = mark.querySelector('span') && !document.getElementById('plain').checked
+    const visible = !mark.closest('.strip') || document.getElementById('accent').checked
+    mark.setAttribute('aria-label', (book ? 'Imago book' : 'Imago') + (visible ? ', ' + heart + ' sopra la a' : ''))
+  }
+}
+proof.addEventListener('change', updateLabels)
+updateLabels()
+
+const glance = document.getElementById('glance')
+const banner = glance.querySelector('.banner')
+const questions = glance.querySelector('p')
+const next = glance.querySelector('button')
+function showMark() {
+  banner.hidden = false
+  questions.hidden = true
+  next.textContent = 'Nascondi il marchio'
+  glance.showModal()
+}
+document.getElementById('isolate').addEventListener('click', showMark)
+if (location.hash === '#sguardo') showMark()
+next.addEventListener('click', () => {
+  if (banner.hidden) return glance.close()
+  banner.hidden = true
+  questions.hidden = false
+  next.textContent = 'Torna al confronto'
+})
+</script>
+</html>

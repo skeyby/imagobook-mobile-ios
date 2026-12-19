@@ -43,12 +43,15 @@ struct PhotoTimelineView: View {
                 .overlay(alignment: .top) {
                     ZStack {
                         if header.isVisible {
-                            Text("Imago")
-                                .font(.headline)
+                            Image(.imagoSignature)
+                                .resizable()
+                                .scaledToFit()
+                                .frame(height: headerHeight * 40 / 54)
                                 .padding(.horizontal, 72)
                                 .frame(maxWidth: .infinity)
                                 .frame(height: headerHeight)
                                 .background(.regularMaterial)
+                                .accessibilityLabel("Imago")
                                 .accessibilityAddTraits(.isHeader)
                                 .accessibilityIdentifier("home-title")
                                 .transition(.move(edge: .top).combined(with: .opacity))

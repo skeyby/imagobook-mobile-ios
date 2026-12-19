@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="it">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Al primo sguardo · Studio 03</title>
+<style>
+* { box-sizing:border-box }
+body { margin:0; color:#22231f; background:#f4f3ef; font:16px/1.5 system-ui,sans-serif }
+main { max-width:1200px; margin:auto; padding:24px 4vw }
+h1,h2,p,figure,fieldset { margin:0 }
+header,section,footer { padding:24px 0; border-top:1px solid #cccac3 }
+header, .controls,footer,.title { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px }
+header { padding:0 0 18px; border:0 }
+h1 { font:normal clamp(30px,4vw,48px)/1.1 Georgia,serif; letter-spacing:-.04em }
+h2 { font-size:19px; font-weight:600; letter-spacing:-.02em }
+p,footer,small { font-size:14px; color:#5f5e59 }
+header p { font:12px ui-monospace,monospace; text-transform:uppercase; letter-spacing:.12em }
+a { color:inherit; text-underline-offset:4px }
+.grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px; margin-top:18px }
+.four { grid-template-columns:repeat(4,minmax(0,1fr)) }
+figure { min-width:0 }
+.stage { display:grid; place-items:center; background:white; aspect-ratio:2/1; border-radius:6px; overflow:hidden; position:relative }
+.stage img { display:block; width:100% }
+figcaption { padding-top:9px; font-size:14px }
+figcaption b { display:block; font-size:15px; font-weight:600 }
+.controls { margin:16px 0; font-size:14px }
+fieldset { border:0; padding:0; display:flex; flex-wrap:wrap; gap:14px }
+label { display:flex; gap:6px; align-items:center; min-height:40px }
+input { accent-color:#252423; margin:0; cursor:pointer }
+output { min-width:4ch; font-variant-numeric:tabular-nums }
+button,select { font:500 14px system-ui; color:inherit; background:transparent; border:1px solid #b5b4ac; border-radius:22px; min-height:40px; padding:6px 15px; cursor:pointer }
+button:hover,select:hover { background:#e9e7e0 }
+select { padding-right:8px }
+#proof { --light:.55; --ink:url('studi/02-gesto.png'); --initial:url('studi/03-attacco.png'); --paper:white; --pen:#111; --invert:0 }
+#proof:has(#first:checked) { --ink:url('studi/01-inchiostro.png') }
+#proof:has(#first:checked), #proof:has(#second:checked) { --cut:0% }
+.three { --cut:19% }
+.lettering .word { --ink:url('studi/02-gesto.png'); width:88% }
+/* Shared transparent gap between I and m, measured on the 2022 px sources. */
+.word { width:88%; aspect-ratio:2022/778; position:relative; container-type:inline-size }
+.word::before, .word::after { content:""; position:absolute; inset:0; background:var(--ink) center/contain no-repeat; filter:invert(var(--invert)) }
+.word::before { clip-path:inset(0 0 0 var(--cut,19%)) }
+.word::after { clip-path:inset(0 calc(100% - var(--cut,19%)) 0 0); background-image:var(--initial) }
+.word span { position:absolute; left:82%; top:73%; transform:translateX(-50%); font:400 5cqw/1 -apple-system,Helvetica,Arial,sans-serif; color:var(--pen); letter-spacing:.085em }
+#proof:has(#plain:checked) .word span { display:none }
+.light::before { content:""; position:absolute; inset:0; opacity:var(--light) }
+.camera::before {
+  background:radial-gradient(ellipse 32% 40% at 33% 48%, #6ecbcece, transparent),
+             radial-gradient(ellipse 33% 46% at 56% 55%, #6e80efcc, transparent),
+             radial-gradient(ellipse 23% 32% at 75% 45%, #e783b585, transparent)
+}
+.leak, .sky { --rim:#ffb13aef; --middle:#ff5846cf; --tail:#ed658351 }
+.sky { --rim:#55cccdef; --middle:#657cefcf; --tail:#e783b551 }
+:is(.leak,.sky)::before {
+  inset:8% 12%;
+  transform:skewX(-17deg);
+  background:radial-gradient(ellipse 13% 48% at 23% 51%, var(--rim), transparent),
+             radial-gradient(ellipse 29% 42% at 35% 54%, var(--middle), transparent),
+             radial-gradient(ellipse 33% 30% at 56% 60%, var(--tail), transparent)
+}
+.signature::before { background:radial-gradient(ellipse 12% 21% at 61% 73%, #ff6441, #ff917a70 55%, transparent) }
+#proof:has(#night:checked) { --paper:#212122; --pen:white; --invert:1 }
+#proof:has(#night:checked) .lettering { --invert:0 }
+.paper { background:var(--paper); color:var(--pen); border-radius:8px; overflow:hidden }
+.banner { position:relative; display:grid; place-items:center; width:min(100%,560px); aspect-ratio:2/1; margin:auto }
+.strip { height:54px; display:grid; place-items:center; position:relative; overflow:hidden }
+.strip .word { height:40px; width:auto }
+#proof:not(:has(#lit:checked)) .strip::before { display:none }
+.strip::before { width:140px; height:70px; inset:auto }
+.photo { background:url('studi/contesto.png') left center/303% auto no-repeat; aspect-ratio:1 }
+.coast { background-position:50% center }
+.street { background-position:right center }
+#proof:has(#system:checked) .strip .word, #proof:has(#system:checked) .strip::before,
+#proof:not(:has(#system:checked)) .strip strong { display:none }
+.strip strong { font-size:17px; font-weight:600 }
+dialog { width:100%; height:100%; max-width:none; max-height:none; border:0; padding:20px; margin:0 }
+dialog[open] { display:grid; place-items:center; background:var(--paper); color:var(--pen) }
+dialog button { position:absolute; bottom:25px; left:50%; transform:translateX(-50%); white-space:nowrap; color:#222; background:#f4f3ef }
+dialog p { color:inherit; text-align:center; font:normal clamp(22px,4vw,36px)/1.5 Georgia,serif }
+[hidden] { display:none!important }
+@media(max-width:940px) { .four { grid-template-columns:repeat(2,minmax(0,1fr)) } }
+@media(max-width:700px) { .grid { grid-template-columns:1fr } header p { display:none } .photo { aspect-ratio:1.55 } }
+@media(max-width:420px) { .controls,fieldset { gap:8px } input[type=range] { width:110px } }
+</style>
+<main id="proof">
+<header>
+<h1>Al primo sguardo</h1>
+<p>Studio 03 · 19.12.2026</p>
+<button id="isolate" type="button">Mostra solo il marchio</button>
+</header>
+
+<div class="paper" id="cover">
+<div class="banner light leak" data-sample><div class="word" role="img" aria-label="Imago"><span>book</span></div></div>
+</div>
+<div class="controls">
+<fieldset aria-label="Grafia">
+<label><input name="ink" type="radio" id="first">01 · Inchiostro</label>
+<label><input name="ink" type="radio" id="second">02 · Gesto</label>
+<label><input name="ink" type="radio" checked>03 · Attacco</label>
+</fieldset>
+<label for="light">Luce
+<select id="light">
+<option value="camera">A · Camera oscura</option>
+<option value="leak" selected>B · Pellicola</option>
+<option value="signature">C · Firma</option>
+<option value="sky">D · Ora blu</option>
+</select>
+</label>
+<label>Intensità <input id="intensity" type="range" min="0" max="100" step="5" value="55"><output for="intensity">55%</output></label>
+<fieldset aria-label="Fascione e sfondo">
+<label><input id="plain" type="checkbox">Nascondi «book»</label>
+<label><input id="night" type="checkbox">Fondo scuro</label>
+</fieldset>
+</div>
+
+<section>
+<div class="title">
+<h2>Accanto alle fotografie</h2>
+<fieldset aria-label="Testata simulata">
+<label><input type="radio" name="header" id="system">Titolo di sistema</label>
+<label><input type="radio" name="header" checked>Solo firma</label>
+<label><input type="radio" name="header" id="lit">Firma con luce</label>
+</fieldset>
+</div>
+<p>Dove cade l’occhio quando compare una foto?</p>
+<div class="grid">
+<div class="paper"><div class="strip light leak" data-sample><div class="word" role="img" aria-label="Imago"></div><strong>Imago</strong></div><div class="photo" role="img" aria-label="Ritratto al sole, al tavolo di un caffè"></div></div>
+<div class="paper"><div class="strip light leak" data-sample><div class="word" role="img" aria-label="Imago"></div><strong>Imago</strong></div><div class="photo coast" role="img" aria-label="Barca gialla in una baia turchese"></div></div>
+<div class="paper"><div class="strip light leak" data-sample><div class="word" role="img" aria-label="Imago"></div><strong>Imago</strong></div><div class="photo street" role="img" aria-label="Ciclista tra luce e ombra in bianco e nero"></div></div>
+</div>
+<small>Simulazione della testata base di 54 pt con 40 pt per la firma. Immagini generate per il confronto.</small>
+</section>
+<section class="lettering">
+<h2>La scrittura</h2>
+<p>Confronta 02 e 03. Le quattro minuscole restano identiche.</p>
+<div class="grid four">
+<figure><div class="stage"><img src="studi/00-riferimento.png" alt="Imago con la I arcuata, book sotto la o e alone dal turchese al rosa"></div><figcaption><b>00 · Riferimento</b>Il fascione di partenza.</figcaption></figure>
+<figure><div class="stage"><img src="studi/01-inchiostro.png" alt="Imago con due tratti trasversali sulla I"></div><figcaption><b>01 · Inchiostro</b>Una maiuscola decisa e lettere ravvicinate.</figcaption></figure>
+<figure><div class="stage"><img src="studi/02-gesto.png" alt="Imago in nero con I sottile e lettere ben separate"></div><figcaption><b>02 · Gesto</b>Un segno più sciolto e più aria fra le lettere.</figcaption></figure>
+<figure><div class="stage"><div class="word three" role="img" aria-label="Imago con I a traverse corte e minuscole dello 02"></div></div><figcaption><b>03 · Attacco</b>Due tratti brevi e uno spazio netto prima della «m».</figcaption></figure>
+</div>
+</section>
+<section>
+<h2>Una firma, quattro luci</h2>
+<p>La grafia e l’intensità seguono i controlli in alto. Confronta B e D per cambiare solo i colori.</p>
+<div class="grid four">
+<figure><div class="stage paper light camera"><div class="word" role="img" aria-label="Imago"><span>book</span></div></div><figcaption><b>A · Camera oscura</b>Tre zone di colore fuori fuoco.</figcaption></figure>
+<figure><div class="stage paper light leak"><div class="word" role="img" aria-label="Imago"><span>book</span></div></div><figcaption><b>B · Pellicola</b>Luce ambrata e corallo sulla «m».</figcaption></figure>
+<figure><div class="stage paper light signature"><div class="word" role="img" aria-label="Imago"><span>book</span></div></div><figcaption><b>C · Firma</b>Un riflesso sulla coda della «g».</figcaption></figure>
+<figure><div class="stage paper light sky"><div class="word" role="img" aria-label="Imago"><span>book</span></div></div><figcaption><b>D · Ora blu</b>La luce di B in turchese e blu.</figcaption></figure>
+</div>
+</section>
+<footer><a href="index.html">Il marchio e la «a»</a><a href="book.html">Il peso di «book»</a><a href="cuore.html">Il cuore sulla «a»</a><a href="bordo.html">Studio 04 · Inchiostro</a><a href="IDEE.md">Note di progetto</a><a href="#cover">Torna al fascione ↑</a></footer>
+<dialog id="glance" aria-label="Prima impressione">
+<div class="banner light leak" data-sample><div class="word" role="img" aria-label="Imago"><span>book</span></div></div>
+<p hidden>Che parola hai letto?<br>Cosa pensi di poter fare qui?<br>Che dettaglio ricordi?</p>
+<button type="button">Nascondi il marchio</button>
+</dialog>
+</main>
+<script>
+const proof = document.getElementById('proof')
+const intensity = document.getElementById('intensity')
+const light = document.getElementById('light')
+function updateLight() {
+  proof.style.setProperty('--light', intensity.valueAsNumber / 100)
+  proof.querySelector('output').value = intensity.value + '%'
+  for (const sample of proof.querySelectorAll('[data-sample]')) {
+    sample.classList.remove('camera','leak','signature','sky')
+    sample.classList.add(light.value)
+  }
+}
+intensity.addEventListener('input', updateLight)
+light.addEventListener('change', updateLight)
+updateLight()
+
+const plain = document.getElementById('plain')
+function updateName() {
+  for (const mark of proof.querySelectorAll('.word:has(span)')) {
+    mark.setAttribute('aria-label', plain.checked ? 'Imago' : 'Imago book')
+  }
+}
+plain.addEventListener('change', updateName)
+updateName()
+
+const glance = document.getElementById('glance')
+const banner = glance.querySelector('.banner')
+const questions = glance.querySelector('p')
+const next = glance.querySelector('button')
+function showMark() {
+  banner.hidden = false
+  questions.hidden = true
+  next.textContent = 'Nascondi il marchio'
+  glance.showModal()
+}
+document.getElementById('isolate').addEventListener('click', showMark)
+if (location.hash === '#sguardo') showMark()
+next.addEventListener('click', () => {
+  if (banner.hidden) return glance.close()
+  banner.hidden = true
+  questions.hidden = false
+  next.textContent = 'Torna al confronto'
+})
+</script>
+</html>
