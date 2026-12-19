@@ -6,6 +6,7 @@ public final class PersonProfile {
     public enum Source: Sendable {
         case currentAccount
         case person(String)
+        case mention(PostMention)
     }
 
     public let source: Source
@@ -41,6 +42,7 @@ public final class PersonProfile {
             switch source {
             case .currentAccount: person = try await api.me(credentials: auth)
             case .person(let id): person = try await api.person(id: id, credentials: auth)
+            case .mention(let mention): person = try await api.person(mention: mention, credentials: auth)
             }
             try Task.checkCancellation()
             guard generation == self.generation else { return }
@@ -49,6 +51,7 @@ public final class PersonProfile {
         catch let error as URLError where error.code == .cancelled { }
         catch {
             guard generation == self.generation else { return }
+            if case .mention = source { person = nil }
             if case OpenBookError.http(let status, _) = error, [401, 403, 404].contains(status) { person = nil }
             errorMessage = error.localizedDescription
         }

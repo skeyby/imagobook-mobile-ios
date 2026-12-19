@@ -5,6 +5,76 @@
 	"objectVersion" = "56";
 	"archiveVersion" = "1";
 	"objects" = {
+		"9CCC218A6D11511D5B6F6E85" = {
+			"path" = "Sources/OpenBookCore/PostContentConsent.swift";
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"sourceTree" = "<group>";
+		};
+		"D8D02A1DA496933665F82A58" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "8EB160EAEDADC662D063C137";
+		};
+		"4326393DECD8F7383EEC7283" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "4311C93B8335B1835C40F1BC";
+		};
+		"A723D38AD4CFE3C5146CC9DF" = {
+			"path" = "Sources/OpenBookCore/PostText.swift";
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"sourceTree" = "<group>";
+		};
+		"56CB4BAD86ADC0CD8367ED07" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "8E65A9B359A15403E2885945";
+		};
+		"8E65A9B359A15403E2885945" = {
+			"path" = "Sources/OpenBookCore/Comments.swift";
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"sourceTree" = "<group>";
+		};
+		"71A8CBD71F2DA9D38560FD7B" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "97E74DFDFCA7BB6C6BBBCB98";
+		};
+		"C3C3FE47CBA0F77AE7883BB7" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "9CCC218A6D11511D5B6F6E85";
+		};
+		"E4B06BC0A553F923F06AF903" = {
+			"path" = "App/PostTextNavigation.swift";
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"sourceTree" = "<group>";
+		};
+		"8EB160EAEDADC662D063C137" = {
+			"path" = "Sources/OpenBookCore/PostDetail.swift";
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"sourceTree" = "<group>";
+		};
+		"97E74DFDFCA7BB6C6BBBCB98" = {
+			"path" = "App/PostDetailView.swift";
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"sourceTree" = "<group>";
+		};
+		"27879EC9F8FAE23363CE76D7" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "E4B06BC0A553F923F06AF903";
+		};
+		"4311C93B8335B1835C40F1BC" = {
+			"path" = "Sources/OpenBookCore/CommentFeed.swift";
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"sourceTree" = "<group>";
+		};
+		"F0810020258C1EAE6315D436" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "A723D38AD4CFE3C5146CC9DF";
+		};
 		"AB9E6B3EEB097307CEBD92D9" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
@@ -58,7 +128,7 @@
 		"22E57AD635925C714BC3A765" = {
 			"isa" = "PBXFileReference";
 			"lastKnownFileType" = "sourcecode.swift";
-			"path" = "Sources/OpenBookCore/ProfileBiography.swift";
+			"path" = "Sources/OpenBookCore/MarkdownText.swift";
 			"sourceTree" = "<group>";
 		};
 		"60A4ED56570EE3AC28A819F5" = {
@@ -141,6 +211,8 @@
 				"79A9C114ED0FE0B67355ACBA",
 				"60117473F29950A6D6024A09",
 				"4619BAFDB139245FD6C6150C",
+				"71A8CBD71F2DA9D38560FD7B",
+				"27879EC9F8FAE23363CE76D7",
 			);
 			"runOnlyForDeploymentPostprocessing" = "0";
 		};
@@ -226,6 +298,11 @@
 				"3C092C45A3BED055309F418A",
 				"F1C9F63193C79A5116EF3DB6",
 				"22E57AD635925C714BC3A765",
+				"8EB160EAEDADC662D063C137",
+				"9CCC218A6D11511D5B6F6E85",
+				"4311C93B8335B1835C40F1BC",
+				"8E65A9B359A15403E2885945",
+				"A723D38AD4CFE3C5146CC9DF",
 			);
 			"sourceTree" = "<group>";
 		};
@@ -510,6 +587,11 @@
 				"920D73F01E17A50DD0366ED1",
 				"2724DB0C05064D0A0862C88C",
 				"60A4ED56570EE3AC28A819F5",
+				"D8D02A1DA496933665F82A58",
+				"C3C3FE47CBA0F77AE7883BB7",
+				"4326393DECD8F7383EEC7283",
+				"56CB4BAD86ADC0CD8367ED07",
+				"F0810020258C1EAE6315D436",
 			);
 			"runOnlyForDeploymentPostprocessing" = "0";
 		};
@@ -573,6 +655,8 @@
 				"1EB09BAB82EAB5EA3E057222",
 				"F5265ECFFE12DF4FB77643C6",
 				"F1DF01A0224BF674829A8DA9",
+				"97E74DFDFCA7BB6C6BBBCB98",
+				"E4B06BC0A553F923F06AF903",
 			);
 			"sourceTree" = "<group>";
 		};

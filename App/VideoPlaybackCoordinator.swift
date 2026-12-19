@@ -27,6 +27,8 @@ final class VideoPlaybackCoordinator {
     @ObservationIgnored private var sceneActive = true
     @ObservationIgnored private var monitor: Task<Void, Never>?
 
+    var fullscreenMediaID: String? { fullscreenOwner == nil ? nil : mediaID }
+
     func update(_ id: UUID, candidate: Candidate?) {
         candidates[id] = candidate
         if candidate == nil && manualOwner == id { manualOwner = nil }

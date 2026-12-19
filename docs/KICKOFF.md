@@ -51,6 +51,32 @@ Documento di lavoro del 15 dicembre 2026. Le proposte generali restano da discut
 
 I post protetti mostrano la prima anteprima fortemente sfocata, con il testo dell'avviso e l'invito a toccare/cliccare al centro. L'intero riquadro apre le foto. Prima della conferma si carica solo quella prima anteprima, sempre sfocata; carosello, altre immagini e interazioni vengono creati dopo. La stessa presentazione vale in Home e nei profili. Se il post cambia avviso o allegati si torna alla copertura; se anteprima o testo mancano rimane un avviso generico utilizzabile.
 
+Estensione concordata: un pulsante con occhio barrato permette di richiudere il CW; nei video si trova nei controlli mostrati al tocco. Il post si ricopre anche quando esce interamente dallo schermo, mantenendo lo svelamento durante paging e fullscreen. Richiudere nasconde anche il testo e ferma il video inline. La copertura conserva l'altezza della riga per evitare salti del feed. Anche modificare il testo protetto richiede una nuova conferma.
+
+## Prova autorizzata: anteprima del testo
+
+- Sotto foto e video, testo del post per un massimo di tre righe, con lo stesso corpo piccolo del nome autore.
+- Una sola linguetta sotto il carosello, condivisa da Home e profili: leggermente rientrata, collegata alla foto, con bordo sottile aperto sopra e angoli inferiori a raggio 6. Tre righe in corpo piccolo; se il testo manca compare «Apri post».
+- Markdown nativo, link con schemi ammessi e nessun caricamento implicito delle immagini nel testo.
+- Testo coperto dal CW insieme ai media. Il dettaglio completo è concordato nell’estensione seguente.
+- È una prova dell'impaginazione richiesta dall'utente, da valutare visivamente prima di consolidarla come scelta definitiva.
+
+## Estensione concordata: linguetta e dettaglio
+
+- Impaginazione della linguetta approvata dal mockup, con tre righe e 5 pixel fisici di spazio tra righe di post (i precedenti 3 più 2). La successiva correzione visiva aggiunge sei punti sotto la linguetta, elimina la freccia e rende più leggibile il contorno. Lo sfondo dell’app è leggermente grigio nei due temi; la linguetta ha un fondo carta distinto, rientro di 4 punti e angoli inferiori a raggio 6.
+- Selezionare il sotto della foto apre il dettaglio del post, anche dai profili: foto/video selezionato, testo completo e thread dei commenti sotto, seguendo il modello della gemella.
+- Stessi componenti per media, carosello, CW e Mi piace. Il consenso passa al dettaglio solo se avviso, testo e allegati sono identici alla rappresentazione riletta dal server. I commenti restano coperti e non vengono richiesti prima del consenso.
+- Il testo completo nel dettaglio riusa la stessa linguetta del feed, con identico font e dimensione ma senza troncamento né limite di righe.
+- Thread in lettura con risposte annidate, paginazione originale, retry e indisponibilità distinti dal vuoto. La scrittura dei commenti resta fuori da questo giro.
+- Nel dettaglio il CW resta svelato mentre si scorre il thread; il pulsante di richiusura copre anche testo e commenti. Il ritorno conserva il feed e la foto selezionata di origine.
+
+## Estensione concordata: menzioni e hashtag
+
+- Evidenziare account completi (`@nome@dominio`) e hashtag nelle descrizioni, in preview e nel dettaglio, seguendo le regole della gemella senza cambiare il look della linguetta.
+- Il tocco sulla menzione apre il profilo minimale tramite una risoluzione esatta nella ricerca dell’istanza. Nomi brevi senza dominio non vengono associati arbitrariamente a un account.
+- Il tocco sull’hashtag apre lo stream dei post già noti all’istanza, filtrato localmente per foto/video, con lo stesso scorrimento infinito, carosello, CW e Mi piace della Home. La paginazione del feed hashtag resta distinta da quella della timeline.
+- Il testo ordinario della preview continua ad aprire il post. Codice, URL ordinari e alt text delle immagini Markdown non diventano menzioni/hashtag. Nessuna schermata di ricerca generale o importazione remota fa parte di questo giro.
+
 ## Estensione concordata: testata a scomparsa
 
 - Titolo della Home abbreviato in «Imago».
@@ -95,7 +121,7 @@ Fonte verificata: [`openapi.json`](https://github.com/skeyby/openbook/blob/main/
 ## Regole del feed fotografico
 
 - Il client riceve tutti i tipi di post restituiti da ogni pagina REST e seleziona quelli con almeno un allegato immagine o video, riconosciuto dal MIME type. Avatar, anteprime e immagini inserite nel Markdown non rendono un post idoneo.
-- Un post con più allegati visivi rimane una sola voce con un carosello. Un post misto mostra immagini e video nell'ordine originale; altri tipi restano nel modello e la loro presentazione è da definire.
+- Un post con più allegati visivi rimane una sola voce con un carosello. Un post misto mostra immagini e video nell'ordine originale; gli altri allegati sono accessibili tramite link nel dettaglio.
 - La paginazione server resta invariata: per esempio, il server restituisce 20 post e il client ne aggiunge 3 alla lista perché solo questi contengono immagini o video. La lista è continua, con scroll infinito; avvicinandosi al fondo si carica la pagina server successiva e si applica lo stesso filtro.
 - Il cursore e il `Link` di continuazione appartengono alla pagina originale, inclusi i post scartati. Non si ricostruiscono a partire dall'ultima fotografia visibile.
 - Se una pagina non contiene immagini o video ma ha una continuazione, il client passa automaticamente alla successiva. Non sono previsti limiti di pagine da scandire né pulsanti per proseguire manualmente. Restano la gestione ordinaria degli errori e il termine della sorgente indicato dal server.
@@ -103,9 +129,9 @@ Fonte verificata: [`openapi.json`](https://github.com/skeyby/openbook/blob/main/
 
 ## Esperienza confermata e proposte di layout
 
-- **Home:** striscia verticale continua di fotografie e caroselli, senza intestazioni sopra o sotto. Le estensioni confermate aggiungono autore e cuore in overlay. Contesto completo, didascalia e conversazione appartengono al futuro dettaglio. Conservare posizione del feed e pagina del carosello tornando da un profilo o dal futuro dettaglio.
+- **Home:** striscia verticale continua di fotografie e caroselli, senza intestazioni sopra o sotto. Le estensioni confermate aggiungono autore e cuore in overlay. La linguetta porta al dettaglio con testo completo e thread; le ulteriori interazioni restano da concordare. Conservare posizione del feed e pagina del carosello tornando da un profilo o dal dettaglio.
 - **Dettaglio foto/post:** immagine o carosello, didascalia completa e conversazione. Caricare i commenti quando si entra nel dettaglio, mantenendo il post come unità delle interazioni anche se contiene più foto.
-- **Profilo:** testata e lista verticale fotografica confermate nell’estensione sopra. Una griglia e l’apertura del dettaglio con commenti restano proposte future.
+- **Profilo:** testata e lista verticale fotografica confermate nell’estensione sopra. La linguetta apre lo stesso dettaglio della Home; una griglia resta una proposta futura.
 - **Creazione:** selezione di una o più immagini, riordino, descrizioni alternative, didascalia e visibilità. Il numero massimo segue l'istanza. Ritaglio, filtri e altri strumenti di editing non sono ancora decisi.
 - **Scoperta:** ricerca persone e navigazione per hashtag come base possibile. Un'eventuale griglia Mondo deve spiegare quale insieme di contenuti rappresenta.
 - **Attività e salvati:** notifiche e collezioni sono candidati supportati dalle API; decidere la priorità rispetto al primo percorso completo.
@@ -119,7 +145,7 @@ La navigazione parte dal canovaccio di OpenBook Mobile. La disposizione dei coma
 2. **Altri media e creazione:** la lettura dei video è concordata sopra. Come rappresentare audio e altri allegati? Come aprire post senza media visivi raggiunti da notifiche o commenti? Queste destinazioni sono distinte dai feed filtrati. La creazione di video/audio resta da decidere.
 3. **Rapporti e ritaglio:** griglia quadrata o rettangolare? Nel feed è confermato il rapporto originale; un limite di altezza rimane un eventuale cambiamento da discutere. L'apertura deve comunque permettere di vedere l'immagine completa. Nessuna trasformazione distruttiva implicita sugli originali.
 4. **Accesso alle istanze:** scelta libera dell'istanza come nella gemella, oppure un'istanza proposta inizialmente con possibilità di cambiarla? Il modello multi-account non è ancora deciso.
-5. **Perimetro iniziale:** i Mi piace sono confermati nelle estensioni sopra. Commenti/follow restano da discutere; salvati, notifiche, rilanci e geotag possono essere ordinati per priorità. Definire anche quali altre azioni e contatori compaiono nel feed e quali solo nel dettaglio.
+5. **Perimetro iniziale:** i Mi piace sono confermati nelle estensioni sopra. La scrittura dei commenti e il follow restano da discutere; salvati, notifiche, rilanci e geotag possono essere ordinati per priorità. Definire anche quali altre azioni e contatori compaiono nel feed e quali solo nel dettaglio.
 6. **Identità visiva:** marchio, icona, colori e tono dell'interfaccia. Italiano come lingua iniziale, seguendo la gemella; localizzazioni ulteriori da valutare.
 
 ## Sequenza proposta per il lavoro

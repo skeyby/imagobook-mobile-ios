@@ -52,6 +52,7 @@ public struct APIClient: Sendable {
         var request = URLRequest(url: url)
         request.setValue("Bearer \(credentials.accessToken)", forHTTPHeaderField: "Authorization")
         let (posts, response): ([Post], HTTPURLResponse) = try await decode(request)
+        guard response.statusCode == 200 else { throw OpenBookError.message("Risposta inattesa al caricamento del feed.") }
         let next = try posts.isEmpty ? nil : nextLink(response, relativeTo: url)
         if let next { try validatePostPage(next, source: source, instance: credentials.instance) }
         return PostsPage(posts: posts, nextPage: next)
@@ -64,6 +65,30 @@ public struct APIClient: Sendable {
         let (person, reply): (Person, HTTPURLResponse) = try await decode(request)
         guard reply.statusCode == 200, person.id.lowercased() == id.lowercased() else {
             throw OpenBookError.message("Il profilo ricevuto non corrisponde a quello richiesto.")
+        }
+        return person
+    }
+
+    public func person(mention: PostMention, credentials: Credentials) async throws -> Person {
+        struct Search: Decodable { let profiles: [PersonReference] }
+        var request = URLRequest(url: credentials.instance.url("/rest/v1/search", query: [
+            .init(name: "q", value: mention.handle), .init(name: "type", value: "profile")
+        ]))
+        request.setValue("Bearer \(credentials.accessToken)", forHTTPHeaderField: "Authorization")
+        let (result, response): (Search, HTTPURLResponse) = try await decode(request)
+        guard response.statusCode == 200 else { throw OpenBookError.message("Risposta inattesa alla ricerca del profilo.") }
+        let matches = result.profiles.filter(mention.matches)
+        try Task.checkCancellation()
+        guard let profile = matches.first else {
+            throw OpenBookError.message("Il profilo \(mention.handle) non è disponibile nella ricerca di questa istanza.")
+        }
+        guard matches.allSatisfy({ $0.id.lowercased() == profile.id.lowercased() }) else {
+            throw OpenBookError.message("Più profili corrispondono a \(mention.handle).")
+        }
+        let person = try await person(id: profile.id, credentials: credentials)
+        guard person.personUsername.lowercased() == mention.username.lowercased(),
+              person.personDomain.lowercased() == mention.domain.lowercased() else {
+            throw OpenBookError.message("Il profilo ricevuto non corrisponde a \(mention.handle).")
         }
         return person
     }
@@ -93,6 +118,43 @@ public struct APIClient: Sendable {
         let (_, reply) = try await response(request)
         guard liked ? [201, 204].contains(reply.statusCode) : reply.statusCode == 204 else {
             throw OpenBookError.message("Risposta inattesa all’aggiornamento del Mi piace. Ricarica lo stato del post.")
+        }
+    }
+
+    public func comments(postID: String, nextPage: URL? = nil, credentials: Credentials) async throws -> CommentsPage {
+        var request = try postRequest(id: postID, suffix: "/comments", credentials: credentials)
+        request.url = credentials.instance.url("/rest/v1/posts/\(postID.lowercased())/comments", query: [
+            .init(name: "limit", value: "20"), .init(name: "sort", value: "commentPublishedAt"), .init(name: "direction", value: "asc")
+        ])
+        if let nextPage {
+            try validateCommentPage(nextPage, postID: postID, instance: credentials.instance)
+            request.url = nextPage
+        }
+        let (comments, reply): ([Comment], HTTPURLResponse) = try await decode(request)
+        guard reply.statusCode == 200,
+              comments.allSatisfy({ UUID(uuidString: $0.id) != nil && $0.commentPostId.lowercased() == postID.lowercased() }) else {
+            throw OpenBookError.message("La risposta non contiene i commenti del post richiesto.")
+        }
+        let next = try comments.isEmpty ? nil : nextLink(reply, relativeTo: request.url!)
+        if let next { try validateCommentPage(next, postID: postID, instance: credentials.instance) }
+        return CommentsPage(comments: comments, nextPage: next)
+    }
+
+    private func validateCommentPage(_ url: URL, postID: String, instance: Instance) throws {
+        let origin = instance.origin
+        let port = origin.scheme == "https" ? 443 : 80
+        let parts = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        let items = parts?.queryItems ?? []
+        let query = Dictionary(items.map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { first, _ in first })
+        guard url.scheme == origin.scheme, url.host == origin.host,
+              (url.port ?? port) == (origin.port ?? port), url.user == nil, url.password == nil, url.fragment == nil,
+              parts?.percentEncodedPath == "/rest/v1/posts/\(postID.lowercased())/comments",
+              Set(items.map(\.name)).count == items.count,
+              Set(query.keys).isSubset(of: ["after", "limit", "sort", "direction"]),
+              query["after"].flatMap(UUID.init(uuidString:)) != nil,
+              (query["sort"] ?? "commentPublishedAt") == "commentPublishedAt", (query["direction"] ?? "asc") == "asc",
+              query["limit"].map({ Int($0).map { (1...100).contains($0) } ?? false }) ?? true else {
+            throw OpenBookError.message("La pagina successiva non appartiene ai commenti di questo post. Ricarica dall’inizio.")
         }
     }
 
@@ -126,14 +188,20 @@ public struct APIClient: Sendable {
         let query = Dictionary(items.map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { first, _ in first })
         var allowed: Set<String> = ["sort", "direction", "after", "afterAt"]
         if case .timeline = source { allowed.formUnion(["engine", "limit"]) }
+        let requiresTimestamp: Bool
+        if case .hashtag = source {
+            allowed = ["sort", "direction", "after", "limit"]
+            requiresTimestamp = false
+        } else { requiresTimestamp = true }
         guard url.scheme == origin.scheme, url.host == origin.host,
               (url.port ?? defaultPort) == (origin.port ?? defaultPort),
               url.user == nil, url.password == nil, url.fragment == nil,
-              parts?.percentEncodedPath == source.path, Set(items.map(\.name)).count == items.count,
+              parts?.path == source.path,
+              parts?.percentEncodedPath == URLComponents(url: instance.url(source.path), resolvingAgainstBaseURL: false)?.percentEncodedPath, Set(items.map(\.name)).count == items.count,
               Set(query.keys).isSubset(of: allowed),
-              (source != .timeline || query["engine"] == "timeline"), (query["sort"] ?? "postTimelineAt") == "postTimelineAt",
+              (source != .timeline || query["engine"] == "timeline"), (query["sort"] ?? source.sort) == source.sort,
               (query["direction"] ?? "desc") == "desc", query["after"].flatMap(UUID.init(uuidString:)) != nil,
-              !(query["afterAt"] ?? "").isEmpty,
+              (!requiresTimestamp || !(query["afterAt"] ?? "").isEmpty),
               query["limit"].map({ Int($0).map { (1...100).contains($0) } ?? false }) ?? true else {
             throw OpenBookError.message("La pagina successiva non appartiene al feed selezionato. Ricarica dall’inizio.")
         }

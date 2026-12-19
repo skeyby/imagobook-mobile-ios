@@ -22,7 +22,11 @@ extension Media {
     }
 
     public var videoURL: URL? {
-        guard isVideo, ["https", "http"].contains(mediaUrl.scheme?.lowercased() ?? ""),
+        isVideo ? publicURL : nil
+    }
+
+    public var publicURL: URL? {
+        guard ["https", "http"].contains(mediaUrl.scheme?.lowercased() ?? ""),
               mediaUrl.host != nil, mediaUrl.user == nil, mediaUrl.password == nil else { return nil }
         return mediaUrl
     }
@@ -31,17 +35,25 @@ extension Media {
 public enum PhotoFeedSource: Hashable, Sendable {
     case timeline
     case person(String)
+    case hashtag(PostHashtag)
+
+    var sort: String {
+        if case .hashtag = self { return "postPublishedAt" }
+        return "postTimelineAt"
+    }
 
     var path: String {
         switch self {
         case .timeline: "/rest/v1/posts"
         case .person(let id): "/rest/v1/persons/\(id.lowercased())/posts"
+        case .hashtag(let tag): "/rest/v1/hashtags/\(tag.name)/posts"
         }
     }
 
     var query: [URLQueryItem] {
-        var items: [URLQueryItem] = [.init(name: "sort", value: "postTimelineAt"), .init(name: "direction", value: "desc")]
+        var items: [URLQueryItem] = [.init(name: "sort", value: sort), .init(name: "direction", value: "desc")]
         if case .timeline = self { items += [.init(name: "engine", value: "timeline"), .init(name: "limit", value: "20")] }
+        if case .hashtag = self { items.append(.init(name: "limit", value: "20")) }
         return items
     }
 
@@ -100,6 +112,11 @@ public final class PhotoFeed {
                 needsRestart = status == 422
                 if [401, 403].contains(status) { timeline.clear() }
                 if status == 404, case .person = source { timeline.clear() }
+                if case .hashtag(let tag) = source, [404, 405, 501].contains(status) {
+                    timeline.clear()
+                    errorMessage = "Il feed di \(tag.title) non è disponibile su questa istanza."
+                    return nil
+                }
             }
             errorMessage = error.localizedDescription
         }

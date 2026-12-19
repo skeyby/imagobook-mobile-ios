@@ -1,0 +1,94 @@
+import Foundation
+import Observation
+
+/// Read-only thread pagination, adapted from the sibling client.
+@MainActor @Observable
+public final class CommentFeed {
+    public enum Availability: Equatable, Sendable { case unknown, available, unsupported }
+    public let postID: String
+    public private(set) var availability: Availability = .unknown
+    public private(set) var comments: [Comment] = []
+    public private(set) var nextPage: URL?
+    public private(set) var hasLoaded = false
+    public private(set) var isLoading = false
+    public private(set) var errorMessage: String?
+    public private(set) var needsRestart = false
+    public var hasNext: Bool { nextPage != nil }
+    @ObservationIgnored private let api: APIClient
+    @ObservationIgnored private var generation = 0
+    @ObservationIgnored private var seenAnchors: Set<String> = []
+    @ObservationIgnored private var resetRequested = false
+
+    public init(postID: String, api: APIClient = APIClient()) { self.postID = postID; self.api = api }
+
+    public func reset() {
+        generation += 1
+        clear()
+        availability = .unknown; isLoading = false; errorMessage = nil
+        needsRestart = false; resetRequested = false
+    }
+
+    @discardableResult
+    public func load(reset: Bool, retry: Bool = false, credentials: () async throws -> Credentials) async -> [Comment]? {
+        if isLoading {
+            if reset { resetRequested = true }
+            return nil
+        }
+        guard reset || (hasNext && !needsRestart && (errorMessage == nil || retry)) else { return nil }
+        isLoading = true; errorMessage = nil
+        let generation = generation
+        var result: [Comment]?
+        do {
+            let auth = try await credentials()
+            try Task.checkCancellation()
+            guard generation == self.generation else { return nil }
+            let page = try await api.comments(postID: postID, nextPage: reset ? nil : nextPage, credentials: auth)
+            try Task.checkCancellation()
+            guard generation == self.generation else { return nil }
+            if !resetRequested {
+                if reset { clear(); needsRestart = false }
+                var ids = Set(comments.map { $0.id.lowercased() })
+                comments.append(contentsOf: page.comments.filter { ids.insert($0.id.lowercased()).inserted })
+                if !page.comments.isEmpty, let next = page.nextPage {
+                    let anchor = URLComponents(url: next, resolvingAgainstBaseURL: false)?.queryItems?
+                        .first { $0.name == "after" }?.value?.lowercased() ?? next.absoluteString
+                    nextPage = seenAnchors.insert(anchor).inserted ? next : nil
+                } else { nextPage = nil }
+                hasLoaded = true; availability = .available
+                result = page.comments
+            }
+        } catch is CancellationError { }
+        catch let error as URLError where error.code == .cancelled { }
+        catch {
+            guard generation == self.generation else { return nil }
+            errorMessage = error.localizedDescription
+            if case OpenBookError.http(let code, _) = error {
+                if code == 422 { needsRestart = true }
+                if [401, 403, 404, 405, 501].contains(code) { clear(); availability = .unknown }
+                if [405, 501].contains(code) { markUnsupported() }
+                if code == 404 {
+                    do {
+                        let auth = try await credentials()
+                        try Task.checkCancellation()
+                        guard generation == self.generation else { return nil }
+                        _ = try await api.post(id: postID, credentials: auth)
+                        try Task.checkCancellation()
+                        guard generation == self.generation else { return nil }
+                        markUnsupported()
+                    } catch { /* An unreadable parent remains an access/resource error. */ }
+                }
+            }
+        }
+        guard generation == self.generation else { return nil }
+        isLoading = false
+        let restart = resetRequested
+        resetRequested = false
+        if restart && !Task.isCancelled { return await load(reset: true, credentials: credentials) }
+        return result
+    }
+
+    private func clear() { comments = []; nextPage = nil; seenAnchors = []; hasLoaded = false }
+    private func markUnsupported() {
+        availability = .unsupported; errorMessage = nil; needsRestart = false; resetRequested = false
+    }
+}

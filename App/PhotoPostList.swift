@@ -1,6 +1,17 @@
 import OpenBookCore
 import SwiftUI
 
+/// Neutral canvas and caption paper shared by Home, profiles and post detail.
+enum FeedAppearance {
+    static func background(for scheme: ColorScheme) -> Color {
+        Color(white: scheme == .dark ? 0.08 : 0.94)
+    }
+
+    static func caption(for scheme: ColorScheme) -> Color {
+        Color(white: scheme == .dark ? 0.12 : 0.995)
+    }
+}
+
 /// Home and profiles use the same scrolling container, rows and reaction state.
 struct PhotoPostList<Header: View>: View {
     @EnvironmentObject private var store: AppStore
@@ -9,20 +20,21 @@ struct PhotoPostList<Header: View>: View {
     let feed: PhotoFeed
     let emptyTitle: String
     let onOpenProfile: (PersonReference) -> Void
-    let refreshHeader: (() async -> Void)?
+    let onOpenPost: ((Post, Int, PostContentConsent?) -> Void)?
+    let refreshHeader: (() async -> Bool)?
     let onScrollOffsetChange: ((CGFloat) -> Void)?
     @Namespace private var scrollSpace
     @State private var viewportHeight: CGFloat = 0
-    @State private var videoViewport: CGRect = .zero
-    @State private var isFeedActive = false
     private let header: () -> Header
 
     init(feed: PhotoFeed, emptyTitle: String, onOpenProfile: @escaping (PersonReference) -> Void,
-         refreshHeader: (() async -> Void)? = nil, onScrollOffsetChange: ((CGFloat) -> Void)? = nil,
+         onOpenPost: ((Post, Int, PostContentConsent?) -> Void)? = nil,
+         refreshHeader: (() async -> Bool)? = nil, onScrollOffsetChange: ((CGFloat) -> Void)? = nil,
          @ViewBuilder header: @escaping () -> Header) {
         self.feed = feed
         self.emptyTitle = emptyTitle
         self.onOpenProfile = onOpenProfile
+        self.onOpenPost = onOpenPost
         self.refreshHeader = refreshHeader
         self.onScrollOffsetChange = onScrollOffsetChange
         self.header = header
@@ -33,10 +45,10 @@ struct PhotoPostList<Header: View>: View {
         let space = scrollSpace
         let viewport = viewportHeight
         ScrollView {
-            LazyVStack(spacing: 3 * pixelLength) {
+            LazyVStack(spacing: 5 * pixelLength) {
                 header()
                 ForEach(posts) { post in
-                    PhotoPostView(post: post, onOpenProfile: onOpenProfile)
+                    PostContentView(post: post, onOpenProfile: onOpenProfile, onOpenPost: onOpenPost)
                         .task(id: feed.timeline.nextPage) {
                             guard post.id == posts.last?.id else { return }
                             await store.loadPhotos(feed, reset: false)
@@ -58,8 +70,6 @@ struct PhotoPostList<Header: View>: View {
                 if feed.isLoading { ProgressView("Caricamento…").padding(24) }
             }
             .frame(maxWidth: .infinity)
-            .environment(\.videoFeedViewport, videoViewport)
-            .environment(\.videoFeedIsActive, isFeedActive)
             .onGeometryChange(for: CGFloat.self) { geometry in
                 // Clamp rubber banding at both ends so a bounce does not look
                 // like a deliberate change of scrolling direction.
@@ -68,20 +78,13 @@ struct PhotoPostList<Header: View>: View {
             } action: { onScrollOffsetChange?($0) }
         }
         .coordinateSpace(name: scrollSpace)
-        .onGeometryChange(for: CGRect.self) { geometry in
-            var frame = geometry.frame(in: .global)
-            frame.origin.y += geometry.safeAreaInsets.top
-            frame.size.height -= geometry.safeAreaInsets.top + geometry.safeAreaInsets.bottom
-            return frame
-        } action: { videoViewport = $0 }
-        .onAppear { isFeedActive = true }
-        .onDisappear { isFeedActive = false }
+        .mediaFeedViewport()
         .onGeometryChange(for: CGFloat.self) { geometry in
-            geometry.size.height - geometry.safeAreaInsets.top - geometry.safeAreaInsets.bottom
+            geometry.size.height
         } action: { viewportHeight = $0 }
-        .background(colorScheme == .dark ? Color.black : Color.white)
+        .background { FeedAppearance.background(for: colorScheme).ignoresSafeArea() }
         .refreshable {
-            if let refreshHeader { await refreshHeader() }
+            if let refreshHeader, !(await refreshHeader()) { return }
             await store.loadPhotos(feed, reset: true)
         }
         .task {
@@ -90,52 +93,240 @@ struct PhotoPostList<Header: View>: View {
     }
 }
 
-private struct PhotoPostView: View {
-    /// Consent applies to the warning and attachments actually shown, not every
-    /// future revision of a post that happens to keep the same identifier.
-    private struct RevealedContent: Equatable {
-        let warning: String?
-        let attachments: [Media]?
-    }
+/// Shared media, content-warning and reaction presentation for feeds and details.
+struct PostContentView: View {
+    enum Presentation { case feed, detail }
+
+    /// Geometry changes on each scroll step without invalidating the row body.
+    private final class Layout { var frame = CGRect.zero }
 
     let post: Post
     let onOpenProfile: (PersonReference) -> Void
     @EnvironmentObject private var store: AppStore
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.pixelLength) private var pixelLength
-    @State private var revealedContent: RevealedContent?
+    @Environment(\.videoFeedViewport) private var viewport
+    @Environment(\.videoFeedIsActive) private var feedActive
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openPostText) private var openPostText
+    let onOpenPost: ((Post, Int, PostContentConsent?) -> Void)?
+    let onConsentChange: ((PostContentConsent?) -> Void)?
+    let presentation: Presentation
+    @State private var selectedPageIndex: Int
+    @State private var revealedContent: PostContentConsent?
+    @State private var coverHeight: CGFloat?
+    @State private var layout = Layout()
     @State private var likeError: String?
 
+    init(post: Post, onOpenProfile: @escaping (PersonReference) -> Void,
+         onOpenPost: ((Post, Int, PostContentConsent?) -> Void)? = nil,
+         presentation: Presentation = .feed, initialSelection: Int = 0,
+         consent: PostContentConsent? = nil, onConsentChange: ((PostContentConsent?) -> Void)? = nil) {
+        self.post = post
+        self.onOpenProfile = onOpenProfile
+        self.onOpenPost = onOpenPost
+        self.presentation = presentation
+        self.onConsentChange = onConsentChange
+        _selectedPageIndex = State(initialValue: initialSelection)
+        _revealedContent = State(initialValue: consent)
+    }
+
+    private var content: PostContentConsent { PostContentConsent(post: post) }
+    private var currentConsent: PostContentConsent? { post.postCW && !covered ? content : nil }
+    private var covered: Bool { post.postCW && revealedContent != content }
+    private var hideAction: (() -> Void)? {
+        guard post.postCW else { return nil }
+        return { hideContent() }
+    }
+
     var body: some View {
-        let frame = RoundedRectangle(cornerRadius: 4)
-        let content = RevealedContent(warning: post.postCWText, attachments: post.postAttachments)
         VStack(alignment: .leading, spacing: 0) {
-            if post.postCW && revealedContent != content {
-                PhotoContentWarningView(photo: post.visualMedia.first, warning: post.postCWText) {
-                    revealedContent = content
+            if covered || !post.visualMedia.isEmpty {
+                media
+            } else if let hideAction {
+                // A refreshed post can lose all its visual attachments.
+                Button("Nascondi contenuto", systemImage: "eye.slash", action: hideAction)
+                    .accessibilityIdentifier("content-warning-hide")
+                    .padding(12)
+            }
+            if !covered {
+                if presentation == .feed {
+                    caption(preview: true)
+                        .accessibilityIdentifier("post-caption-\(post.id)")
+                } else if !post.postContent.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    caption(preview: false)
+                        .textSelection(.enabled)
+                        .accessibilityIdentifier("post-full-text")
                 }
-                .id(post.visualMedia.first?.mediaPreviewUrl)
-            } else {
-                PhotoCarouselView(photos: post.visualMedia, author: post.postAuthor,
-                                  isLiked: store.likes.state(for: post).liked,
-                                  isLikePending: store.likes.pending.contains(post.id),
-                                  onToggleLike: toggleLike,
-                                  onOpenAuthor: { onOpenProfile(post.postAuthor) })
+                if presentation == .detail {
+                    ForEach((post.postAttachments ?? []).filter { !$0.isImage && !$0.isVideo }) { media in
+                        if let url = media.publicURL {
+                            Link(destination: url) { Label(media.mediaAltText ?? "Apri allegato", systemImage: "paperclip") }
+                                .font(.caption).padding(.horizontal, 16).padding(.vertical, 8)
+                        } else { Text("Allegato non disponibile").font(.caption).padding(16) }
+                    }
+                }
             }
         }
-        .background(.primary.opacity(colorScheme == .dark ? 0.055 : 0.032), in: frame)
-        .clipShape(frame)
-        .overlay {
-            frame.strokeBorder(.primary.opacity(colorScheme == .dark ? 0.05 : 0.035), lineWidth: pixelLength)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { current in
+            let previous = layout.frame
+            layout.frame = current
+            // A change in carousel height alone is not vertical scrolling.
+            if previous.height > 0, previous.minY != current.minY,
+               viewport.width > 0, viewport.height > 0,
+               current.intersection(viewport).isEmpty { hideIfInactive() }
         }
+        .onDisappear { hideIfInactive() }
+        .onChange(of: content, initial: true) { _, snapshot in
+            if revealedContent != snapshot { revealedContent = nil }
+        }
+        .onChange(of: currentConsent, initial: true) { _, value in onConsentChange?(value) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Post di \(post.postAuthor.personName)")
         .alert("Mi piace", isPresented: Binding(get: { likeError != nil }, set: { if !$0 { likeError = nil } })) {
             Button("Ricarica stato") { updateLike(refreshOnly: true) }
             Button("Chiudi", role: .cancel) { likeError = nil }
         } message: { Text(likeError ?? "") }
+    }
+
+    private var media: some View {
+        let shape = RoundedRectangle(cornerRadius: 4)
+        return Group {
+            if covered {
+                PhotoContentWarningView(photo: post.visualMedia.first, warning: post.postCWText, preferredHeight: coverHeight) {
+                    coverHeight = nil
+                    selectedPageIndex = 0
+                    revealedContent = content
+                }
+                .id(post.visualMedia.first?.mediaPreviewUrl)
+            } else {
+                PhotoCarouselView(photos: post.visualMedia, selectedPageIndex: $selectedPageIndex, author: post.postAuthor,
+                                  isLiked: store.likes.state(for: post).liked,
+                                  isLikePending: store.likes.pending.contains(post.id),
+                                  onToggleLike: toggleLike,
+                                  onOpenAuthor: { onOpenProfile(post.postAuthor) },
+                                  onHideContent: hideAction, usesOriginalImages: presentation == .detail)
+            }
+        }
+        .background { shape.fill(Color.primary.opacity(colorScheme == .dark ? 0.055 : 0.032)) }
+        .clipShape(shape)
+        .overlay {
+            shape.strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.05 : 0.035), lineWidth: pixelLength)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+
+    @ViewBuilder
+    private func caption(preview: Bool) -> some View {
+        let document = PostText(post.postContent, baseURL: post.postUri)
+        let empty = String(document.text.characters).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        if preview, document.destinations.isEmpty, let onOpenPost {
+            Button { onOpenPost(post, selectedPageIndex, currentConsent) } label: {
+                captionLabel(empty ? AttributedString("Apri post") : document.text, preview: true, empty: empty)
+            }
+            .buttonStyle(.plain)
+        } else {
+            linkedCaption(document, preview: preview, empty: empty)
+        }
+    }
+
+    private func linkedCaption(_ document: PostText, preview: Bool, empty: Bool) -> some View {
+        var text = document.text
+        var postLinks: Set<URL> = []
+        if preview {
+            // Give each plain-text line its own native link. Keeping line breaks
+            // outside the link also gives accessibility an accurate tap target.
+            let plain = String(text.characters)
+            let lines = plain.ranges(of: /[^\n\r]+/).compactMap { Range($0, in: text) }
+            var lineIndex = 0
+            for run in Array(text.runs) where run.link.flatMap({ document.destinations[$0] }) == nil {
+                // Runs and lines are ordered. Skip earlier lines once, even for long posts.
+                while lineIndex < lines.count && lines[lineIndex].upperBound <= run.range.lowerBound {
+                    lineIndex += 1
+                }
+                for range in lines[lineIndex...] {
+                    if range.lowerBound >= run.range.upperBound { break }
+                    let lower = max(range.lowerBound, run.range.lowerBound)
+                    let upper = min(range.upperBound, run.range.upperBound)
+                    guard lower < upper,
+                          !String(text[lower..<upper].characters).trimmingCharacters(in: .whitespaces).isEmpty else { continue }
+                    let url = URL(string: "imago-caption:\(postLinks.count)")!
+                    postLinks.insert(url)
+                    text[lower..<upper].link = url
+                    text[lower..<upper].foregroundColor = Color.primary
+                }
+            }
+        }
+        return captionLabel(text, preview: preview, empty: empty)
+            .overlay {
+                if preview, onOpenPost != nil {
+                    VStack(spacing: 0) {
+                        captionPaddingAction.frame(height: 6)
+                        HStack(spacing: 0) {
+                            captionPaddingAction.frame(width: 16)
+                            Spacer(minLength: 0).allowsHitTesting(false)
+                            captionPaddingAction.frame(width: 16)
+                        }
+                        captionPaddingAction.frame(height: 6)
+                    }
+                    .accessibilityHidden(true)
+                }
+            }
+            .accessibilityActions {
+                if preview, let onOpenPost {
+                    Button("Apri post") { onOpenPost(post, selectedPageIndex, currentConsent) }
+                }
+            }
+            .environment(\.openURL, OpenURLAction { url in
+                if preview && postLinks.contains(url) {
+                    onOpenPost?(post, selectedPageIndex, currentConsent)
+                    return .handled
+                }
+                if let destination = document.destinations[url] {
+                    openPostText(destination)
+                    return .handled
+                }
+                return !preview && MarkdownText.allows(url) ? .systemAction(url) : .discarded
+            })
+    }
+
+    private var captionPaddingAction: some View {
+        Color.clear.contentShape(Rectangle())
+            .onTapGesture { onOpenPost?(post, selectedPageIndex, currentConsent) }
+    }
+
+    private func captionLabel(_ text: AttributedString, preview: Bool, empty: Bool) -> some View {
+        let shape = CaptionAppendix()
+        return Text(text)
+            .font(.caption)
+            .foregroundStyle(empty ? .secondary : .primary)
+            .lineLimit(preview ? 3 : nil)
+            .truncationMode(.tail)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 16).padding(.vertical, 6)
+            .frame(minHeight: 44)
+            .background { shape.fill(FeedAppearance.caption(for: colorScheme)).allowsHitTesting(false) }
+            .overlay {
+                shape.strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.16 : 0.14), lineWidth: pixelLength)
+                    .allowsHitTesting(false).accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+            .padding(.bottom, 6)
+    }
+
+    private func hideContent() {
+        // Keep the entire row's height, including the caption, while covered.
+        // Re-covering a post above the viewport must not move the visible feed.
+        coverHeight = layout.frame.height > 0 ? layout.frame.height : nil
+        revealedContent = nil
+    }
+
+    private func hideIfInactive() {
+        guard presentation == .feed, post.postCW, revealedContent != nil, feedActive, scenePhase == .active,
+              !post.visualMedia.contains(where: { $0.id == store.videos.fullscreenMediaID }) else { return }
+        hideContent()
     }
 
     private func toggleLike() {
@@ -154,5 +345,27 @@ private struct PhotoPostView: View {
             guard session == store.sessionRevision else { return }
             likeError = store.likes.errors[post.id]
         }
+    }
+}
+
+/// A paper-like tab tucked under the photo, with a visible open-top outline.
+private struct CaptionAppendix: InsettableShape {
+    var insetAmount: CGFloat = 0
+    func inset(by amount: CGFloat) -> Self {
+        var copy = self; copy.insetAmount += amount; return copy
+    }
+    func path(in rect: CGRect) -> Path {
+        let left = rect.minX + 4 + insetAmount
+        let right = max(left, rect.maxX - 4 - insetAmount)
+        let bottom = rect.maxY - insetAmount
+        let radius = max(0, min(6 - insetAmount, (right - left) / 2))
+        var path = Path()
+        path.move(to: CGPoint(x: left, y: rect.minY - insetAmount))
+        path.addLine(to: CGPoint(x: left, y: bottom - radius))
+        path.addQuadCurve(to: CGPoint(x: left + radius, y: bottom), control: CGPoint(x: left, y: bottom))
+        path.addLine(to: CGPoint(x: right - radius, y: bottom))
+        path.addQuadCurve(to: CGPoint(x: right, y: bottom - radius), control: CGPoint(x: right, y: bottom))
+        path.addLine(to: CGPoint(x: right, y: rect.minY - insetAmount))
+        return path
     }
 }

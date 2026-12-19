@@ -15,6 +15,26 @@ extension EnvironmentValues {
     }
 }
 
+/// Shared by scrolling feeds and post detail; only its viewport is measured.
+private struct MediaFeedViewport: ViewModifier {
+    @State private var viewport = CGRect.zero
+    @State private var active = false
+    func body(content: Content) -> some View {
+        content
+            .environment(\.videoFeedViewport, viewport)
+            .environment(\.videoFeedIsActive, active)
+            // The laid-out frame already excludes the navigation/status bars.
+            // Adding safeAreaInsets again can hide half a loading video.
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { viewport = $0 }
+            .onAppear { active = true }
+            .onDisappear { active = false }
+    }
+}
+
+extension View {
+    func mediaFeedViewport() -> some View { modifier(MediaFeedViewport()) }
+}
+
 /// Adapts the sibling client's muted, visibility-driven AVKit playback to the
 /// full-width carousel. A single tap reveals controls; hidden pages cannot play.
 struct PostVideoView: View {
@@ -23,6 +43,7 @@ struct PostVideoView: View {
     let isLiked: Bool
     let isLikePending: Bool
     let onToggleLike: (() -> Void)?
+    var onHideContent: (() -> Void)? = nil
     let onAspectRatio: (CGFloat) -> Void
     @EnvironmentObject private var store: AppStore
     @Environment(\.videoFeedViewport) private var viewport
@@ -61,6 +82,10 @@ struct PostVideoView: View {
                     if media.videoURL != nil {
                         Button("Riprova") { playback.retry(id) }.buttonStyle(.bordered)
                     }
+                    if let onHideContent {
+                        Button("Nascondi contenuto", systemImage: "eye.slash", action: onHideContent)
+                            .accessibilityIdentifier("content-warning-hide")
+                    }
                 }
                 .padding().background(.black.opacity(0.75))
             } else if !ownsPlayer || !playback.showsControls {
@@ -76,9 +101,7 @@ struct PostVideoView: View {
                 })
                 .accessibilityLabel("Mostra controlli video: \(description)")
                 .accessibilityValue(ownsPlayer ? (playback.playing ? (playback.muted ? "Riproduzione senza audio" : "Audio attivo") : "Video in pausa o caricamento") : "Video in attesa")
-                .accessibilityAction(named: Text(isLiked ? "Togli Mi piace" : "Metti Mi piace")) {
-                    if !isLikePending { onToggleLike?() }
-                }
+                .postLikeAction(liked: isLiked, pending: isLikePending, action: onToggleLike)
                 .accessibilityIdentifier("post-video-\(media.id)")
             }
             if ownsPlayer && !playback.ready && !playback.failed {
@@ -90,12 +113,16 @@ struct PostVideoView: View {
                 VStack {
                     // AVKit uses the top corners for fullscreen and volume.
                     // Keep our first-tap controls in the unused center instead.
-                    HStack(spacing: 8) {
+                    HStack(spacing: onHideContent == nil ? 8 : 0) {
                         videoButton(playback.muted ? "Attiva audio" : "Disattiva audio",
                                     icon: playback.muted ? "speaker.slash.fill" : "speaker.wave.2.fill") {
                             playback.toggleAudio(id)
                         }
                         videoButton("Nascondi controlli video", icon: "xmark") { playback.hideControls() }
+                        if let onHideContent {
+                            videoButton("Nascondi contenuto", icon: "eye.slash", action: onHideContent)
+                                .accessibilityIdentifier("content-warning-hide")
+                        }
                     }
                     .frame(maxWidth: .infinity)
                     Spacer()

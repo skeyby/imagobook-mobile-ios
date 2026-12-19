@@ -1,11 +1,18 @@
 import Foundation
 
-/// Native inline Markdown keeps biography line breaks and literal code. Images
+/// Shared native Markdown for biographies and captions, preserving line breaks and literal code. Images
 /// stay explicit alt-text links; parsing never starts downloads.
-public struct ProfileBiography: Sendable {
+public struct MarkdownText: Sendable {
     public let text: AttributedString
 
     public init(_ source: String, baseURL: URL? = nil) {
+        var text = Self.parse(source, baseURL: baseURL)
+        text.imageURL = nil
+        self.text = text
+    }
+
+    // Keep image markers until social-link detection can exclude their alt text.
+    static func parse(_ source: String, baseURL: URL?) -> AttributedString {
         var text = (try? AttributedString(markdown: source, options: .init(
             interpretedSyntax: .inlineOnlyPreservingWhitespace,
             failurePolicy: .returnPartiallyParsedIfPossible
@@ -19,11 +26,15 @@ public struct ProfileBiography: Sendable {
                 text[run.range].link = image.absoluteURL
             }
         }
-        text.imageURL = nil
-        self.text = text
+        return text
     }
 
     public static func allows(_ url: URL) -> Bool {
-        ["http", "https", "mailto", "tel"].contains(url.scheme?.lowercased() ?? "")
+        guard let scheme = url.scheme?.lowercased() else { return false }
+        switch scheme {
+        case "https", "http": return url.host?.isEmpty == false && url.user == nil && url.password == nil
+        case "mailto", "tel": return URLComponents(url: url, resolvingAgainstBaseURL: false)?.path.isEmpty == false
+        default: return false
+        }
     }
 }

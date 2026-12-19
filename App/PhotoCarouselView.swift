@@ -7,12 +7,14 @@ import AppKit
 struct PhotoCarouselView: View {
     @EnvironmentObject private var store: AppStore
     let photos: [Media]
+    @Binding var selectedPageIndex: Int
     var author: PersonReference? = nil
     var isLiked = false
     var isLikePending = false
     var onToggleLike: (() -> Void)? = nil
     var onOpenAuthor: (() -> Void)? = nil
-    @State private var selectedPageIndex = 0
+    var onHideContent: (() -> Void)? = nil
+    var usesOriginalImages = false
     @State private var loadedAspectRatios: [String: CGFloat] = [:]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     #if os(macOS)
@@ -92,6 +94,19 @@ struct PhotoCarouselView: View {
                     .padding(12)
                 }
             }
+            .overlay(alignment: .topLeading) {
+                if photos.indices.contains(selectedIndex), !photos[selectedIndex].isVideo, let onHideContent {
+                    Button(action: onHideContent) {
+                        Image(systemName: "eye.slash")
+                            .frame(width: 44, height: 44)
+                            .background(.ultraThinMaterial, in: Circle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Nascondi contenuto")
+                    .accessibilityIdentifier("content-warning-hide")
+                    .padding(12)
+                }
+            }
         }
         .aspectRatio(aspectRatio, contentMode: .fit)
         .frame(maxWidth: .infinity)
@@ -106,13 +121,15 @@ struct PhotoCarouselView: View {
         Group {
             if photo.isVideo {
                 PostVideoView(media: photo, isSelected: photos.indices.contains(selectedIndex) && photos[selectedIndex].id == photo.id,
-                              isLiked: isLiked, isLikePending: isLikePending, onToggleLike: onToggleLike) { ratio in
+                              isLiked: isLiked, isLikePending: isLikePending, onToggleLike: onToggleLike,
+                              onHideContent: onHideContent) { ratio in
                     recordAspectRatio(ratio, for: photo)
                 }
                 .id(photo.id + photo.mediaUrl.absoluteString)
             } else {
                 RemotePhotoView(photo: photo, width: size.width, isLiked: isLiked,
-                                isLikePending: isLikePending, onToggleLike: onToggleLike) { ratio in
+                                isLikePending: isLikePending, onToggleLike: onToggleLike,
+                                usesOriginalImage: usesOriginalImages) { ratio in
                     recordAspectRatio(ratio, for: photo)
                 }
             }
@@ -266,37 +283,53 @@ private struct RemotePhotoView: View {
     let isLiked: Bool
     let isLikePending: Bool
     let onToggleLike: (() -> Void)?
+    var usesOriginalImage = false
     let onAspectRatio: (CGFloat) -> Void
     @State private var retry = 0
 
     var body: some View {
-        AsyncImage(url: photo.mediaPreviewUrl) { phase in
-            switch phase {
-            case .success(let image):
-                FullWidthPhoto(image: image, width: width, onAspectRatio: onAspectRatio)
-                    .contentShape(Rectangle())
-                    .simultaneousGesture(TapGesture(count: 2).onEnded {
-                        if !isLikePending { onToggleLike?() }
-                    })
-                    .accessibilityLabel(photo.mediaAltText.flatMap { $0.isEmpty ? nil : $0 } ?? "Fotografia")
-                    .accessibilityIdentifier("post-photo-\(photo.id)")
-                    .accessibilityValue(isLikePending ? "Aggiornamento Mi piace" : (isLiked ? "Mi piace" : "Nessun Mi piace"))
-                    .accessibilityAction(named: Text(isLiked ? "Togli Mi piace" : "Metti Mi piace")) {
-                        if !isLikePending { onToggleLike?() }
+        Group {
+            if let url = usesOriginalImage ? photo.publicURL : photo.imagePreviewURL {
+                AsyncImage(url: url) { phase in
+                    switch phase {
+                    case .success(let image):
+                        FullWidthPhoto(image: image, width: width, onAspectRatio: onAspectRatio)
+                            .contentShape(Rectangle())
+                            .simultaneousGesture(TapGesture(count: 2).onEnded {
+                                if !isLikePending { onToggleLike?() }
+                            })
+                            .accessibilityLabel(photo.mediaAltText.flatMap { $0.isEmpty ? nil : $0 } ?? "Fotografia")
+                            .accessibilityIdentifier("post-photo-\(photo.id)")
+                            .accessibilityValue(onToggleLike == nil ? "" : (isLikePending ? "Aggiornamento Mi piace" : (isLiked ? "Mi piace" : "Nessun Mi piace")))
+                            .postLikeAction(liked: isLiked, pending: isLikePending, action: onToggleLike)
+                    case .failure:
+                        VStack(spacing: 12) {
+                            Label("Foto non disponibile", systemImage: "photo")
+                            Button("Riprova") { retry += 1 }.buttonStyle(.bordered)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    default:
+                        ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
-            case .failure:
-                VStack(spacing: 12) {
-                    Label("Foto non disponibile", systemImage: "photo")
-                    Button("Riprova") { retry += 1 }.buttonStyle(.bordered)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            default:
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                Label("Foto non disponibile", systemImage: "photo")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .id(retry)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(.quaternary)
+    }
+}
+
+extension View {
+    @ViewBuilder func postLikeAction(liked: Bool, pending: Bool, action: (() -> Void)?) -> some View {
+        if let action {
+            accessibilityAction(named: Text(liked ? "Togli Mi piace" : "Metti Mi piace")) {
+                if !pending { action() }
+            }
+        } else { self }
     }
 }
 

@@ -29,7 +29,11 @@ if args.record:
     examples = {
         'person': spec['components']['schemas']['Person']['examples'][0],
         'posts-timeline': spec['paths']['/posts']['get']['responses']['200']['content']['application/json']['examples']['timeline']['value'],
-        'person-posts': spec['paths']['/persons/{personId}/posts']['get']['responses']['200']['content']['application/json']['example']
+        'person-posts': spec['paths']['/persons/{personId}/posts']['get']['responses']['200']['content']['application/json']['example'],
+        'profile-search': spec['paths']['/search']['get']['responses']['200']['content']['application/json']['example'],
+        'hashtag-posts': spec['paths']['/hashtags/{tag}/posts']['get']['responses']['200']['content']['application/json']['examples']['tagged']['value'],
+        'comment': spec['components']['schemas']['Comment']['example'],
+        'comments-page': spec['paths']['/posts/{postId}/comments']['get']['responses']['200']['content']['application/json']['example']
     }
     for name, value in examples.items():
         (fixtures / f'{name}.json').write_text(json.dumps(value, indent=2) + '\n')

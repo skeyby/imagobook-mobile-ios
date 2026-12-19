@@ -1,0 +1,210 @@
+import Foundation
+import Testing
+@testable import OpenBookCore
+
+private let postID = "01900000-0000-7000-8000-000000000002"
+private func id(_ value: Int) -> String { String(format: "01900000-0000-7000-8000-%012d", value) }
+private func fixture(_ name: String) throws -> Data {
+    try Data(contentsOf: Bundle.module.url(forResource: name, withExtension: "json", subdirectory: "Fixtures")!)
+}
+private func document(_ number: Int, parent: Int? = nil, post: String = postID) throws -> [String: Any] {
+    var value = try JSONSerialization.jsonObject(with: fixture("comment")) as! [String: Any]
+    value["commentId"] = id(number)
+    value["commentParentId"] = parent.map { id($0) as Any } ?? NSNull()
+    value["commentPostId"] = post
+    return value
+}
+private func comment(_ number: Int, parent: Int? = nil) throws -> OpenBookCore.Comment {
+    try JSONDecoder().decode(OpenBookCore.Comment.self, from: JSONSerialization.data(withJSONObject: document(number, parent: parent)))
+}
+
+private final class Backend: @unchecked Sendable {
+    static let shared = Backend()
+    private let lock = NSLock()
+    private var scenarios: [String: String] = [:]
+    private var history: [String: [URLRequest]] = [:]
+    func set(_ key: String, _ scenario: String) { lock.lock(); defer { lock.unlock() }; scenarios[key] = scenario }
+    func calls(_ key: String) -> [URLRequest] { lock.lock(); defer { lock.unlock() }; return history[key] ?? [] }
+    func respond(_ request: URLRequest) throws -> (Int, Data, [String: String]) {
+        let key = request.value(forHTTPHeaderField: "X-Test-Key")!
+        lock.lock()
+        history[key, default: []].append(request)
+        let scenario = scenarios[key] ?? "pages"
+        lock.unlock()
+        guard request.httpMethod == "GET", request.url?.host == "example.org",
+              request.value(forHTTPHeaderField: "Authorization") == "Bearer test-token" else {
+            throw OpenBookError.message("Unexpected request")
+        }
+        var status = 200
+        var headers = ["Content-Type": "application/json"]
+        let data: Data
+        if request.url!.path.hasSuffix("/comments") {
+            let query = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)!.queryItems ?? []
+            let after = query.first { $0.name == "after" }?.value
+            if let code = Int(scenario) { status = code }
+            if scenario == "legacy" || scenario == "missing" { status = 404 }
+            if scenario == "malformed" { return (200, Data("not json".utf8), headers) }
+            let objects: [[String: Any]]
+            if scenario == "empty" { objects = [] }
+            else if scenario == "wrong-post" { objects = [try document(4, post: id(99))] }
+            else if after == nil { objects = [try document(4), try document(5, parent: 4)] }
+            else { objects = [try document(5, parent: 4), try document(6, parent: 7)] }
+            if after == nil || scenario == "repeat" || scenario == "empty" {
+                let query = after == nil ? "after=\(id(5))&sort=commentPublishedAt&direction=asc&limit=20" : "limit=20&direction=asc&sort=commentPublishedAt&after=\(id(5))"
+                headers["Link"] = "<https://example.org/rest/v1/posts/\(postID)/comments?\(query)>; rel=\"next\""
+            }
+            data = try JSONSerialization.data(withJSONObject: objects)
+        } else {
+            if scenario == "missing" || scenario == "403" { status = scenario == "missing" ? 404 : 403 }
+            var value = (try JSONSerialization.jsonObject(with: fixture("posts-timeline")) as! [[String: Any]])[0]
+            if scenario == "wrong-post" { value["postId"] = id(99) }
+            data = try JSONSerialization.data(withJSONObject: value)
+        }
+        return (status, data, headers)
+    }
+}
+private final class Transport: URLProtocol, @unchecked Sendable {
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func startLoading() {
+        do {
+            let (code, data, headers) = try Backend.shared.respond(request)
+            client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: code, httpVersion: nil, headerFields: headers)!, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: data); client?.urlProtocolDidFinishLoading(self)
+        } catch { client?.urlProtocol(self, didFailWithError: error) }
+    }
+    override func stopLoading() { }
+}
+
+@MainActor @Suite struct CommentTests {
+    private func setup(_ scenario: String = "pages") throws -> (String, APIClient, Credentials) {
+        let key = UUID().uuidString
+        Backend.shared.set(key, scenario)
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [Transport.self]; config.httpAdditionalHeaders = ["X-Test-Key": key]
+        let token = try JSONDecoder().decode(TokenResponse.self, from: Data(#"{"access_token":"test-token","token_type":"Bearer","expires_in":3600}"#.utf8))
+        return (key, APIClient(session: URLSession(configuration: config)), try Credentials(instance: Instance("https://example.org"), clientID: "test", token: token))
+    }
+
+    @Test func officialCommentExamplesKeepOptionalMetadata() throws {
+        let value = try JSONDecoder().decode(OpenBookCore.Comment.self, from: fixture("comment"))
+        #expect(value.id == id(4) && value.commentPostId == postID && value.commentParentId == nil)
+        #expect(value.commentAttachments == nil && value.commentCustomEmojis == nil && value.commentEditedAt == nil)
+        let page = try JSONDecoder().decode([OpenBookCore.Comment].self, from: fixture("comments-page"))
+        #expect(page.count == 1 && page[0].commentCounters.commentLikesCount == 0)
+    }
+
+    @Test func loadsAscendingServerPagesAndDeduplicatesWithoutChangingContinuation() async throws {
+        let (key, api, auth) = try setup()
+        let feed = CommentFeed(postID: postID, api: api)
+        await feed.load(reset: true) { auth }
+        let next = try #require(feed.nextPage)
+        await feed.load(reset: false) { auth }
+        #expect(feed.comments.map(\.id) == [id(4), id(5), id(6)])
+        #expect(feed.hasLoaded && !feed.hasNext && feed.availability == .available)
+        let calls = Backend.shared.calls(key)
+        #expect(calls.count == 2 && calls[1].url == next)
+        #expect(calls.allSatisfy { $0.value(forHTTPHeaderField: "If-None-Match") == nil })
+        let query = URLComponents(url: calls[0].url!, resolvingAgainstBaseURL: false)!.queryItems!
+        #expect(query.contains(.init(name: "sort", value: "commentPublishedAt")))
+        #expect(query.contains(.init(name: "direction", value: "asc")))
+    }
+
+    @Test(arguments: ["empty", "repeat"]) func emptyPagesAndRepeatedAnchorsStop(scenario: String) async throws {
+        let (_, api, auth) = try setup(scenario)
+        let feed = CommentFeed(postID: postID, api: api)
+        await feed.load(reset: true) { auth }
+        if feed.hasNext { await feed.load(reset: false) { auth } }
+        #expect(feed.hasLoaded && !feed.hasNext && feed.errorMessage == nil)
+    }
+
+    @Test func rejectsUntrustedCommentPagesBeforeSendingCredentials() async throws {
+        let (key, api, auth) = try setup()
+        let valid = "https://example.org/rest/v1/posts/\(postID)/comments?after=\(id(5))&sort=commentPublishedAt&direction=asc"
+        for unsafe in [valid.replacingOccurrences(of: "example.org", with: "other.example"),
+                       valid.replacingOccurrences(of: postID, with: id(99)),
+                       valid.replacingOccurrences(of: "direction=asc", with: "direction=desc"),
+                       valid + "&afterAt=2026-01-01T00:00:00Z", valid + "&after=\(id(6))",
+                       valid.replacingOccurrences(of: "https://", with: "https://user:password@"),
+                       valid.replacingOccurrences(of: "/comments?", with: "/%63omments?")] {
+            await #expect(throws: (any Error).self) { _ = try await api.comments(postID: postID, nextPage: URL(string: unsafe)!, credentials: auth) }
+        }
+        #expect(Backend.shared.calls(key).isEmpty)
+    }
+
+    @Test(arguments: ["legacy", "405", "501"]) func detectsUnsupportedCommentsAndCanRecover(scenario: String) async throws {
+        let (key, api, auth) = try setup(scenario)
+        let feed = CommentFeed(postID: postID, api: api)
+        await feed.load(reset: true) { auth }
+        #expect(feed.availability == .unsupported && !feed.hasLoaded && feed.errorMessage == nil)
+        #expect(Backend.shared.calls(key).count == (scenario == "legacy" ? 2 : 1))
+        Backend.shared.set(key, "pages")
+        await feed.load(reset: true) { auth }
+        #expect(feed.availability == .available && feed.hasLoaded)
+    }
+
+    @Test(arguments: ["missing", "401", "403", "429", "503", "malformed", "wrong-post", "422"])
+    func accessAndTransportErrorsAreNotEmptyOrUnsupported(scenario: String) async throws {
+        let (_, api, auth) = try setup(scenario)
+        let feed = CommentFeed(postID: postID, api: api)
+        await feed.load(reset: true) { auth }
+        #expect(feed.availability == .unknown && !feed.hasLoaded && feed.errorMessage != nil)
+        #expect(feed.needsRestart == (scenario == "422"))
+    }
+
+    @Test func groupsRepliesRetainsOrphansAndReattachesThemWhenParentArrives() throws {
+        let child = try comment(5, parent: 4)
+        let orphan = CommentThread.rows(in: [child])
+        #expect(orphan.count == 1 && orphan[0].depth == 1 && orphan[0].parentUnavailable)
+        let rows = CommentThread.rows(in: [child, try comment(6), try comment(4), try comment(7, parent: 4)])
+        #expect(rows.map(\.id) == [id(6), id(4), id(5), id(7)])
+        #expect(rows.map(\.depth) == [0, 0, 1, 1] && !rows[2].parentUnavailable)
+    }
+
+    @Test func cyclesAndDuplicatesCannotHideOrDuplicateReplies() throws {
+        let rows = CommentThread.rows(in: [try comment(4, parent: 5), try comment(5, parent: 4), try comment(6, parent: 6), try comment(4)])
+        #expect(rows.count == 3 && Set(rows.map(\.id)) == [id(4), id(5), id(6)])
+    }
+
+    @Test func revokingConsentBeforeCredentialsArrivePreventsTheRead() async throws {
+        let (key, api, auth) = try setup()
+        let feed = CommentFeed(postID: postID, api: api)
+        var release: CheckedContinuation<Credentials, Never>?
+        let task = Task { await feed.load(reset: true) { await withCheckedContinuation { release = $0 } } }
+        while release == nil { await Task.yield() }
+        feed.reset()
+        release?.resume(returning: auth)
+        _ = await task.value
+        #expect(Backend.shared.calls(key).isEmpty && !feed.hasLoaded && !feed.isLoading)
+    }
+
+    @Test func detailVerifiesIdentityAndDropsInaccessibleContent() async throws {
+        let (key, api, auth) = try setup()
+        let detail = PostDetail(postID: postID, api: api)
+        await detail.load { auth }
+        #expect(detail.post?.id == postID)
+        Backend.shared.set(key, "403")
+        await detail.load { auth }
+        #expect(detail.post == nil && detail.errorMessage != nil)
+        Backend.shared.set(key, "wrong-post")
+        await detail.load { auth }
+        #expect(detail.post == nil && detail.errorMessage != nil)
+    }
+
+    @Test func consentTracksProtectedTextAndAttachmentsButNotReactions() throws {
+        let data = try fixture("posts-timeline")
+        var value = (try JSONSerialization.jsonObject(with: data) as! [[String: Any]])[0]
+        func post() throws -> Post { try JSONDecoder().decode(Post.self, from: JSONSerialization.data(withJSONObject: value)) }
+        let original = try PostContentConsent(post: post())
+        value["postMyInteractions"] = ["postLiked": true, "postAnnounced": false, "postDirectAnnounced": false]
+        #expect(try PostContentConsent(post: post()) == original)
+        value["postCW"] = !original.requiresConsent
+        #expect(try PostContentConsent(post: post()) != original)
+        value["postCW"] = original.requiresConsent
+        value["postContent"] = "Changed protected text"
+        #expect(try PostContentConsent(post: post()) != original)
+        value["postContent"] = original.text
+        value["postAttachments"] = []
+        #expect(try PostContentConsent(post: post()) != original)
+    }
+}

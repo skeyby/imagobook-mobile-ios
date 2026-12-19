@@ -2,10 +2,26 @@ import OpenBookCore
 import Observation
 import SwiftUI
 
+private struct PostDestination: Hashable {
+    let id = UUID()
+    let source: Post
+    let selection: Int
+    let consent: PostContentConsent?
+    static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
+    func hash(into hasher: inout Hasher) { hasher.combine(id) }
+}
+
+private enum ImagoRoute: Hashable {
+    case profile(String)
+    case mention(PostMention)
+    case hashtag(PostHashtag)
+    case post(PostDestination)
+}
+
 struct PhotoTimelineView: View {
     @EnvironmentObject private var store: AppStore
     @State private var feed: PhotoFeed
-    @State private var path: [String] = []
+    @State private var path: [ImagoRoute] = []
     @State private var showsAccount = false
     @State private var availableWidth: CGFloat = 360
     @State private var header = ScrollHeaderState()
@@ -21,7 +37,7 @@ struct PhotoTimelineView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            PhotoPostList(feed: feed, emptyTitle: "Nessuna foto o video nella tua timeline", onOpenProfile: openProfile,
+            PhotoPostList(feed: feed, emptyTitle: "Nessuna foto o video nella tua timeline", onOpenProfile: openProfile, onOpenPost: openPost,
                           onScrollOffsetChange: header.update) {
                 Color.clear.frame(height: headerHeight).accessibilityHidden(true)
             }
@@ -46,11 +62,25 @@ struct PhotoTimelineView: View {
                 #if os(iOS)
                 .toolbar(.hidden, for: .navigationBar)
                 #endif
-                .navigationDestination(for: String.self) { personID in
-                    PhotoProfileView(personID: personID, api: store.api, onOpenProfile: openProfile)
-                        .id(personID)
+                .navigationDestination(for: ImagoRoute.self) { route in
+                    switch route {
+                    case .profile(let personID):
+                        PhotoProfileView(personID: personID, api: store.api, onOpenProfile: openProfile, onOpenPost: openPost)
+                            .id(personID)
+                    case .mention(let mention):
+                        PhotoProfileView(mention: mention, api: store.api, onOpenProfile: openProfile, onOpenPost: openPost)
+                            .id(mention)
+                    case .hashtag(let tag):
+                        HashtagPostView(tag: tag, api: store.api, onOpenProfile: openProfile, onOpenPost: openPost)
+                            .id(tag)
+                    case .post(let destination):
+                        PostDetailView(source: destination.source, selection: destination.selection, consent: destination.consent,
+                                       api: store.api, onOpenProfile: openProfile)
+                            .id(destination.id)
+                    }
                 }
         }
+        .environment(\.openPostText, openTextDestination)
         .overlay(alignment: .topTrailing) {
             accountButton.padding(.top, 5).padding(.trailing, 16)
         }
@@ -100,10 +130,25 @@ struct PhotoTimelineView: View {
         openProfile(id: person.id)
     }
 
+    private func openTextDestination(_ destination: PostText.Destination) {
+        let route: ImagoRoute
+        switch destination {
+        case .mention(let mention): route = .mention(mention)
+        case .hashtag(let tag): route = .hashtag(tag)
+        }
+        guard path.last != route else { return }
+        path.append(route)
+    }
+
     private func openProfile(id personID: String) {
         let id = personID.lowercased()
-        guard path.last != id else { return }
-        path.append(id)
+        guard path.last != .profile(id) else { return }
+        path.append(.profile(id))
+    }
+
+    private func openPost(_ post: Post, _ selection: Int, _ consent: PostContentConsent?) {
+        if case .post(let current) = path.last, current.source.id.lowercased() == post.id.lowercased() { return }
+        path.append(.post(PostDestination(source: post, selection: selection, consent: consent)))
     }
 
     private func loadAccount() async {

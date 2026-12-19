@@ -241,7 +241,7 @@ private final class TimelineProtocol: URLProtocol, @unchecked Sendable {
         let auth = try credentials()
         let task = Task { await feed.load(reset: true) { auth } }
         task.cancel()
-        await task.value
+        _ = await task.value
         #expect(!feed.timeline.hasLoaded)
         #expect(feed.posts.isEmpty)
         #expect(feed.errorMessage == nil)

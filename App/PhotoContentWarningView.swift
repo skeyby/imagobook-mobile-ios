@@ -6,6 +6,7 @@ import SwiftUI
 struct PhotoContentWarningView: View {
     let photo: Media?
     let warning: String?
+    var preferredHeight: CGFloat? = nil
     let onReveal: () -> Void
     @State private var width: CGFloat = 0
     @State private var loadedAspectRatio: CGFloat?
@@ -43,7 +44,7 @@ struct PhotoContentWarningView: View {
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
             .padding(24)
             .frame(maxWidth: .infinity)
-            .frame(minHeight: width > 0 ? width / aspectRatio : 240)
+            .frame(minHeight: preferredHeight ?? (width > 0 ? width / aspectRatio : 240))
             .background {
                 GeometryReader { geometry in
                     Rectangle().fill(.quaternary)
