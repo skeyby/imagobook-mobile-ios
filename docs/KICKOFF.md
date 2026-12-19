@@ -4,6 +4,8 @@ Documento di lavoro del 15 dicembre 2026. Le proposte generali restano da discut
 
 ## Decisioni confermate
 
+- Nella testata dei profili due comandi circolari affiancano l’avatar. A sinistra si può seguire un profilo o vedere lo stato della richiesta. A destra si condivide l’handle completo tramite il sistema operativo. Nel proprio profilo resta solo la condivisione e l’avatar rimane centrato.
+
 - ImagoBook è un'app «Instagram-like» che usa il backend REST di OpenBook.
 - Le piattaforme sono iPhone, iPad e macOS.
 - Foto e caroselli sono al centro della prima versione, insieme a didascalie e interazioni social.
@@ -145,7 +147,7 @@ La navigazione parte dal canovaccio di OpenBook Mobile. La disposizione dei coma
 2. **Altri media e creazione:** la lettura dei video è concordata sopra. Come rappresentare audio e altri allegati? Come aprire post senza media visivi raggiunti da notifiche o commenti? Queste destinazioni sono distinte dai feed filtrati. La creazione di video/audio resta da decidere.
 3. **Rapporti e ritaglio:** griglia quadrata o rettangolare? Nel feed è confermato il rapporto originale; un limite di altezza rimane un eventuale cambiamento da discutere. L'apertura deve comunque permettere di vedere l'immagine completa. Nessuna trasformazione distruttiva implicita sugli originali.
 4. **Accesso alle istanze:** scelta libera dell'istanza come nella gemella, oppure un'istanza proposta inizialmente con possibilità di cambiarla? Il modello multi-account non è ancora deciso.
-5. **Perimetro iniziale:** i Mi piace sono confermati nelle estensioni sopra. La scrittura dei commenti e il follow restano da discutere; salvati, notifiche, rilanci e geotag possono essere ordinati per priorità. Definire anche quali altre azioni e contatori compaiono nel feed e quali solo nel dettaglio.
+5. **Perimetro iniziale:** i Mi piace sono confermati nelle estensioni sopra. La scrittura dei commenti, il ritiro delle richieste e la possibilità di smettere di seguire un profilo restano da discutere; salvati, notifiche, rilanci e geotag possono essere ordinati per priorità. Definire anche quali altre azioni e contatori compaiono nel feed e quali solo nel dettaglio.
 6. **Identità visiva:** marchio, icona, colori e tono dell'interfaccia. Italiano come lingua iniziale, seguendo la gemella; localizzazioni ulteriori da valutare.
 
 ## Sequenza proposta per il lavoro

@@ -32,8 +32,11 @@ struct PhotoProfileView: View {
             if let feed {
                 PhotoPostList(feed: feed, emptyTitle: "Nessuna foto o video disponibile",
                               onOpenProfile: onOpenProfile, onOpenPost: onOpenPost, refreshHeader: {
+                    let session = store.sessionRevision
                     await loadProfile()
-                    return self.feed === feed
+                    guard session == store.sessionRevision, !Task.isCancelled, self.feed === feed else { return false }
+                    await loadFollow()
+                    return session == store.sessionRevision && !Task.isCancelled && self.feed === feed
                 }) {
                     PhotoProfileHeader(profile: profile, reload: loadProfile)
                 }
@@ -51,6 +54,15 @@ struct PhotoProfileView: View {
         .task {
             if profile.person == nil { await loadProfile() }
         }
+        .task(id: [profile.person?.id, store.account.person?.id]) {
+            await loadFollow()
+        }
+    }
+
+    private func loadFollow() async {
+        guard !Task.isCancelled, let person = profile.person else { return }
+        await store.follows.load(personID: person.id, accountID: store.account.person?.id,
+                                 credentials: store.authorizedCredentials)
     }
 
     private func loadProfile() async {
@@ -70,9 +82,8 @@ private struct PhotoProfileHeader: View {
     var body: some View {
         VStack(spacing: 12) {
             if let person = profile.person {
-                PersonAvatarView(url: person.personProfile.personAvatar, size: 88)
-                .accessibilityLabel("Foto profilo")
-                .accessibilityIdentifier("profile-avatar")
+                ProfilePortrait(person: person)
+                    .id(person.id)
 
                 Text(person.handle)
                     .font(.subheadline)
@@ -80,7 +91,7 @@ private struct PhotoProfileHeader: View {
                     .accessibilityIdentifier("profile-handle")
                 if let summary = person.personProfile.personSummary, !summary.isEmpty {
                     Text(MarkdownText(summary, baseURL: person.personUri).text)
-                        .font(.body)
+                        .font(FeedAppearance.captionFont)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("profile-biography")
                         .environment(\.openURL, OpenURLAction { url in
@@ -101,5 +112,105 @@ private struct PhotoProfileHeader: View {
         .textSelection(.enabled)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("profile-header")
+    }
+}
+
+private struct ProfilePortrait: View {
+    @EnvironmentObject private var store: AppStore
+    private let portraitDiameter: CGFloat = 88
+    @State private var showsStatus = false
+    let person: Person
+
+    private var id: String { person.id.lowercased() }
+    private var accountID: String? { store.account.person?.id.lowercased() }
+    private var status: FollowStatus? { store.follows.states[id] }
+    private var busy: Bool { store.follows.busy.contains(id) }
+    private var canRequest: Bool {
+        status == FollowStatus.none && person.personStatus != "inactive" && !person.personAttributes.personSuspended
+    }
+
+    private var appearance: (symbol: String, label: String) {
+        switch status {
+        case .some(.none):
+            if !canRequest { return ("person.crop.circle.badge.xmark", "Follow non disponibile") }
+            return ("person.badge.plus", person.personAttributes.personFollowApproval ? "Richiedi di seguire" : "Segui")
+        case .pending: return ("clock", "Richiesta in attesa")
+        case .accepted: return ("checkmark", "Segui già questo profilo")
+        case nil: return ("arrow.clockwise", "Aggiorna stato del follow")
+        }
+    }
+
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 20) {
+            ZStack {
+                if let accountID, accountID != id {
+                    followButton
+                }
+            }
+            .frame(width: FeedCircleButtonStyle.profile.diameter, height: FeedCircleButtonStyle.profile.diameter)
+
+            PersonAvatarView(url: person.personProfile.personAvatar, size: portraitDiameter)
+                .modifier(FeedCircleFrame(diameter: portraitDiameter))
+                .accessibilityLabel("Foto profilo")
+                .accessibilityIdentifier("profile-avatar")
+
+            ShareLink(item: person.handle) {
+                icon("square.and.arrow.up")
+            }
+            .buttonStyle(FeedCircleButtonStyle.profile)
+            .accessibilityLabel("Condividi profilo")
+            .accessibilityIdentifier("profile-share")
+            .help("Condividi \(person.handle)")
+        }
+        .textSelection(.disabled)
+        if let accountID, accountID != id, let message = store.follows.errors[id] {
+            Text(message).font(.caption).foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }
+    }
+
+    private var followButton: some View {
+        Button {
+            if canRequest { update(requesting: true) }
+            else if status == nil { update(requesting: false) }
+            else { showsStatus = true }
+        } label: {
+            if busy { ProgressView().controlSize(.small) }
+            else { icon(appearance.symbol) }
+        }
+        .buttonStyle(FeedCircleButtonStyle.profile)
+        .disabled(busy)
+        .accessibilityIdentifier("profile-follow")
+        .accessibilityLabel(busy ? "Aggiornamento follow" : appearance.label)
+        .help(appearance.label)
+        .popover(isPresented: $showsStatus) {
+            VStack(spacing: 12) {
+                Text(appearance.label).font(.subheadline.weight(.medium))
+                Button("Aggiorna stato") {
+                    showsStatus = false
+                    update(requesting: false)
+                }
+            }
+            .padding()
+            .presentationCompactAdaptation(.popover)
+        }
+    }
+
+    private func update(requesting: Bool) {
+        let session = store.sessionRevision
+        Task {
+            guard session == store.sessionRevision else { return }
+            if requesting {
+                await store.follows.request(personID: id, accountID: accountID, credentials: store.authorizedCredentials)
+            } else {
+                await store.follows.load(personID: id, accountID: accountID, credentials: store.authorizedCredentials)
+            }
+        }
+    }
+
+    private func icon(_ symbol: String) -> some View {
+        Image(systemName: symbol)
+            .symbolRenderingMode(.monochrome)
+            .font(.system(size: 21, weight: .medium))
     }
 }

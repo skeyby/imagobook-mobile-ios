@@ -3,12 +3,67 @@ import SwiftUI
 
 /// Neutral canvas and caption paper shared by Home, profiles and post detail.
 enum FeedAppearance {
+    static let captionFont: Font = .caption
+    static let outlineOpacity: Double = 0.20
+    static let outlineWidthPixels: CGFloat = 1
+
     static func background(for scheme: ColorScheme) -> Color {
         Color(white: scheme == .dark ? 0.08 : 0.94)
     }
 
     static func caption(for scheme: ColorScheme) -> Color {
         Color(white: scheme == .dark ? 0.12 : 0.995)
+    }
+}
+
+struct FeedCircleButtonStyle: ButtonStyle {
+    static let navigation = Self(diameter: 44)
+    static let profile = Self(diameter: 52)
+
+    let diameter: CGFloat
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .foregroundStyle(.primary)
+            .modifier(FeedCircleFrame(diameter: diameter))
+            .opacity(configuration.isPressed ? 0.65 : 1)
+    }
+}
+
+/// Reserve the full stroke over the neutral background, including while avatars load.
+struct FeedCircleFrame: ViewModifier {
+    let diameter: CGFloat
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.pixelLength) private var pixelLength
+
+    func body(content: Content) -> some View {
+        content
+            .frame(width: diameter, height: diameter)
+            .clipShape(Circle().inset(by: FeedAppearance.outlineWidthPixels * pixelLength))
+            .background {
+                Circle()
+                    .fill(LinearGradient(
+                        colors: colorScheme == .dark
+                            ? [Color(white: 0.24), Color(white: 0.17)]
+                            : [Color(white: 0.92), Color(white: 0.85)],
+                        startPoint: .top, endPoint: .bottom
+                    ))
+            }
+            .overlay { FeedOutline(shape: Circle()) }
+            .contentShape(Circle())
+    }
+}
+
+/// Shared inset border for media, captions and profile controls.
+struct FeedOutline<Shape: InsettableShape>: View {
+    let shape: Shape
+    @Environment(\.pixelLength) private var pixelLength
+
+    var body: some View {
+        shape.strokeBorder(Color.primary.opacity(FeedAppearance.outlineOpacity),
+                           lineWidth: FeedAppearance.outlineWidthPixels * pixelLength)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 
@@ -104,7 +159,6 @@ struct PostContentView: View {
     let onOpenProfile: (PersonReference) -> Void
     @EnvironmentObject private var store: AppStore
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.pixelLength) private var pixelLength
     @Environment(\.videoFeedViewport) private var viewport
     @Environment(\.videoFeedIsActive) private var feedActive
     @Environment(\.scenePhase) private var scenePhase
@@ -210,11 +264,7 @@ struct PostContentView: View {
         }
         .background { shape.fill(Color.primary.opacity(colorScheme == .dark ? 0.055 : 0.032)) }
         .clipShape(shape)
-        .overlay {
-            shape.strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.05 : 0.035), lineWidth: pixelLength)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-        }
+        .overlay { FeedOutline(shape: shape) }
     }
 
     @ViewBuilder
@@ -299,7 +349,7 @@ struct PostContentView: View {
     private func captionLabel(_ text: AttributedString, preview: Bool, empty: Bool) -> some View {
         let shape = CaptionAppendix()
         return Text(text)
-            .font(.caption)
+            .font(FeedAppearance.captionFont)
             .foregroundStyle(empty ? .secondary : .primary)
             .lineLimit(preview ? 3 : nil)
             .truncationMode(.tail)
@@ -308,10 +358,7 @@ struct PostContentView: View {
             .padding(.horizontal, 16).padding(.vertical, 6)
             .frame(minHeight: 44)
             .background { shape.fill(FeedAppearance.caption(for: colorScheme)).allowsHitTesting(false) }
-            .overlay {
-                shape.strokeBorder(Color.primary.opacity(colorScheme == .dark ? 0.16 : 0.14), lineWidth: pixelLength)
-                    .allowsHitTesting(false).accessibilityHidden(true)
-            }
+            .overlay { FeedOutline(shape: shape) }
             .contentShape(Rectangle())
             .padding(.bottom, 6)
     }

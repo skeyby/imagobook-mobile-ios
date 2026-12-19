@@ -93,6 +93,20 @@ public struct APIClient: Sendable {
         return person
     }
 
+    func followStatus(id: String, requesting: Bool, credentials: Credentials) async throws -> FollowStatus {
+        struct Follow: Decodable { let followStatus: FollowStatus }
+        guard UUID(uuidString: id) != nil else { throw OpenBookError.message("Identificativo del profilo non valido.") }
+        var request = URLRequest(url: credentials.instance.url("/rest/v1/persons/\(id.lowercased())/follow"))
+        request.httpMethod = requesting ? "PUT" : "GET"
+        request.setValue("Bearer \(credentials.accessToken)", forHTTPHeaderField: "Authorization")
+        let (follow, response): (Follow, HTTPURLResponse) = try await decode(request)
+        guard response.statusCode == 200 || (requesting && response.statusCode == 201),
+              !requesting || follow.followStatus != .none else {
+            throw OpenBookError.message("Stato della richiesta di follow non confermato.")
+        }
+        return follow.followStatus
+    }
+
     public func me(credentials: Credentials) async throws -> Person {
         struct Me: Decodable { let myPerson: Person }
         var request = URLRequest(url: credentials.instance.url("/rest/v1/me"))

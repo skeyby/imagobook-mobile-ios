@@ -22,12 +22,11 @@ struct PhotoTimelineView: View {
     @EnvironmentObject private var store: AppStore
     @State private var feed: PhotoFeed
     @State private var path: [ImagoRoute] = []
-    @State private var showsAccount = false
     @State private var availableWidth: CGFloat = 360
     @State private var header = ScrollHeaderState()
     @ScaledMetric(relativeTo: .headline) private var headerHeight = 54
+    @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.pixelLength) private var pixelLength
     let instanceHost: String
 
     init(instanceHost: String, api: APIClient) {
@@ -58,72 +57,75 @@ struct PhotoTimelineView: View {
                     .allowsHitTesting(false)
                     .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: header.isVisible)
                 }
+                .overlay(alignment: .topTrailing) {
+                    accountButton(floating: true).padding(.top, 5).padding(.trailing, 16)
+                }
                 .navigationTitle("Imago")
                 #if os(iOS)
                 .toolbar(.hidden, for: .navigationBar)
                 #endif
                 .navigationDestination(for: ImagoRoute.self) { route in
-                    switch route {
-                    case .profile(let personID):
-                        PhotoProfileView(personID: personID, api: store.api, onOpenProfile: openProfile, onOpenPost: openPost)
-                            .id(personID)
-                    case .mention(let mention):
-                        PhotoProfileView(mention: mention, api: store.api, onOpenProfile: openProfile, onOpenPost: openPost)
-                            .id(mention)
-                    case .hashtag(let tag):
-                        HashtagPostView(tag: tag, api: store.api, onOpenProfile: openProfile, onOpenPost: openPost)
-                            .id(tag)
-                    case .post(let destination):
-                        PostDetailView(source: destination.source, selection: destination.selection, consent: destination.consent,
-                                       api: store.api, onOpenProfile: openProfile)
-                            .id(destination.id)
-                    }
+                    destination(for: route)
+                        .navigationBarBackButtonHidden()
+                        #if os(iOS)
+                        .simultaneousGesture(edgeBackGesture(for: route))
+                        #endif
+                        .toolbar {
+                            ToolbarItem(placement: .navigation) {
+                                BackButton()
+                            }
+                            .flatBackground()
+                            ToolbarItem(placement: .primaryAction) {
+                                accountButton(floating: false)
+                            }
+                            .flatBackground()
+                        }
                 }
         }
         .environment(\.openPostText, openTextDestination)
-        .overlay(alignment: .topTrailing) {
-            accountButton.padding(.top, 5).padding(.trailing, 16)
-        }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { availableWidth = $0 }
         .task {
             if store.account.person == nil && store.account.errorMessage == nil { await loadAccount() }
         }
     }
 
-    private var accountButton: some View {
-        Button { showsAccount.toggle() } label: {
-            PersonAvatarView(url: store.account.person?.personProfile.personAvatar, size: 28)
-                .accessibilityHidden(true)
-                .frame(width: 44, height: 44)
-                .background(.regularMaterial, in: Circle())
-                .overlay {
-                    Circle().strokeBorder(.primary.opacity(0.08), lineWidth: pixelLength)
-                        .allowsHitTesting(false)
-                }
-                .contentShape(Circle())
+    @ViewBuilder
+    private func destination(for route: ImagoRoute) -> some View {
+        switch route {
+        case .profile(let personID):
+            PhotoProfileView(personID: personID, api: store.api, onOpenProfile: openProfile, onOpenPost: openPost)
+                .id(personID)
+        case .mention(let mention):
+            PhotoProfileView(mention: mention, api: store.api, onOpenProfile: openProfile, onOpenPost: openPost)
+                .id(mention)
+        case .hashtag(let tag):
+            HashtagPostView(tag: tag, api: store.api, onOpenProfile: openProfile, onOpenPost: openPost)
+                .id(tag)
+        case .post(let destination):
+            PostDetailView(source: destination.source, selection: destination.selection, consent: destination.consent,
+                           api: store.api, onOpenProfile: openProfile)
+                .id(destination.id)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(store.account.person.map { "Account di \($0.displayName)" } ?? "Account")
-        .accessibilityIdentifier("account-menu")
-        .popover(isPresented: $showsAccount, arrowEdge: .top) {
-            AccountMenuView(instanceHost: instanceHost, isFeedLoading: feed.isLoading,
-                            availableWidth: availableWidth,
-                            refreshTitle: path.isEmpty ? "Aggiorna" : "Aggiorna Home",
-                            onOpenProfile: { id in
-                                showsAccount = false
-                                openProfile(id: id)
-                            }, onRefresh: {
-                                showsAccount = false
-                                Task {
-                                    await loadAccount()
-                                    await store.loadPhotos(feed, reset: true)
-                                }
-                            }, onDisconnect: {
-                                showsAccount = false
-                                store.disconnect()
-                            })
-                .presentationCompactAdaptation(.popover)
+    }
+
+    #if os(iOS)
+    // Hiding the native back item disables its edge gesture. Leave normal
+    // horizontal drags to the carousel and vertical drags to the feed.
+    private func edgeBackGesture(for route: ImagoRoute) -> some Gesture {
+        DragGesture(minimumDistance: 16).onEnded { drag in
+            let rtl = layoutDirection == .rightToLeft
+            let edge = rtl ? availableWidth - drag.startLocation.x : drag.startLocation.x
+            let travel = rtl ? -drag.translation.width : drag.translation.width
+            guard path.last == route, edge <= 20, travel > 60,
+                  travel > 2 * abs(drag.translation.height) else { return }
+            path.removeLast()
         }
+    }
+    #endif
+
+    private func accountButton(floating: Bool) -> some View {
+        AccountButton(floating: floating, instanceHost: instanceHost, availableWidth: availableWidth,
+                      feed: feed, onOpenProfile: openProfile(id:))
     }
 
     private func openProfile(_ person: PersonReference) {
@@ -153,6 +155,78 @@ struct PhotoTimelineView: View {
 
     private func loadAccount() async {
         await store.account.load(credentials: store.authorizedCredentials)
+    }
+}
+
+private extension ToolbarContent {
+    @ToolbarContentBuilder
+    func flatBackground() -> some ToolbarContent {
+        if #available(iOS 26, macOS 26, *) {
+            sharedBackgroundVisibility(.hidden)
+        } else {
+            self
+        }
+    }
+}
+
+private struct BackButton: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        Button { dismiss() } label: {
+            Image(systemName: "chevron.backward")
+                .font(.system(size: 19, weight: .semibold))
+        }
+        .buttonStyle(FeedCircleButtonStyle.navigation)
+        .accessibilityLabel("Indietro")
+        .accessibilityIdentifier("navigation-back")
+        .help("Indietro")
+        #if os(macOS)
+        .keyboardShortcut("[", modifiers: .command)
+        #endif
+    }
+}
+
+/// Each navigation bar anchors its own popover.
+private struct AccountButton: View {
+    @EnvironmentObject private var store: AppStore
+    @State private var showsAccount = false
+    let floating: Bool
+    let instanceHost: String
+    let availableWidth: CGFloat
+    let feed: PhotoFeed
+    let onOpenProfile: (String) -> Void
+
+    var body: some View {
+        Button { showsAccount.toggle() } label: {
+            PersonAvatarView(url: store.account.person?.personProfile.personAvatar, size: FeedCircleButtonStyle.navigation.diameter)
+                .accessibilityHidden(true)
+        }
+        .buttonStyle(FeedCircleButtonStyle.navigation)
+        .accessibilityLabel(store.account.person.map { "Account di \($0.displayName)" } ?? "Account")
+        .accessibilityIdentifier("account-menu")
+        .popover(isPresented: $showsAccount, arrowEdge: .top) {
+            AccountMenuView(instanceHost: instanceHost, isFeedLoading: feed.isLoading,
+                            availableWidth: availableWidth,
+                            refreshTitle: floating ? "Aggiorna" : "Aggiorna Home",
+                            onOpenProfile: { id in
+                                showsAccount = false
+                                onOpenProfile(id)
+                            }, onRefresh: {
+                                showsAccount = false
+                                let session = store.sessionRevision
+                                Task {
+                                    guard session == store.sessionRevision else { return }
+                                    await store.account.load(credentials: store.authorizedCredentials)
+                                    guard session == store.sessionRevision else { return }
+                                    await store.loadPhotos(feed, reset: true)
+                                }
+                            }, onDisconnect: {
+                                showsAccount = false
+                                store.disconnect()
+                            })
+                .presentationCompactAdaptation(.popover)
+        }
     }
 }
 
