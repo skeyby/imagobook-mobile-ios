@@ -119,6 +119,15 @@ private struct ProfilePortrait: View {
     @EnvironmentObject private var store: AppStore
     private let portraitDiameter: CGFloat = 88
     @State private var showsStatus = false
+    @State private var confirmation: Removal?
+
+    private enum Removal: String, Identifiable {
+        case withdraw = "Ritira richiesta"
+        case unfollow = "Smetti di seguire"
+
+        var id: String { rawValue }
+        var action: FollowAction { self == .withdraw ? .withdraw : .unfollow }
+    }
     let person: Person
 
     private var id: String { person.id.lowercased() }
@@ -171,8 +180,8 @@ private struct ProfilePortrait: View {
 
     private var followButton: some View {
         Button {
-            if canRequest { update(requesting: true) }
-            else if status == nil { update(requesting: false) }
+            if canRequest { update(.request) }
+            else if status == nil { update(.load) }
             else { showsStatus = true }
         } label: {
             if busy { ProgressView().controlSize(.small) }
@@ -188,23 +197,37 @@ private struct ProfilePortrait: View {
                 Text(appearance.label).font(.subheadline.weight(.medium))
                 Button("Aggiorna stato") {
                     showsStatus = false
-                    update(requesting: false)
+                    update(.load)
                 }
+                if status == .pending || status == .accepted {
+                    let removal: Removal = status == .pending ? .withdraw : .unfollow
+                    Button(removal.rawValue, role: .destructive) { confirmation = removal }
+                        .accessibilityIdentifier("profile-follow-remove")
+                }
+            }
+            .disabled(busy)
+            .alert(item: $confirmation) { removal in
+                let question = removal == .withdraw
+                    ? "Vuoi ritirare la richiesta di seguire \(person.handle)?"
+                    : "Vuoi smettere di seguire \(person.handle)?"
+                return Alert(title: Text(question),
+                             primaryButton: .destructive(Text(removal.rawValue)) {
+                                 showsStatus = false
+                                 update(removal.action)
+                             },
+                             secondaryButton: .cancel(Text("Annulla")))
             }
             .padding()
             .presentationCompactAdaptation(.popover)
         }
     }
 
-    private func update(requesting: Bool) {
+    private func update(_ action: FollowAction) {
         let session = store.sessionRevision
         Task {
             guard session == store.sessionRevision else { return }
-            if requesting {
-                await store.follows.request(personID: id, accountID: accountID, credentials: store.authorizedCredentials)
-            } else {
-                await store.follows.load(personID: id, accountID: accountID, credentials: store.authorizedCredentials)
-            }
+            await store.follows.perform(action, personID: id, accountID: accountID,
+                                        credentials: store.authorizedCredentials)
         }
     }
 

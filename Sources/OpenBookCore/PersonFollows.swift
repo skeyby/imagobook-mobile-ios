@@ -5,6 +5,19 @@ public enum FollowStatus: String, Decodable, Sendable {
     case none, pending, accepted
 }
 
+public enum FollowAction: Sendable {
+    case load, request, withdraw, unfollow
+
+    var requiredStatus: FollowStatus? {
+        switch self {
+        case .load: nil
+        case .request: FollowStatus.none
+        case .withdraw: .pending
+        case .unfollow: .accepted
+        }
+    }
+}
+
 /// The same profile can appear multiple times in the navigation stack.
 @MainActor @Observable
 public final class PersonFollows {
@@ -24,18 +37,18 @@ public final class PersonFollows {
     }
 
     public func load(personID: String, accountID: String?, credentials: () async throws -> Credentials) async {
-        await update(personID, accountID: accountID, requesting: false, credentials: credentials)
+        await perform(.load, personID: personID, accountID: accountID, credentials: credentials)
     }
 
     public func request(personID: String, accountID: String?, credentials: () async throws -> Credentials) async {
-        await update(personID, accountID: accountID, requesting: true, credentials: credentials)
+        await perform(.request, personID: personID, accountID: accountID, credentials: credentials)
     }
 
-    private func update(_ personID: String, accountID: String?, requesting: Bool,
+    public func perform(_ action: FollowAction, personID: String, accountID: String?,
                         credentials: () async throws -> Credentials) async {
         let id = personID.lowercased()
-        guard !Task.isCancelled, let accountID, id != accountID.lowercased(), !busy.contains(id),
-              !requesting || states[id] == FollowStatus.none else { return }
+        guard !Task.isCancelled, let accountID, id != accountID.lowercased(), !busy.contains(id) else { return }
+        if let required = action.requiredStatus, states[id] != required { return }
         let session = generation
         busy.insert(id)
         errors[id] = nil
@@ -44,21 +57,32 @@ public final class PersonFollows {
             let auth = try await credentials()
             try Task.checkCancellation()
             guard session == generation else { return }
-            let status = try await api.followStatus(id: id, requesting: requesting, credentials: auth)
-            guard session == generation, requesting || !Task.isCancelled else { return }
+            // PUT can resend a pending request, and DELETE applies to both pending and accepted.
+            if let required = action.requiredStatus {
+                let fresh = try await api.followStatus(id: id, action: .load, credentials: auth)
+                try Task.checkCancellation()
+                guard session == generation else { return }
+                if fresh != required {
+                    states[id] = fresh
+                    errors[id] = "Lo stato è cambiato. Nessuna modifica effettuata."
+                    return
+                }
+            }
+            let status = try await api.followStatus(id: id, action: action, credentials: auth)
+            guard session == generation, action != .load || !Task.isCancelled else { return }
             states[id] = status
         } catch {
             guard session == generation else { return }
-            if !requesting && Task.isCancelled { return }
-            // A remote request may already have been delivered. Only a GET can enable another PUT.
+            if action == .load && Task.isCancelled { return }
+            // A remote request may already have been delivered. Only a GET can enable another write.
             states[id] = nil
             let message: String
-            if requesting, case OpenBookError.http(422, _) = error {
-                message = "Non puoi seguire questo profilo."
+            if case OpenBookError.http(422, _) = error {
+                message = action == .request ? "Non puoi seguire questo profilo." : "Operazione non consentita per questo profilo."
             } else {
                 message = error.localizedDescription
             }
-            errors[id] = requesting ? "\(message) Aggiorna lo stato prima di riprovare." : message
+            errors[id] = action == .load ? message : "\(message) Aggiorna lo stato prima di riprovare."
         }
     }
 }
