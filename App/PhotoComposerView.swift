@@ -26,12 +26,15 @@ private struct PickedMedia: Transferable, Sendable {
 private func jpegCopy(of file: DraftMediaFile) throws -> DraftMediaFile {
     let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).jpg")
     defer { try? FileManager.default.removeItem(at: url) }
-    guard let source = CGImageSourceCreateWithURL(file.url as CFURL, nil),
-          let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+    guard let source = CGImageSourceCreateWithURL(file.url as CFURL, nil) else {
+        throw OpenBookError.message("Impossibile leggere la foto selezionata.")
+    }
+    let index = CGImageSourceGetPrimaryImageIndex(source)
+    guard let properties = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any],
           let width = properties[kCGImagePropertyPixelWidth] as? Int,
           let height = properties[kCGImagePropertyPixelHeight] as? Int,
           width > 0, height > 0, width <= 64_000_000 / height,
-          let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+          let image = CGImageSourceCreateThumbnailAtIndex(source, index, [
               kCGImageSourceCreateThumbnailFromImageAlways: true,
               kCGImageSourceCreateThumbnailWithTransform: true,
               kCGImageSourceThumbnailMaxPixelSize: max(width, height)
@@ -53,9 +56,6 @@ struct PhotoComposerView: View {
     @State private var draft: PostComposer?
     @State private var library = false
     @State private var selection: PhotosPickerItem?
-    @State private var incompatiblePhoto: DraftMediaFile?
-    @State private var askForJPEG = false
-    @State private var converting = false
     @State private var cameraBusy = false
     @State private var importError: String?
     @State private var confirmDiscard = false
@@ -74,7 +74,7 @@ struct PhotoComposerView: View {
                     } else {
                         editor(draft)
                     }
-                } else if selection != nil || incompatiblePhoto != nil {
+                } else if selection != nil {
                     ProgressView("Importazione…").frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if library {
                     Color.clear
@@ -99,7 +99,7 @@ struct PhotoComposerView: View {
                     .buttonStyle(FeedCircleButtonStyle.navigation)
                     .accessibilityLabel(label)
                     .help(label)
-                    .disabled(submission != nil || cameraBusy || converting)
+                    .disabled(submission != nil || cameraBusy)
                 }
                 .flatBackground()
                 if let draft, draft.publication == nil {
@@ -124,7 +124,7 @@ struct PhotoComposerView: View {
             published()
             dismiss()
         }
-        .interactiveDismissDisabled(cameraBusy || converting || (draft != nil && draft?.publication == nil))
+        .interactiveDismissDisabled(cameraBusy || (draft != nil && draft?.publication == nil))
         .photosPicker(isPresented: $library, selection: $selection, matching: .any(of: [.images, .videos]),
                       preferredItemEncoding: .current)
         .task(id: selection) {
@@ -136,26 +136,14 @@ struct PhotoComposerView: View {
                 }
                 try Task.checkCancellation()
                 if ["image/heic", "image/heif"].contains(item.file.mimeType) {
-                    incompatiblePhoto = item.file
-                    askForJPEG = true
+                    let copy = try await Task.detached(priority: .userInitiated) {
+                        try jpegCopy(of: item.file)
+                    }.value
+                    try Task.checkCancellation()
+                    prepare(copy)
                 } else {
                     prepare(item.file)
                 }
-            } catch { if !Task.isCancelled { importError = error.localizedDescription } }
-        }
-        .alert("Creare una copia JPEG?", isPresented: $askForJPEG) {
-            Button("Crea copia JPEG") { converting = true }
-            Button("Annulla", role: .cancel) { incompatiblePhoto = nil }
-        } message: {
-            Text("OpenBook non accetta il formato HEIC. La conversione riguarda solo la copia da pubblicare e può ridurre la qualità.")
-        }
-        .task(id: converting) {
-            guard converting, let original = incompatiblePhoto else { return }
-            defer { incompatiblePhoto = nil; converting = false }
-            do {
-                let copy = try await Task.detached { try jpegCopy(of: original) }.value
-                try Task.checkCancellation()
-                prepare(copy)
             } catch { if !Task.isCancelled { importError = error.localizedDescription } }
         }
         .alert("Importazione non riuscita", isPresented: Binding(get: { importError != nil }, set: { if !$0 { importError = nil } })) {

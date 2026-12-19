@@ -5,6 +5,7 @@ Documento di lavoro del 15 dicembre 2026. Le proposte generali restano da discut
 ## Decisioni confermate
 
 - Primo compositore dalla Home con un pulsante centrale in basso delle dimensioni dell’avatar profilo. La fotocamera parte in modalità foto e offre la scelta dalla libreria e la modalità video. La pagina successiva dà priorità al media e permette di aggiungere descrizione, testo alternativo e posizione. Primo giro con un solo allegato.
+- Quando si sceglie una foto HEIC/HEIF dalla libreria, l’app crea automaticamente una copia JPEG per il post. L’originale resta intatto e l’utente riceve un avviso solo in caso di errore.
 
 
 - Biografie e commenti rendono navigabili gli hashtag e le menzioni complete come nelle didascalie. La pagina hashtag riprende la testata del profilo con un grande # centrale e la condivisione del tag. Il pulsante di follow è disabilitato con una spiegazione finché manca il supporto REST.

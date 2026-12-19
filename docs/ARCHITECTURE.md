@@ -101,7 +101,7 @@ La spunta e l’orologio offrono rispettivamente «Smetti di seguire» e «Ritir
 
 ## Composizione con un allegato
 
-Il pulsante della Home usa il diametro del ritratto e lo stile dei controlli circolari. Durante la composizione la riproduzione del feed è sospesa. `PostCamera` usa AVFoundation su una coda seriale e richiede il microfono solo per registrare. `PhotosPicker` consente di scegliere un singolo elemento anche senza fotocamera. Le immagini HEIC/HEIF richiedono conferma per creare una copia JPEG. Le altre foto e i video mantengono il file fornito, inclusi eventuali metadati incorporati.
+Il pulsante della Home usa il diametro del ritratto e lo stile dei controlli circolari. Durante la composizione la riproduzione del feed è sospesa. `PostCamera` usa AVFoundation su una coda seriale e richiede il microfono solo per registrare. `PhotosPicker` consente di scegliere un singolo elemento anche senza fotocamera. Per le immagini HEIC/HEIF, ImagoBook prepara automaticamente una copia JPEG temporanea (qualità 94%) rispettando orientamento e risoluzione. L’originale in libreria resta invariato. Un errore di conversione interrompe l’importazione e mostra un avviso. Le altre foto e i video mantengono il file fornito, inclusi eventuali metadati incorporati.
 
 `PhotoComposerView` mostra il media prima del testo. `PostLocationRequest` ottiene la posizione corrente una sola volta su richiesta. Il server cerca una città vicina alle coordinate e può pubblicare senza località. Disattivare la posizione esclude le coordinate dal JSON. La bozza resta in memoria con un file temporaneo privato e chiede conferma prima di essere eliminata.
 
