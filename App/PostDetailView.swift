@@ -146,7 +146,7 @@ private struct CommentRowView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Apri profilo di \(authorName)")
-            Text(MarkdownText(comment.commentContent, baseURL: comment.commentUri).text)
+            SocialText(source: comment.commentContent, baseURL: comment.commentUri)
                 .font(.subheadline)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .textSelection(.enabled)

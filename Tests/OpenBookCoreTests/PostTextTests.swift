@@ -30,6 +30,19 @@ import Testing
         #expect(!document.text.runs.contains { String(document.text[$0.range].characters) == "falso" && $0.link != nil })
     }
 
+    @Test func profileAndCommentLinksKeepTheirOwnBaseURL() throws {
+        for path in ["people/alex", "comments/42"] {
+            let base = try #require(URL(string: "https://example.org/\(path)/"))
+            let document = PostText("📷 [Album](photos)\n#Città di @alex@example.org · `#privato`", baseURL: base)
+            #expect(Set(document.destinations.values) == [
+                .hashtag(try #require(PostHashtag("città"))),
+                .mention(PostMention(username: "alex", domain: "example.org"))
+            ])
+            let album = document.text.runs.first { String(document.text[$0.range].characters) == "Album" }
+            #expect(album?.link == base.appendingPathComponent("photos"))
+        }
+    }
+
     @Test func normalizationBoundsAndExternalLinkSafety() throws {
         #expect(PostHashtag(" #FOTOGRAFÍA_2 ")?.name == "fotografía_2")
         for invalid in ["", "../posts", "x/y", "x?limit=1", String(repeating: "a", count: 101)] { #expect(PostHashtag(invalid) == nil) }

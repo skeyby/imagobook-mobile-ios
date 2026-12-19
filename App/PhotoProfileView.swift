@@ -90,13 +90,10 @@ private struct PhotoProfileHeader: View {
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("profile-handle")
                 if let summary = person.personProfile.personSummary, !summary.isEmpty {
-                    Text(MarkdownText(summary, baseURL: person.personUri).text)
+                    SocialText(source: summary, baseURL: person.personUri)
                         .font(FeedAppearance.captionFont)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .accessibilityIdentifier("profile-biography")
-                        .environment(\.openURL, OpenURLAction { url in
-                            MarkdownText.allows(url) ? .systemAction(url) : .discarded
-                        })
                 }
             }
             if profile.isLoading { ProgressView("Caricamento profilo…") }
@@ -115,9 +112,39 @@ private struct PhotoProfileHeader: View {
     }
 }
 
+struct ProfileActionRow<Follow: View, Portrait: View>: View {
+    let shareItem: String
+    let shareLabel: String
+    let shareID: String
+    @ViewBuilder let follow: () -> Follow
+    @ViewBuilder let portrait: (CGFloat) -> Portrait
+    private let diameter: CGFloat = 88
+
+    var body: some View {
+        let controlSize = FeedCircleButtonStyle.profile.diameter
+        HStack(alignment: .bottom, spacing: 20) {
+            ZStack { follow() }
+                .frame(width: controlSize, height: controlSize)
+
+            portrait(diameter)
+                .modifier(FeedCircleFrame(diameter: diameter))
+
+            ShareLink(item: shareItem) {
+                Image(systemName: "square.and.arrow.up")
+                    .symbolRenderingMode(.monochrome)
+                    .font(.system(size: 21, weight: .medium))
+            }
+            .buttonStyle(FeedCircleButtonStyle.profile)
+            .accessibilityLabel(shareLabel)
+            .accessibilityIdentifier(shareID)
+            .help("Condividi \(shareItem)")
+        }
+        .textSelection(.disabled)
+    }
+}
+
 private struct ProfilePortrait: View {
     @EnvironmentObject private var store: AppStore
-    private let portraitDiameter: CGFloat = 88
     @State private var showsStatus = false
     @State private var confirmation: Removal?
 
@@ -150,28 +177,13 @@ private struct ProfilePortrait: View {
     }
 
     var body: some View {
-        HStack(alignment: .bottom, spacing: 20) {
-            ZStack {
-                if let accountID, accountID != id {
-                    followButton
-                }
-            }
-            .frame(width: FeedCircleButtonStyle.profile.diameter, height: FeedCircleButtonStyle.profile.diameter)
-
-            PersonAvatarView(url: person.personProfile.personAvatar, size: portraitDiameter)
-                .modifier(FeedCircleFrame(diameter: portraitDiameter))
+        ProfileActionRow(shareItem: person.handle, shareLabel: "Condividi profilo", shareID: "profile-share") {
+            if let accountID, accountID != id { followButton }
+        } portrait: { diameter in
+            PersonAvatarView(url: person.personProfile.personAvatar, size: diameter)
                 .accessibilityLabel("Foto profilo")
                 .accessibilityIdentifier("profile-avatar")
-
-            ShareLink(item: person.handle) {
-                icon("square.and.arrow.up")
-            }
-            .buttonStyle(FeedCircleButtonStyle.profile)
-            .accessibilityLabel("Condividi profilo")
-            .accessibilityIdentifier("profile-share")
-            .help("Condividi \(person.handle)")
         }
-        .textSelection(.disabled)
         if let accountID, accountID != id, let message = store.follows.errors[id] {
             Text(message).font(.caption).foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

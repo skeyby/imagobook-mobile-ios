@@ -273,12 +273,19 @@ struct PostContentView: View {
         let empty = String(document.text.characters).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         if preview, document.destinations.isEmpty, let onOpenPost {
             Button { onOpenPost(post, selectedPageIndex, currentConsent) } label: {
-                captionLabel(empty ? AttributedString("Apri post") : document.text, preview: true, empty: empty)
+                captionLabel(empty ? AttributedString("Apri post") : previewText(document), preview: true, empty: empty)
             }
             .buttonStyle(.plain)
         } else {
             linkedCaption(document, preview: preview, empty: empty)
         }
+    }
+
+    // The entire preview opens the post. A nested Markdown link would intercept the tap.
+    private func previewText(_ document: PostText) -> AttributedString {
+        var text = document.text
+        text.link = nil
+        return text
     }
 
     private func linkedCaption(_ document: PostText, preview: Bool, empty: Bool) -> some View {
@@ -333,11 +340,7 @@ struct PostContentView: View {
                     onOpenPost?(post, selectedPageIndex, currentConsent)
                     return .handled
                 }
-                if let destination = document.destinations[url] {
-                    openPostText(destination)
-                    return .handled
-                }
-                return !preview && MarkdownText.allows(url) ? .systemAction(url) : .discarded
+                return document.openLink(url, allowExternal: !preview, navigate: openPostText)
             })
     }
 

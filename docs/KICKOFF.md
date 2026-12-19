@@ -4,6 +4,8 @@ Documento di lavoro del 15 dicembre 2026. Le proposte generali restano da discut
 
 ## Decisioni confermate
 
+- Biografie e commenti rendono navigabili gli hashtag e le menzioni complete come nelle didascalie. La pagina hashtag riprende la testata del profilo con un grande # centrale e la condivisione del tag. Il pulsante di follow è disabilitato con una spiegazione finché manca il supporto REST.
+
 - Nella testata dei profili due comandi circolari affiancano l’avatar. A sinistra si può seguire un profilo o consultare lo stato della richiesta. La spunta permette di smettere di seguire il profilo e l’orologio di ritirare una richiesta in attesa. Entrambe le azioni richiedono conferma. A destra si condivide l’handle completo tramite il sistema operativo. Nel proprio profilo resta solo la condivisione e l’avatar rimane centrato.
 
 - ImagoBook è un'app «Instagram-like» che usa il backend REST di OpenBook.
