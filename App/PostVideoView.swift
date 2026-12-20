@@ -49,6 +49,7 @@ struct PostVideoView: View {
     @Environment(\.videoFeedViewport) private var viewport
     @Environment(\.videoFeedIsActive) private var feedActive
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.pixelLength) private var pixelLength
     @State private var id = UUID()
     @State private var frame = CGRect.zero
 
@@ -136,6 +137,7 @@ struct PostVideoView: View {
             updateCandidate()
         }
         .onChange(of: viewport) { _, _ in updateCandidate() }
+        .onChange(of: pixelLength) { _, _ in updateCandidate() }
         .onChange(of: isSelected) { _, _ in updateCandidate() }
         .onChange(of: feedActive) { _, _ in updateCandidate() }
         .onChange(of: scenePhase) { _, _ in updateCandidate() }
@@ -150,18 +152,12 @@ struct PostVideoView: View {
     }
 
     private func updateCandidate() {
-        let intersection = frame.intersection(viewport)
-        guard isSelected, feedActive, scenePhase == .active,
-              frame.width > 0, frame.height > 0, viewport.height > 0,
-              !intersection.isNull, intersection.width > 0, intersection.height > 0 else {
+        guard isSelected, feedActive, scenePhase == .active else {
             playback.update(id, candidate: nil)
             return
         }
-        let fraction = intersection.height / min(frame.height, viewport.height)
-        let widthVisible = intersection.width / frame.width
-        let distance = abs(frame.midY - viewport.midY) / viewport.height
-        playback.update(id, candidate: .init(mediaID: media.id, url: media.videoURL, score: fraction - distance * 0.25,
-                                             autoplay: fraction >= 0.5 && widthVisible >= 0.5))
+        playback.update(id, candidate: .init(mediaID: media.id, url: media.videoURL,
+                                             frame: frame, viewport: viewport, pixelLength: pixelLength))
     }
 
     private func videoButton(_ title: String, icon: String, action: @escaping () -> Void) -> some View {

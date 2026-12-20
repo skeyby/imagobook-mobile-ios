@@ -1,5 +1,27 @@
 import AVFoundation
 import Observation
+#if os(iOS)
+import OSLog
+#endif
+
+@MainActor
+enum VideoAudioSession {
+    /// Capture can reconfigure the shared session. Restore playback before
+    /// handing a player to AVKit, including its native fullscreen controls.
+    static func prepare() {
+        #if os(iOS)
+        let session = AVAudioSession.sharedInstance()
+        guard session.category != .playback || !session.categoryOptions.contains(.mixWithOthers) else { return }
+        do {
+            // Let AVPlayer manage activation. Muted autoplay must not interrupt music.
+            try session.setCategory(.playback, mode: .default, options: .mixWithOthers)
+        } catch {
+            Logger(subsystem: Bundle.main.bundleIdentifier ?? "ImagoBook", category: "Video")
+                .error("Audio session configuration failed: \(error.localizedDescription)")
+        }
+        #endif
+    }
+}
 
 /// One media player for the app. Candidate geometry is not observable, so
 /// scrolling does not redraw every video or create players for pager previews.
@@ -10,6 +32,20 @@ final class VideoPlaybackCoordinator {
         let url: URL?
         let score: CGFloat
         let autoplay: Bool
+
+        init?(mediaID: String, url: URL?, frame: CGRect, viewport: CGRect, pixelLength: CGFloat) {
+            guard !frame.isEmpty, !viewport.isEmpty else { return nil }
+            let retained = frame.intersection(viewport.insetBy(dx: 0, dy: -30 * pixelLength))
+            guard !retained.isEmpty, retained.width >= frame.width / 2 else { return nil }
+
+            // Only the real viewport counts towards starting a new video.
+            let visible = frame.intersection(viewport)
+            let fraction = visible.isEmpty ? 0 : visible.height / min(frame.height, viewport.height)
+            self.mediaID = mediaID
+            self.url = url
+            score = fraction - abs(frame.midY - viewport.midY) / viewport.height * 0.25
+            autoplay = fraction >= 0.5
+        }
     }
 
     private(set) var owner: UUID?
@@ -22,7 +58,6 @@ final class VideoPlaybackCoordinator {
     private(set) var showsControls = false
     private(set) var aspectRatio: CGFloat?
     @ObservationIgnored private var candidates: [UUID: Candidate] = [:]
-    @ObservationIgnored private var manualOwner: UUID?
     @ObservationIgnored private var fullscreenOwner: UUID?
     @ObservationIgnored private var sceneActive = true
     @ObservationIgnored private var monitor: Task<Void, Never>?
@@ -31,14 +66,12 @@ final class VideoPlaybackCoordinator {
 
     func update(_ id: UUID, candidate: Candidate?) {
         candidates[id] = candidate
-        if candidate == nil && manualOwner == id { manualOwner = nil }
         choose()
     }
 
     func reveal(_ id: UUID) {
         guard candidates[id] != nil else { return }
-        manualOwner = id
-        choose()
+        choose(preferred: id)
         if owner == id && !failed { showsControls = true }
     }
 
@@ -46,6 +79,7 @@ final class VideoPlaybackCoordinator {
 
     func toggleAudio(_ id: UUID) {
         guard owner == id, let player else { return }
+        if player.isMuted { VideoAudioSession.prepare() }
         player.isMuted.toggle()
         muted = player.isMuted
     }
@@ -76,12 +110,11 @@ final class VideoPlaybackCoordinator {
     func retry(_ id: UUID) {
         guard owner == id else { return }
         stop()
-        choose()
+        choose(preferred: id)
     }
 
     func reset() {
         candidates = [:]
-        manualOwner = nil
         fullscreenOwner = nil
         stop()
     }
@@ -98,18 +131,16 @@ final class VideoPlaybackCoordinator {
         choose()
     }
 
-    private func choose() {
+    private func choose(preferred: UUID? = nil) {
         guard sceneActive, composers == 0 else { return }
         if fullscreenOwner != nil { return }
         let best: UUID?
-        if let manualOwner, candidates[manualOwner] != nil { best = manualOwner }
+        // An explicit selection overrides autoplay only for this decision.
+        if let preferred, candidates[preferred] != nil { best = preferred }
+        // Keep the same player until it leaves the extended viewport.
+        else if let owner, candidates[owner] != nil, !failed { best = owner }
         else {
-            let eligible = candidates.filter { $0.value.autoplay }
-            let candidate = eligible.max { $0.value.score < $1.value.score }
-            // Avoid switching players back and forth at a boundary.
-            if let owner, let current = eligible[owner],
-               current.score + 0.1 >= (candidate?.value.score ?? -.infinity) { best = owner }
-            else { best = candidate?.key }
+            best = candidates.filter { $0.value.autoplay }.max { $0.value.score < $1.value.score }?.key
         }
         guard best != owner else { return }
         stop()
@@ -117,6 +148,7 @@ final class VideoPlaybackCoordinator {
         owner = best
         mediaID = candidate.mediaID
         guard let url = candidate.url else { failed = true; return }
+        VideoAudioSession.prepare()
         let video = AVPlayer(url: url)
         video.isMuted = true
         player = video

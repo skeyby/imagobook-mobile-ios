@@ -375,6 +375,7 @@ private struct ComposerPreview: View {
                     if ratio.isFinite && ratio > 0 { videoAspect = ratio }
                 }
                 guard !Task.isCancelled else { return }
+                VideoAudioSession.prepare()
                 player = AVPlayer(playerItem: AVPlayerItem(asset: asset))
             } else {
                 let url = file.url
