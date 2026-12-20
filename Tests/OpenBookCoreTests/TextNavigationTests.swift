@@ -20,9 +20,14 @@ private final class LinkTransport: URLProtocol, @unchecked Sendable {
     override func startLoading() {
         Self.history.add(request)
         do {
-            guard request.httpMethod == "GET", request.url?.host == "example.org", request.value(forHTTPHeaderField: "Authorization") == "Bearer test-token" else { throw OpenBookError.message("Unexpected request") }
+            guard request.url?.host == "example.org", request.value(forHTTPHeaderField: "Authorization") == "Bearer test-token" else { throw OpenBookError.message("Unexpected request") }
             let scenario = request.value(forHTTPHeaderField: "X-Scenario")!
             let url = request.url!
+            if url.path == "/rest/v1/hashtags/fotografía_2/follow" {
+                try respondToFollow(url, scenario: scenario)
+                return
+            }
+            guard request.httpMethod == "GET" else { throw URLError(.badURL) }
             let query = Dictionary((URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []).map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { first, _ in first })
             var status = 200
             var headers = ["Content-Type": "application/json"]
@@ -62,6 +67,33 @@ private final class LinkTransport: URLProtocol, @unchecked Sendable {
             client?.urlProtocol(self, didLoad: data); client?.urlProtocolDidFinishLoading(self)
         } catch { client?.urlProtocol(self, didFailWithError: error) }
     }
+    private func respondToFollow(_ url: URL, scenario: String) throws {
+        guard url.query == nil, request.httpBody == nil, request.httpBodyStream == nil else { throw URLError(.badURL) }
+        let status: Int
+        let body: Data
+        switch request.httpMethod {
+        case "GET":
+            status = scenario.hasPrefix("legacy-") ? Int(scenario.dropFirst("legacy-".count))! : 200
+            switch scenario {
+            case "pending": body = Data(#"{"followStatus":"pending"}"#.utf8)
+            case "html": body = Data("<html></html>".utf8)
+            case "followed": body = try fixture("hashtag-follow-accepted")
+            default: body = try fixture("hashtag-follow-none")
+            }
+        case "PUT":
+            status = scenario == "existing" ? 200 : 201
+            body = try fixture(scenario == "invalid" ? "hashtag-follow-none" : "hashtag-follow-accepted")
+        case "DELETE":
+            status = scenario == "missing-delete" ? 404 : 204
+            body = Data()
+        default: throw URLError(.badURL)
+        }
+        let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil)!
+        client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+        if !body.isEmpty { client?.urlProtocol(self, didLoad: body) }
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
     override func stopLoading() { }
 }
 
@@ -131,5 +163,80 @@ private final class LinkTransport: URLProtocol, @unchecked Sendable {
         await feed.load(reset: true) { auth }
         #expect(!feed.timeline.hasLoaded)
         #expect(feed.errorMessage != nil)
+    }
+
+    @Test(arguments: ["legacy-404", "legacy-405", "legacy-501"])
+    func unavailableFollowLeavesMediaFeedUsable(_ scenario: String) async throws {
+        let (api, auth, key) = try setup(scenario)
+        let tag = PostHashtag("#Fotografía_2")!
+        let follows = HashtagFollows(api: api)
+        let feed = PhotoFeed(source: .hashtag(tag), api: api)
+        await follows.perform(.load, tag: tag) { auth }
+        #expect(follows.states[tag] == .unavailable)
+        await follows.perform(.request, tag: tag) { Issue.record("Unexpected write"); return auth }
+        await feed.load(reset: true) { auth }
+        #expect(feed.posts.count == 1 && feed.errorMessage == nil)
+        #expect(LinkTransport.history.calls(key).map { $0.url!.lastPathComponent } == ["follow", "posts", "posts"])
+    }
+
+    @Test(arguments: ["new", "existing", "missing-delete"])
+    func hashtagMutationsRequireConfirmedState(_ scenario: String) async throws {
+        let (api, auth, key) = try setup(scenario)
+        let tag = PostHashtag("#Fotografía_2")!
+        let follows = HashtagFollows(api: api)
+        await follows.perform(.request, tag: tag) { Issue.record("No initial status"); return auth }
+        await follows.perform(.load, tag: tag) { auth }
+        #expect(follows.states[tag] == .notFollowing)
+        await follows.perform(.request, tag: tag) {
+            await follows.perform(.request, tag: tag) { Issue.record("Duplicate write"); return auth }
+            return auth
+        }
+        #expect(follows.states[PostHashtag("fotografía_2")!] == .following)
+        await follows.perform(.unfollow, tag: tag) { auth }
+        #expect(follows.states[tag] == (scenario == "missing-delete" ? .unavailable : .notFollowing))
+        #expect(LinkTransport.history.calls(key).map(\.httpMethod) == ["GET", "PUT", "DELETE"])
+    }
+
+    @Test func alreadyFollowedHashtagDoesNotSendAnotherPut() async throws {
+        let (api, auth, key) = try setup("followed")
+        let tag = PostHashtag("fotografía_2")!
+        let follows = HashtagFollows(api: api)
+        await follows.perform(.load, tag: tag) { auth }
+        #expect(follows.states[tag] == .following)
+        await follows.perform(.request, tag: tag) { Issue.record("Already following"); return auth }
+        #expect(LinkTransport.history.calls(key).map(\.httpMethod) == ["GET"])
+    }
+
+    @Test(arguments: ["pending", "legacy-503", "html", "invalid"])
+    func unconfirmedHashtagStateRequiresAnotherRead(_ scenario: String) async throws {
+        let (api, auth, key) = try setup(scenario)
+        let tag = PostHashtag("fotografía_2")!
+        let follows = HashtagFollows(api: api)
+        await follows.perform(.load, tag: tag) { auth }
+        if scenario == "invalid" { await follows.perform(.request, tag: tag) { auth } }
+        guard case .failed = follows.states[tag] else { Issue.record("Expected retry"); return }
+        await follows.perform(.request, tag: tag) { Issue.record("Unexpected write"); return auth }
+        #expect(LinkTransport.history.calls(key).count == (scenario == "invalid" ? 2 : 1))
+    }
+
+    @Test func credentialFailureDoesNotDisableHashtagSupport() async throws {
+        let (api, auth, key) = try setup()
+        let tag = PostHashtag("fotografía_2")!
+        let follows = HashtagFollows(api: api)
+        await follows.perform(.load, tag: tag) { throw OpenBookError.http(404, "Token endpoint") }
+        guard case .failed = follows.states[tag] else { Issue.record("Expected retry"); return }
+        await follows.perform(.load, tag: tag) { auth }
+        #expect(follows.states[tag] == .notFollowing)
+        #expect(LinkTransport.history.calls(key).map(\.httpMethod) == ["GET"])
+    }
+
+    @Test func sessionChangeStopsHashtagWrite() async throws {
+        let (api, auth, key) = try setup()
+        let tag = PostHashtag("fotografía_2")!
+        let follows = HashtagFollows(api: api)
+        await follows.perform(.load, tag: tag) { auth }
+        await follows.perform(.request, tag: tag) { follows.reset(); return auth }
+        #expect(follows.states.isEmpty && follows.busy.isEmpty)
+        #expect(LinkTransport.history.calls(key).count == 1)
     }
 }

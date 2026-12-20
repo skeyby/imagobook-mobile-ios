@@ -81,6 +81,12 @@
 			"lastKnownFileType" = "sourcecode.swift";
 			"sourceTree" = "<group>";
 		};
+		"D2EC712945D4466ABE8B548A" = {
+			"path" = "Sources/OpenBookCore/HashtagFollows.swift";
+			"isa" = "PBXFileReference";
+			"lastKnownFileType" = "sourcecode.swift";
+			"sourceTree" = "<group>";
+		};
 		"56CB4BAD86ADC0CD8367ED07" = {
 			"isa" = "PBXBuildFile";
 			"fileRef" = "8E65A9B359A15403E2885945";
@@ -134,6 +140,10 @@
 		"AEF318B34ED84A46A24E1119" = {
 			"isa" = "PBXBuildFile";
 			"fileRef" = "7745BF3D397B4AFCB0269A7D";
+		};
+		"0028D5C58E234227AC037B51" = {
+			"isa" = "PBXBuildFile";
+			"fileRef" = "D2EC712945D4466ABE8B548A";
 		};
 		"AB9E6B3EEB097307CEBD92D9" = {
 			"isa" = "PBXFileReference";
@@ -369,6 +379,7 @@
 				"8E65A9B359A15403E2885945",
 				"A723D38AD4CFE3C5146CC9DF",
 				"7745BF3D397B4AFCB0269A7D",
+				"D2EC712945D4466ABE8B548A",
 			);
 			"sourceTree" = "<group>";
 		};
@@ -685,6 +696,7 @@
 				"56CB4BAD86ADC0CD8367ED07",
 				"F0810020258C1EAE6315D436",
 				"AEF318B34ED84A46A24E1119",
+				"0028D5C58E234227AC037B51",
 			);
 			"runOnlyForDeploymentPostprocessing" = "0";
 		};

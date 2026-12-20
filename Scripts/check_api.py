@@ -35,6 +35,9 @@ if args.record:
         'comment': spec['components']['schemas']['Comment']['example'],
         'comments-page': spec['paths']['/posts/{postId}/comments']['get']['responses']['200']['content']['application/json']['example']
     }
+    follow = spec['paths']['/hashtags/{tag}/follow']['get']['responses']['200']['content']['application/json']['examples']
+    for state in ('none', 'accepted'):
+        examples[f'hashtag-follow-{state}'] = follow[state]['value']
     for name, value in examples.items():
         (fixtures / f'{name}.json').write_text(json.dumps(value, indent=2) + '\n')
     print('Baseline ed esempi ufficiali aggiornati. Eseguire i test e rivedere il diff.')

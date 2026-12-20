@@ -94,9 +94,20 @@ public struct APIClient: Sendable {
     }
 
     func followStatus(id: String, action: FollowAction, credentials: Credentials) async throws -> FollowStatus {
-        struct Follow: Decodable { let followStatus: FollowStatus }
         guard UUID(uuidString: id) != nil else { throw OpenBookError.message("Identificativo del profilo non valido.") }
-        var request = URLRequest(url: credentials.instance.url("/rest/v1/persons/\(id.lowercased())/follow"))
+        return try await followStatus(path: "/rest/v1/persons/\(id.lowercased())/follow", action: action, credentials: credentials)
+    }
+
+    func followStatus(tag: PostHashtag, action: FollowAction, credentials: Credentials) async throws -> FollowStatus {
+        guard action != .withdraw else { throw OpenBookError.message("Gli hashtag non prevedono richieste in attesa.") }
+        let status = try await followStatus(path: "/rest/v1/hashtags/\(tag.name)/follow", action: action, credentials: credentials)
+        guard status != .pending else { throw OpenBookError.message("Stato del follow dell’hashtag non valido.") }
+        return status
+    }
+
+    private func followStatus(path: String, action: FollowAction, credentials: Credentials) async throws -> FollowStatus {
+        struct Follow: Decodable { let followStatus: FollowStatus }
+        var request = URLRequest(url: credentials.instance.url(path))
         request.setValue("Bearer \(credentials.accessToken)", forHTTPHeaderField: "Authorization")
         switch action {
         case .load: request.httpMethod = "GET"

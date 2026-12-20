@@ -6,5 +6,11 @@
       "personDomain": "social.example",
       "personName": "Alex Example"
     }
+  ],
+  "hashtags": [
+    {
+      "hashtagName": "alexandra",
+      "followStatus": "none"
+    }
   ]
 }

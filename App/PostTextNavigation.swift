@@ -41,7 +41,12 @@ struct HashtagPostView: View {
     let tag: PostHashtag
     let onOpenProfile: (PersonReference) -> Void
     let onOpenPost: (Post, Int, PostContentConsent?) -> Void
+    @EnvironmentObject private var store: AppStore
     @State private var feed: PhotoFeed
+    @State private var confirmUnfollow = false
+
+    private var state: HashtagFollows.State? { store.hashtagFollows.states[tag] }
+    private var busy: Bool { store.hashtagFollows.busy.contains(tag) }
 
     init(tag: PostHashtag, api: APIClient, onOpenProfile: @escaping (PersonReference) -> Void,
          onOpenPost: @escaping (Post, Int, PostContentConsent?) -> Void) {
@@ -56,33 +61,77 @@ struct HashtagPostView: View {
                       onOpenProfile: onOpenProfile, onOpenPost: onOpenPost) {
             VStack(spacing: 12) {
                 ProfileActionRow(shareItem: tag.title, shareLabel: "Condividi hashtag", shareID: "hashtag-share") {
-                    Button(action: {}) {
-                        Image(systemName: "plus")
-                            .font(.system(size: 21, weight: .medium))
-                            .opacity(0.4)
-                    }
-                    .buttonStyle(FeedCircleButtonStyle.profile)
-                    .disabled(true)
-                    .accessibilityLabel("Segui \(tag.title)")
-                    .accessibilityIdentifier("hashtag-follow")
+                    followButton
                 } portrait: { _ in
                     Image(systemName: "number")
                         .font(.system(size: 44, weight: .medium))
                         .accessibilityHidden(true)
                 }
-                Text("OpenBook non supporta ancora il follow degli hashtag.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
+                .foregroundStyle(.primary)
+                if state == .unavailable {
+                    Text("Il follow di questo hashtag non è disponibile su questa istanza.")
+                } else if case .failed(let message) = state {
+                    Text(message)
+                }
             }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .multilineTextAlignment(.center)
             .padding(.horizontal, 16)
             .padding(.vertical, 20)
             .frame(maxWidth: .infinity)
+        }
+        .task(id: tag) {
+            await store.hashtagFollows.perform(.load, tag: tag, credentials: store.authorizedCredentials)
         }
         .navigationTitle(tag.title)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         #endif
+    }
+
+    private var appearance: (symbol: String, label: String) {
+        switch state {
+        case .following: ("checkmark", "Smetti di seguire \(tag.title)")
+        case .notFollowing: ("plus", "Segui \(tag.title)")
+        case .unavailable: ("plus", "Follow non disponibile")
+        case .failed, nil: ("arrow.clockwise", "Aggiorna stato del follow di \(tag.title)")
+        }
+    }
+
+    private var followButton: some View {
+        Button {
+            switch state {
+            case .following: confirmUnfollow = true
+            case .notFollowing: update(.request)
+            case .failed, nil: update(.load)
+            case .unavailable: break
+            }
+        } label: {
+            if busy { ProgressView().controlSize(.small) }
+            else {
+                Image(systemName: appearance.symbol)
+                    .font(.system(size: 21, weight: .medium))
+                    .opacity(state == .unavailable ? 0.4 : 1)
+            }
+        }
+        .buttonStyle(FeedCircleButtonStyle.profile)
+        .disabled(busy || state == .unavailable)
+        .accessibilityLabel(busy ? "Aggiornamento follow" : appearance.label)
+        .accessibilityIdentifier("hashtag-follow")
+        .help(appearance.label)
+        .alert("Vuoi smettere di seguire \(tag.title)?", isPresented: $confirmUnfollow) {
+            Button("Smetti di seguire", role: .destructive) { update(.unfollow) }
+            Button("Annulla", role: .cancel) {}
+        }
+    }
+
+    private func update(_ action: FollowAction) {
+        let session = store.sessionRevision
+        Task {
+            guard session == store.sessionRevision else { return }
+            await store.hashtagFollows.perform(action, tag: tag, credentials: store.authorizedCredentials)
+        }
     }
 }

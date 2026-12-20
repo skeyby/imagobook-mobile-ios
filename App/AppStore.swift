@@ -11,6 +11,7 @@ final class AppStore: ObservableObject {
     @Published var errorMessage: String?
     let api: APIClient
     let follows: PersonFollows
+    let hashtagFollows: HashtagFollows
     let likes: PostLikes
     let account: PersonProfile
     let videos = VideoPlaybackCoordinator()
@@ -23,6 +24,7 @@ final class AppStore: ObservableObject {
     init(api: APIClient = APIClient()) {
         self.api = api
         follows = PersonFollows(api: api)
+        hashtagFollows = HashtagFollows(api: api)
         likes = PostLikes(api: api)
         account = PersonProfile(source: .currentAccount, api: api)
         do { credentials = try keychain.load() }
@@ -58,6 +60,7 @@ final class AppStore: ObservableObject {
             try keychain.save(credentials)
             renewal.reset()
             follows.reset()
+            hashtagFollows.reset()
             likes.reset()
             account.reset()
             videos.reset()
@@ -77,6 +80,7 @@ final class AppStore: ObservableObject {
             try keychain.clear()
             renewal.reset()
             follows.reset()
+            hashtagFollows.reset()
             likes.reset()
             account.reset()
             videos.reset()

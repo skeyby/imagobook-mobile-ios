@@ -8,7 +8,7 @@ Documento di lavoro del 15 dicembre 2026. Le proposte generali restano da discut
 - Quando si sceglie una foto HEIC/HEIF dalla libreria, l’app crea automaticamente una copia JPEG per il post. L’originale resta intatto e l’utente riceve un avviso solo in caso di errore.
 
 
-- Biografie e commenti rendono navigabili gli hashtag e le menzioni complete come nelle didascalie. La pagina hashtag riprende la testata del profilo con un grande # centrale e la condivisione del tag. Il pulsante di follow è disabilitato con una spiegazione finché manca il supporto REST.
+- Biografie e commenti rendono navigabili gli hashtag e le menzioni complete come nelle didascalie. La pagina hashtag riprende la testata del profilo con un grande # centrale e la condivisione del tag. Il pulsante + segue subito il tag sulla propria istanza. La spunta chiede conferma per smettere di seguirlo. Sulle istanze prive della rotta il pulsante resta disabilitato con una spiegazione, senza bloccare la galleria.
 
 - Nella testata dei profili due comandi circolari affiancano l’avatar. A sinistra si può seguire un profilo o consultare lo stato della richiesta. La spunta permette di smettere di seguire il profilo e l’orologio di ritirare una richiesta in attesa. Entrambe le azioni richiedono conferma. A destra si condivide l’handle completo tramite il sistema operativo. Nel proprio profilo resta solo la condivisione e l’avatar rimane centrato.
 
@@ -143,7 +143,7 @@ Fonte verificata: [`openapi.json`](https://github.com/skeyby/openbook/blob/main/
 - **Dettaglio foto/post:** immagine o carosello, didascalia completa e conversazione. Caricare i commenti quando si entra nel dettaglio, mantenendo il post come unità delle interazioni anche se contiene più foto.
 - **Profilo:** testata e lista verticale fotografica confermate nell’estensione sopra. La linguetta apre lo stesso dettaglio della Home; una griglia resta una proposta futura.
 - **Creazione:** selezione di una o più immagini, riordino, descrizioni alternative, didascalia e visibilità. Il numero massimo segue l'istanza. Ritaglio, filtri e altri strumenti di editing non sono ancora decisi.
-- **Scoperta:** ricerca persone e navigazione per hashtag come base possibile. Un'eventuale griglia Mondo deve spiegare quale insieme di contenuti rappresenta.
+- **Scoperta:** elenco dei tag seguiti, tendenze, ricerca persone e navigazione per hashtag come base possibile. Un'eventuale griglia Mondo deve spiegare quale insieme di contenuti rappresenta.
 - **Attività e salvati:** notifiche e collezioni sono candidati supportati dalle API; decidere la priorità rispetto al primo percorso completo.
 - **iPad e Mac:** stessa identità visiva e stessi contenuti, con layout adattato allo spazio, navigazione nativa e azioni utilizzabili da tastiera e puntatore.
 
