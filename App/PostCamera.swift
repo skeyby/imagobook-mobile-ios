@@ -6,7 +6,7 @@ import OpenBookCore
 /// Only the preview layer uses the session on the main thread.
 private final class CameraDriver: NSObject, AVCapturePhotoCaptureDelegate, AVCaptureFileOutputRecordingDelegate, @unchecked Sendable {
     enum Event: Sendable {
-        case ready, recording, failed(String), unavailable(String), captured(DraftMediaFile)
+        case ready(ClosedRange<CGFloat>?), recording, failed(String), unavailable(String), captured(DraftMediaFile)
     }
 
     let session = AVCaptureSession()
@@ -20,9 +20,27 @@ private final class CameraDriver: NSObject, AVCapturePhotoCaptureDelegate, AVCap
     private let stream = AsyncStream<Event>.makeStream()
     var events: AsyncStream<Event> { stream.stream }
 
+    private var device: AVCaptureDevice?
+    #if os(iOS)
+    private var zoomMultiplier: CGFloat = 1
+    #endif
+
+    static func preferredCamera() -> AVCaptureDevice? {
+        #if os(iOS)
+        // Virtual cameras let AVFoundation switch lenses for zoom and close focus.
+        let types: [AVCaptureDevice.DeviceType] = [
+            .builtInTripleCamera, .builtInDualWideCamera, .builtInDualCamera, .builtInWideAngleCamera
+        ]
+        for type in types {
+            if let camera = AVCaptureDevice.default(type, for: .video, position: .back) { return camera }
+        }
+        #endif
+        return AVCaptureDevice.default(for: .video)
+    }
+
     func start() {
         queue.async { [self] in
-            guard let camera = AVCaptureDevice.default(for: .video),
+            guard let camera = Self.preferredCamera(),
                   let input = try? AVCaptureDeviceInput(device: camera), session.canAddInput(input) else {
                 stream.continuation.yield(.unavailable("Fotocamera non disponibile. Puoi scegliere dalla libreria."))
                 return
@@ -33,12 +51,70 @@ private final class CameraDriver: NSObject, AVCapturePhotoCaptureDelegate, AVCap
             if session.canAddOutput(photos) { session.addOutput(photos) }
             if session.canAddOutput(movies) { session.addOutput(movies) }
             session.commitConfiguration()
+            device = camera
+            let range = configure(camera)
             rotation = AVCaptureDevice.RotationCoordinator(device: camera, previewLayer: nil)
             session.startRunning()
             active = session.isRunning
-            stream.continuation.yield(active ? .ready : .unavailable("Impossibile avviare la fotocamera."))
+            stream.continuation.yield(active ? .ready(range) : .unavailable("Impossibile avviare la fotocamera."))
         }
     }
+
+    private func configure(_ camera: AVCaptureDevice) -> ClosedRange<CGFloat>? {
+        do { try camera.lockForConfiguration() } catch { return nil }
+        defer { camera.unlockForConfiguration() }
+        if camera.isFocusModeSupported(.continuousAutoFocus) { camera.focusMode = .continuousAutoFocus }
+        if camera.isExposureModeSupported(.continuousAutoExposure) { camera.exposureMode = .continuousAutoExposure }
+        #if os(iOS)
+        if camera.isAutoFocusRangeRestrictionSupported { camera.autoFocusRangeRestriction = .none }
+        // On a virtual camera the hardware minimum can correspond to 0.5×.
+        if #available(iOS 18, *) {
+            zoomMultiplier = camera.displayVideoZoomFactorMultiplier
+        } else if camera.constituentDevices.contains(where: { $0.deviceType == .builtInUltraWideCamera }),
+                  let first = camera.virtualDeviceSwitchOverVideoZoomFactors.first {
+            zoomMultiplier = 1 / CGFloat(truncating: first)
+        }
+        let lower = camera.minAvailableVideoZoomFactor
+        let upper = camera.maxAvailableVideoZoomFactor
+        guard upper > lower, zoomMultiplier > 0 else { return nil }
+        camera.videoZoomFactor = min(upper, max(lower, 1 / zoomMultiplier))
+        return (lower * zoomMultiplier)...(upper * zoomMultiplier)
+        #else
+        return nil
+        #endif
+    }
+
+    #if os(iOS)
+    private func adjust(_ change: @escaping @Sendable (AVCaptureDevice) -> Void) {
+        queue.async { [self] in
+            guard active, let device else { return }
+            do { try device.lockForConfiguration() } catch { return }
+            defer { device.unlockForConfiguration() }
+            change(device)
+        }
+    }
+
+    func zoom(to factor: CGFloat) {
+        adjust { [self] device in
+            let requested = factor / zoomMultiplier
+            device.videoZoomFactor = min(device.maxAvailableVideoZoomFactor, max(device.minAvailableVideoZoomFactor, requested))
+        }
+    }
+
+    func focus(at point: CGPoint) {
+        adjust { device in
+            if device.isFocusPointOfInterestSupported {
+                device.focusPointOfInterest = point
+                if device.isFocusModeSupported(.continuousAutoFocus) { device.focusMode = .continuousAutoFocus }
+                else if device.isFocusModeSupported(.autoFocus) { device.focusMode = .autoFocus }
+            }
+            if device.isExposurePointOfInterestSupported, device.isExposureModeSupported(.continuousAutoExposure) {
+                device.exposurePointOfInterest = point
+                device.exposureMode = .continuousAutoExposure
+            }
+        }
+    }
+    #endif
 
     func capture(video: Bool) {
         queue.async { [self] in
@@ -141,22 +217,67 @@ private struct CameraPreview: UIViewRepresentable {
     final class Surface: UIView {
         override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
         var preview: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
+        var onFocus: ((CGPoint) -> Void)?
+        var onPinch: ((CGFloat) -> Void)?
+        private lazy var marker: UIView = {
+            let view = UIView(frame: CGRect(x: 0, y: 0, width: 60, height: 60))
+            view.isUserInteractionEnabled = false
+            view.layer.borderColor = UIColor.systemYellow.cgColor
+            view.layer.borderWidth = 1.5
+            view.layer.cornerRadius = 6
+            addSubview(view)
+            return view
+        }()
+
+        @objc func tap(_ gesture: UITapGestureRecognizer) {
+            let location = gesture.location(in: self)
+            let videoRect = preview.layerRectConverted(fromMetadataOutputRect: CGRect(x: 0, y: 0, width: 1, height: 1))
+            guard videoRect.contains(location) else { return }
+            let point = preview.captureDevicePointConverted(fromLayerPoint: location)
+            guard (0...1).contains(point.x), (0...1).contains(point.y) else { return }
+            onFocus?(point)
+            marker.center = location
+            marker.layer.removeAllAnimations()
+            marker.alpha = 1
+            UIView.animate(withDuration: 0.3, delay: 0.65, options: [.allowUserInteraction]) {
+                self.marker.alpha = 0
+            }
+        }
+
+        @objc func pinch(_ gesture: UIPinchGestureRecognizer) {
+            guard gesture.state == .changed else { return }
+            onPinch?(gesture.scale)
+            gesture.scale = 1
+        }
+
         override func layoutSubviews() {
             super.layoutSubviews()
             guard let device = (preview.session?.inputs.first as? AVCaptureDeviceInput)?.device,
                   let connection = preview.connection else { return }
             let angle = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: preview).videoRotationAngleForHorizonLevelPreview
-            if connection.isVideoRotationAngleSupported(angle) { connection.videoRotationAngle = angle }
+            if connection.videoRotationAngle != angle, connection.isVideoRotationAngleSupported(angle) {
+                connection.videoRotationAngle = angle
+            }
         }
     }
-    let session: AVCaptureSession
+    let driver: CameraDriver
+    let onPinch: (CGFloat) -> Void
     func makeUIView(context: Context) -> Surface {
         let view = Surface()
-        view.preview.session = session
+        view.clipsToBounds = true
+        view.preview.session = driver.session
+        view.onFocus = driver.focus(at:)
+        if let device = (driver.session.inputs.first as? AVCaptureDeviceInput)?.device,
+           device.isFocusPointOfInterestSupported || device.isExposurePointOfInterestSupported {
+            view.addGestureRecognizer(UITapGestureRecognizer(target: view, action: #selector(Surface.tap(_:))))
+        }
+        view.addGestureRecognizer(UIPinchGestureRecognizer(target: view, action: #selector(Surface.pinch(_:))))
         view.preview.videoGravity = .resizeAspect
         return view
     }
-    func updateUIView(_ uiView: Surface, context: Context) { uiView.setNeedsLayout() }
+    func updateUIView(_ uiView: Surface, context: Context) {
+        uiView.onPinch = onPinch
+    }
 }
 #else
 private struct CameraPreview: NSViewRepresentable {
@@ -179,6 +300,8 @@ struct PostCamera: View {
     let onCapture: (DraftMediaFile) -> Void
     @State private var driver = CameraDriver()
     @State private var ready = false
+    @State private var zoomRange: ClosedRange<CGFloat>?
+    @State private var zoom: CGFloat = 1
     @State private var recording = false
     @State private var video = false
     @State private var message: String?
@@ -188,7 +311,17 @@ struct PostCamera: View {
         VStack(spacing: 16) {
             ZStack {
                 Color.black
-                if ready { CameraPreview(session: driver.session) }
+                if ready {
+                    #if os(iOS)
+                    CameraPreview(driver: driver) { changeZoom(zoom * $0) }
+                        .overlay(alignment: .bottom) {
+                            if let zoomRange { zoomControls(zoomRange).padding(.bottom, 8) }
+                        }
+                        .allowsHitTesting(!busy || recording)
+                    #else
+                    CameraPreview(session: driver.session)
+                    #endif
+                }
                 if let message {
                     Text(message).multilineTextAlignment(.center).foregroundStyle(.white)
                         .padding().background(.black.opacity(0.7), in: RoundedRectangle(cornerRadius: 12))
@@ -231,7 +364,7 @@ struct PostCamera: View {
             }.padding(.bottom, 20)
         }
         .task {
-            guard AVCaptureDevice.default(for: .video) != nil else {
+            guard CameraDriver.preferredCamera() != nil else {
                 message = "Fotocamera non disponibile. Scegli una foto o un video dalla libreria."
                 return
             }
@@ -245,7 +378,10 @@ struct PostCamera: View {
                 guard !Task.isCancelled else { break }
                 busy = false
                 switch event {
-                case .ready: ready = true
+                case .ready(let range):
+                    zoomRange = range
+                    if let range { zoom = min(range.upperBound, max(range.lowerBound, 1)) }
+                    ready = true
                 case .recording:
                     busy = true
                     if phase == .background { driver.endRecording() }
@@ -261,6 +397,41 @@ struct PostCamera: View {
         }
         .onDisappear { driver.stop() }
     }
+
+    #if os(iOS)
+    private func changeZoom(_ factor: CGFloat) {
+        guard let zoomRange, factor.isFinite else { return }
+        let value = min(zoomRange.upperBound, max(zoomRange.lowerBound, factor))
+        guard value != zoom else { return }
+        zoom = value
+        driver.zoom(to: value)
+    }
+
+    private func zoomControls(_ range: ClosedRange<CGFloat>) -> some View {
+        let label = Double(zoom).formatted(.number.precision(.fractionLength(0...1))) + "×"
+        return HStack(spacing: 0) {
+            Button { changeZoom(zoom / 1.25) } label: {
+                Image(systemName: "minus").frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .accessibilityLabel("Riduci zoom")
+            .disabled(zoom <= range.lowerBound)
+            Button { changeZoom(1) } label: {
+                Text(label).monospacedDigit().frame(minWidth: 54, minHeight: 44).contentShape(Rectangle())
+            }
+            .accessibilityLabel("Ripristina zoom")
+            .accessibilityValue(label)
+            Button { changeZoom(zoom * 1.25) } label: {
+                Image(systemName: "plus").frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .accessibilityLabel("Aumenta zoom")
+            .disabled(zoom >= range.upperBound)
+        }
+        .font(.subheadline.weight(.semibold))
+        .buttonStyle(.plain)
+        .foregroundStyle(.white)
+        .background(.black.opacity(0.65), in: Capsule())
+    }
+    #endif
 
     private func shutter() {
         message = nil

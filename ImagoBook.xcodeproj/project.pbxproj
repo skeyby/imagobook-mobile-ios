@@ -1,860 +1,570 @@
 // !$*UTF8*$!
 {
-	"classes" = {
+	archiveVersion = 1;
+	classes = {
 	};
-	"objectVersion" = "56";
-	"archiveVersion" = "1";
-	"objects" = {
-		"095BA97ECE08FDE39916274C" = {
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "sourcecode.swift";
-			"path" = "Sources/OpenBookCore/PostComposer.swift";
-			"sourceTree" = "<group>";
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0028D5C58E234227AC037B51 /* Sources/OpenBookCore/HashtagFollows.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2EC712945D4466ABE8B548A /* Sources/OpenBookCore/HashtagFollows.swift */; };
+		0097C6C49BA71E789C74FB2A /* Sources/OpenBookCore/PostComposer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 095BA97ECE08FDE39916274C /* Sources/OpenBookCore/PostComposer.swift */; };
+		144851D86A1671FAB6B6F825 /* App/KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CB124EB97FF5B085C8D0E85 /* App/KeychainStore.swift */; };
+		1AED35F51C531CF22CE81124 /* App/BrowserAuthentication.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90BC6912DFB2C4682877C176 /* App/BrowserAuthentication.swift */; };
+		219612E65711D4D255731257 /* App/AccountMenuView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 689742D224DBE4C11D2036EF /* App/AccountMenuView.swift */; };
+		21FF3E781AADB1CA02F9EE03 /* App/PersonAvatarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55EA8C738A35BF87B664AE1F /* App/PersonAvatarView.swift */; };
+		2724DB0C05064D0A0862C88C /* Sources/OpenBookCore/PersonProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1C9F63193C79A5116EF3DB6 /* Sources/OpenBookCore/PersonProfile.swift */; };
+		27879EC9F8FAE23363CE76D7 /* App/PostTextNavigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4B06BC0A553F923F06AF903 /* App/PostTextNavigation.swift */; };
+		281D93F57B6E336BDE3AE0D5 /* App/PhotoComposerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 33184DD06FA71128F24C84AF /* App/PhotoComposerView.swift */; };
+		2F6E327DF27FC70386CC008A /* App/ImagoBookApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69B2C92E80DE10FC85FA98F6 /* App/ImagoBookApp.swift */; };
+		391810473412F6672193B0B4 /* Sources/OpenBookCore/Instance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 930626057EFDF972D0078FA8 /* Sources/OpenBookCore/Instance.swift */; };
+		42422D197757ADC0E64CDB27 /* App/PostVideoView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB9E6B3EEB097307CEBD92D9 /* App/PostVideoView.swift */; };
+		4326393DECD8F7383EEC7283 /* Sources/OpenBookCore/CommentFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4311C93B8335B1835C40F1BC /* Sources/OpenBookCore/CommentFeed.swift */; };
+		4619BAFDB139245FD6C6150C /* App/PhotoProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1DF01A0224BF674829A8DA9 /* App/PhotoProfileView.swift */; };
+		514F8CA3EA7137C21680EBA1 /* OpenBookCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D069509556BFAFFC25586CC3 /* OpenBookCore.framework */; };
+		56CB4BAD86ADC0CD8367ED07 /* Sources/OpenBookCore/Comments.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E65A9B359A15403E2885945 /* Sources/OpenBookCore/Comments.swift */; };
+		60117473F29950A6D6024A09 /* App/PhotoPostList.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5265ECFFE12DF4FB77643C6 /* App/PhotoPostList.swift */; };
+		60A4ED56570EE3AC28A819F5 /* Sources/OpenBookCore/MarkdownText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22E57AD635925C714BC3A765 /* Sources/OpenBookCore/MarkdownText.swift */; };
+		6928E22696EFB5BAD99B2FAE /* Sources/OpenBookCore/APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54DB836857256E95182A9E7D /* Sources/OpenBookCore/APIClient.swift */; };
+		71A8CBD71F2DA9D38560FD7B /* App/PostDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97E74DFDFCA7BB6C6BBBCB98 /* App/PostDetailView.swift */; };
+		788C28856F7D77E596878126 /* Sources/OpenBookCore/PostMedia.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AB8BABD906B0318FDD6D11E /* Sources/OpenBookCore/PostMedia.swift */; };
+		79A9C114ED0FE0B67355ACBA /* App/PhotoCarouselView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EB09BAB82EAB5EA3E057222 /* App/PhotoCarouselView.swift */; };
+		85A5AFECDB65E023213277A8 /* App/PhotoTimelineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E1418341971551D202DC2AF /* App/PhotoTimelineView.swift */; };
+		920D73F01E17A50DD0366ED1 /* Sources/OpenBookCore/PostLikes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C092C45A3BED055309F418A /* Sources/OpenBookCore/PostLikes.swift */; };
+		AEF318B34ED84A46A24E1119 /* Sources/OpenBookCore/PersonFollows.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7745BF3D397B4AFCB0269A7D /* Sources/OpenBookCore/PersonFollows.swift */; };
+		BA8D2EB89EB646941F70D333 /* App/PostCamera.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5410386D84BBA11F21D20DE9 /* App/PostCamera.swift */; };
+		BDC074DD3DFB9327046C61BA /* Sources/OpenBookCore/OAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABBBFD8F11DE81D4DD6D415E /* Sources/OpenBookCore/OAuth.swift */; };
+		C0C96499A6FC4ACBB4245367 /* App/AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = D15D814167654F15924E57A8 /* App/AppIcon.icon */; };
+		C20521D646CBE400441BBD9A /* Sources/OpenBookCore/PhotoFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C696A5AE7765ECA666BBF8C /* Sources/OpenBookCore/PhotoFeed.swift */; };
+		C378B4C00E76DBE9EED52CF9 /* Sources/OpenBookCore/Posts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BDFB515E234039D0A681E23 /* Sources/OpenBookCore/Posts.swift */; };
+		C3C3FE47CBA0F77AE7883BB7 /* Sources/OpenBookCore/PostContentConsent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CCC218A6D11511D5B6F6E85 /* Sources/OpenBookCore/PostContentConsent.swift */; };
+		C3FE665FB93B454381576CCE /* App/Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 880725E3587945288311372E /* App/Assets.xcassets */; };
+		CD1AEE98030E4C2AD4E822A7 /* App/PhotoContentWarningView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43F4C8393E1E734E4B18830D /* App/PhotoContentWarningView.swift */; };
+		D0876DE8261DC3D7FDEB2D94 /* App/AppStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BF2C0908FA1A949F0857078 /* App/AppStore.swift */; };
+		D8D02A1DA496933665F82A58 /* Sources/OpenBookCore/PostDetail.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EB160EAEDADC662D063C137 /* Sources/OpenBookCore/PostDetail.swift */; };
+		D8DBC71B285A92BC185F3DF6 /* App/PostLocationRequest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B419ED53C0DC93D93DA45BC /* App/PostLocationRequest.swift */; };
+		DBAB126E76AC4AA9A0FA62B2 /* Sources/OpenBookCore/CredentialRenewal.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBAB126E76AC4AA9A0FA62B1 /* Sources/OpenBookCore/CredentialRenewal.swift */; };
+		E1941331CF349F2C035AE700 /* App/VideoPlaybackCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BB8AC66408851A44E4A7EE6 /* App/VideoPlaybackCoordinator.swift */; };
+		F0810020258C1EAE6315D436 /* Sources/OpenBookCore/PostText.swift in Sources */ = {isa = PBXBuildFile; fileRef = A723D38AD4CFE3C5146CC9DF /* Sources/OpenBookCore/PostText.swift */; };
+		F5C2753BD6F50E287952F722 /* Sources/OpenBookCore/Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3843CFE97786CB2656EB34E5 /* Sources/OpenBookCore/Models.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		D799BAE6088A90139B415FCC /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 98F54143AB4E86B28C3AFEE0 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 744DBEE4E0A69DC936004899;
+			remoteInfo = OpenBookCore;
 		};
-		"0097C6C49BA71E789C74FB2A" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "095BA97ECE08FDE39916274C";
-		};
-		"2AB8BABD906B0318FDD6D11E" = {
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "sourcecode.swift";
-			"path" = "Sources/OpenBookCore/PostMedia.swift";
-			"sourceTree" = "<group>";
-		};
-		"788C28856F7D77E596878126" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "2AB8BABD906B0318FDD6D11E";
-		};
-		"33184DD06FA71128F24C84AF" = {
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "sourcecode.swift";
-			"path" = "App/PhotoComposerView.swift";
-			"sourceTree" = "<group>";
-		};
-		"281D93F57B6E336BDE3AE0D5" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "33184DD06FA71128F24C84AF";
-		};
-		"2B419ED53C0DC93D93DA45BC" = {
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "sourcecode.swift";
-			"path" = "App/PostLocationRequest.swift";
-			"sourceTree" = "<group>";
-		};
-		"D8DBC71B285A92BC185F3DF6" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "2B419ED53C0DC93D93DA45BC";
-		};
-		"5410386D84BBA11F21D20DE9" = {
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "sourcecode.swift";
-			"path" = "App/PostCamera.swift";
-			"sourceTree" = "<group>";
-		};
-		"BA8D2EB89EB646941F70D333" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "5410386D84BBA11F21D20DE9";
-		};
-		"9CCC218A6D11511D5B6F6E85" = {
-			"path" = "Sources/OpenBookCore/PostContentConsent.swift";
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "sourcecode.swift";
-			"sourceTree" = "<group>";
-		};
-		"D8D02A1DA496933665F82A58" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "8EB160EAEDADC662D063C137";
-		};
-		"4326393DECD8F7383EEC7283" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "4311C93B8335B1835C40F1BC";
-		};
-		"A723D38AD4CFE3C5146CC9DF" = {
-			"path" = "Sources/OpenBookCore/PostText.swift";
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "sourcecode.swift";
-			"sourceTree" = "<group>";
-		};
-		"7745BF3D397B4AFCB0269A7D" = {
-			"path" = "Sources/OpenBookCore/PersonFollows.swift";
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "sourcecode.swift";
-			"sourceTree" = "<group>";
-		};
-		"D2EC712945D4466ABE8B548A" = {
-			"path" = "Sources/OpenBookCore/HashtagFollows.swift";
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "sourcecode.swift";
-			"sourceTree" = "<group>";
-		};
-		"56CB4BAD86ADC0CD8367ED07" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "8E65A9B359A15403E2885945";
-		};
-		"8E65A9B359A15403E2885945" = {
-			"path" = "Sources/OpenBookCore/Comments.swift";
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "sourcecode.swift";
-			"sourceTree" = "<group>";
-		};
-		"71A8CBD71F2DA9D38560FD7B" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "97E74DFDFCA7BB6C6BBBCB98";
-		};
-		"C3C3FE47CBA0F77AE7883BB7" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "9CCC218A6D11511D5B6F6E85";
-		};
-		"E4B06BC0A553F923F06AF903" = {
-			"path" = "App/PostTextNavigation.swift";
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "sourcecode.swift";
-			"sourceTree" = "<group>";
-		};
-		"8EB160EAEDADC662D063C137" = {
-			"path" = "Sources/OpenBookCore/PostDetail.swift";
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "sourcecode.swift";
-			"sourceTree" = "<group>";
-		};
-		"97E74DFDFCA7BB6C6BBBCB98" = {
-			"path" = "App/PostDetailView.swift";
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "sourcecode.swift";
-			"sourceTree" = "<group>";
-		};
-		"27879EC9F8FAE23363CE76D7" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "E4B06BC0A553F923F06AF903";
-		};
-		"4311C93B8335B1835C40F1BC" = {
-			"path" = "Sources/OpenBookCore/CommentFeed.swift";
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "sourcecode.swift";
-			"sourceTree" = "<group>";
-		};
-		"F0810020258C1EAE6315D436" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "A723D38AD4CFE3C5146CC9DF";
-		};
-		"AEF318B34ED84A46A24E1119" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "7745BF3D397B4AFCB0269A7D";
-		};
-		"0028D5C58E234227AC037B51" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "D2EC712945D4466ABE8B548A";
-		};
-		"AB9E6B3EEB097307CEBD92D9" = {
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "sourcecode.swift";
-			"path" = "App/PostVideoView.swift";
-			"sourceTree" = "<group>";
-		};
-		"42422D197757ADC0E64CDB27" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "AB9E6B3EEB097307CEBD92D9";
-		};
-		"9BB8AC66408851A44E4A7EE6" = {
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "sourcecode.swift";
-			"path" = "App/VideoPlaybackCoordinator.swift";
-			"sourceTree" = "<group>";
-		};
-		"E1941331CF349F2C035AE700" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "9BB8AC66408851A44E4A7EE6";
-		};
-		"689742D224DBE4C11D2036EF" = {
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "sourcecode.swift";
-			"path" = "App/AccountMenuView.swift";
-			"sourceTree" = "<group>";
-		};
-		"219612E65711D4D255731257" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "689742D224DBE4C11D2036EF";
-		};
-		"43F4C8393E1E734E4B18830D" = {
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "sourcecode.swift";
-			"path" = "App/PhotoContentWarningView.swift";
-			"sourceTree" = "<group>";
-		};
-		"CD1AEE98030E4C2AD4E822A7" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "43F4C8393E1E734E4B18830D";
-		};
-		"55EA8C738A35BF87B664AE1F" = {
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "sourcecode.swift";
-			"path" = "App/PersonAvatarView.swift";
-			"sourceTree" = "<group>";
-		};
-		"21FF3E781AADB1CA02F9EE03" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "55EA8C738A35BF87B664AE1F";
-		};
-		"22E57AD635925C714BC3A765" = {
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "sourcecode.swift";
-			"path" = "Sources/OpenBookCore/MarkdownText.swift";
-			"sourceTree" = "<group>";
-		};
-		"60A4ED56570EE3AC28A819F5" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "22E57AD635925C714BC3A765";
-		};
-		"F1C9F63193C79A5116EF3DB6" = {
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "sourcecode.swift";
-			"path" = "Sources/OpenBookCore/PersonProfile.swift";
-			"sourceTree" = "<group>";
-		};
-		"2724DB0C05064D0A0862C88C" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "F1C9F63193C79A5116EF3DB6";
-		};
-		"F1DF01A0224BF674829A8DA9" = {
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "sourcecode.swift";
-			"path" = "App/PhotoProfileView.swift";
-			"sourceTree" = "<group>";
-		};
-		"4619BAFDB139245FD6C6150C" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "F1DF01A0224BF674829A8DA9";
-		};
-		"F5265ECFFE12DF4FB77643C6" = {
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "sourcecode.swift";
-			"path" = "App/PhotoPostList.swift";
-			"sourceTree" = "<group>";
-		};
-		"60117473F29950A6D6024A09" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "F5265ECFFE12DF4FB77643C6";
-		};
-		"3C092C45A3BED055309F418A" = {
-			"path" = "Sources/OpenBookCore/PostLikes.swift";
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "sourcecode.swift";
-			"sourceTree" = "<group>";
-		};
-		"920D73F01E17A50DD0366ED1" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "3C092C45A3BED055309F418A";
-		};
-		"3843CFE97786CB2656EB34E5" = {
-			"path" = "Sources/OpenBookCore/Models.swift";
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "sourcecode.swift";
-			"sourceTree" = "SOURCE_ROOT";
-		};
-		"144851D86A1671FAB6B6F825" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "0CB124EB97FF5B085C8D0E85";
-		};
-		"41A2CC2D5321B7BB2E956CA5" = {
-			"isa" = "XCConfigurationList";
-			"defaultConfigurationIsVisible" = "0";
-			"defaultConfigurationName" = "Release";
-			"buildConfigurations" = (
-				"89E1FD6268CC0F221A2BE178",
-				"E6DE6C99132752C914FEF632",
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		0112DAE3F84CB4DF5179BE01 /* App/Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = App/Info.plist; sourceTree = SOURCE_ROOT; };
+		095BA97ECE08FDE39916274C /* Sources/OpenBookCore/PostComposer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/OpenBookCore/PostComposer.swift; sourceTree = "<group>"; };
+		0CB124EB97FF5B085C8D0E85 /* App/KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/KeychainStore.swift; sourceTree = SOURCE_ROOT; };
+		1EB09BAB82EAB5EA3E057222 /* App/PhotoCarouselView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/PhotoCarouselView.swift; sourceTree = "<group>"; };
+		22E57AD635925C714BC3A765 /* Sources/OpenBookCore/MarkdownText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/OpenBookCore/MarkdownText.swift; sourceTree = "<group>"; };
+		2AB8BABD906B0318FDD6D11E /* Sources/OpenBookCore/PostMedia.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/OpenBookCore/PostMedia.swift; sourceTree = "<group>"; };
+		2B419ED53C0DC93D93DA45BC /* App/PostLocationRequest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/PostLocationRequest.swift; sourceTree = "<group>"; };
+		2E1418341971551D202DC2AF /* App/PhotoTimelineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/PhotoTimelineView.swift; sourceTree = SOURCE_ROOT; };
+		33184DD06FA71128F24C84AF /* App/PhotoComposerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/PhotoComposerView.swift; sourceTree = "<group>"; };
+		3843CFE97786CB2656EB34E5 /* Sources/OpenBookCore/Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/OpenBookCore/Models.swift; sourceTree = SOURCE_ROOT; };
+		3BF2C0908FA1A949F0857078 /* App/AppStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/AppStore.swift; sourceTree = SOURCE_ROOT; };
+		3C092C45A3BED055309F418A /* Sources/OpenBookCore/PostLikes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/OpenBookCore/PostLikes.swift; sourceTree = "<group>"; };
+		3C696A5AE7765ECA666BBF8C /* Sources/OpenBookCore/PhotoFeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/OpenBookCore/PhotoFeed.swift; sourceTree = "<group>"; };
+		4311C93B8335B1835C40F1BC /* Sources/OpenBookCore/CommentFeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/OpenBookCore/CommentFeed.swift; sourceTree = "<group>"; };
+		43F4C8393E1E734E4B18830D /* App/PhotoContentWarningView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/PhotoContentWarningView.swift; sourceTree = "<group>"; };
+		5410386D84BBA11F21D20DE9 /* App/PostCamera.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/PostCamera.swift; sourceTree = "<group>"; };
+		54DB836857256E95182A9E7D /* Sources/OpenBookCore/APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/OpenBookCore/APIClient.swift; sourceTree = SOURCE_ROOT; };
+		55EA8C738A35BF87B664AE1F /* App/PersonAvatarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/PersonAvatarView.swift; sourceTree = "<group>"; };
+		5BDFB515E234039D0A681E23 /* Sources/OpenBookCore/Posts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/OpenBookCore/Posts.swift; sourceTree = SOURCE_ROOT; };
+		689742D224DBE4C11D2036EF /* App/AccountMenuView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/AccountMenuView.swift; sourceTree = "<group>"; };
+		69B2C92E80DE10FC85FA98F6 /* App/ImagoBookApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/ImagoBookApp.swift; sourceTree = SOURCE_ROOT; };
+		7745BF3D397B4AFCB0269A7D /* Sources/OpenBookCore/PersonFollows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/OpenBookCore/PersonFollows.swift; sourceTree = "<group>"; };
+		79A64683552F47F211D562F1 /* App/ImagoBook.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App/ImagoBook.entitlements; sourceTree = SOURCE_ROOT; };
+		880725E3587945288311372E /* App/Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = App/Assets.xcassets; sourceTree = SOURCE_ROOT; };
+		8BCD5BC4CDFDF0918087C782 /* ImagoBook.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; path = ImagoBook.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		8E65A9B359A15403E2885945 /* Sources/OpenBookCore/Comments.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/OpenBookCore/Comments.swift; sourceTree = "<group>"; };
+		8EB160EAEDADC662D063C137 /* Sources/OpenBookCore/PostDetail.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/OpenBookCore/PostDetail.swift; sourceTree = "<group>"; };
+		90BC6912DFB2C4682877C176 /* App/BrowserAuthentication.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/BrowserAuthentication.swift; sourceTree = SOURCE_ROOT; };
+		930626057EFDF972D0078FA8 /* Sources/OpenBookCore/Instance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/OpenBookCore/Instance.swift; sourceTree = SOURCE_ROOT; };
+		97E74DFDFCA7BB6C6BBBCB98 /* App/PostDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/PostDetailView.swift; sourceTree = "<group>"; };
+		9BB8AC66408851A44E4A7EE6 /* App/VideoPlaybackCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/VideoPlaybackCoordinator.swift; sourceTree = "<group>"; };
+		9CCC218A6D11511D5B6F6E85 /* Sources/OpenBookCore/PostContentConsent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/OpenBookCore/PostContentConsent.swift; sourceTree = "<group>"; };
+		A723D38AD4CFE3C5146CC9DF /* Sources/OpenBookCore/PostText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/OpenBookCore/PostText.swift; sourceTree = "<group>"; };
+		AB9E6B3EEB097307CEBD92D9 /* App/PostVideoView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/PostVideoView.swift; sourceTree = "<group>"; };
+		ABBBFD8F11DE81D4DD6D415E /* Sources/OpenBookCore/OAuth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/OpenBookCore/OAuth.swift; sourceTree = SOURCE_ROOT; };
+		D069509556BFAFFC25586CC3 /* OpenBookCore.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = OpenBookCore.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		D15D814167654F15924E57A8 /* App/AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = App/AppIcon.icon; sourceTree = SOURCE_ROOT; };
+		D2EC712945D4466ABE8B548A /* Sources/OpenBookCore/HashtagFollows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/OpenBookCore/HashtagFollows.swift; sourceTree = "<group>"; };
+		DBAB126E76AC4AA9A0FA62B1 /* Sources/OpenBookCore/CredentialRenewal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/OpenBookCore/CredentialRenewal.swift; sourceTree = SOURCE_ROOT; };
+		E4B06BC0A553F923F06AF903 /* App/PostTextNavigation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/PostTextNavigation.swift; sourceTree = "<group>"; };
+		F1C9F63193C79A5116EF3DB6 /* Sources/OpenBookCore/PersonProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/OpenBookCore/PersonProfile.swift; sourceTree = "<group>"; };
+		F1DF01A0224BF674829A8DA9 /* App/PhotoProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/PhotoProfileView.swift; sourceTree = "<group>"; };
+		F5265ECFFE12DF4FB77643C6 /* App/PhotoPostList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/PhotoPostList.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		78AE8C6BEB2A40A6D824CCEE /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				514F8CA3EA7137C21680EBA1 /* OpenBookCore.framework in Frameworks */,
 			);
+			runOnlyForDeploymentPostprocessing = 0;
 		};
-		"971ED9D05B25DB6C4D7680D4" = {
-			"isa" = "PBXSourcesBuildPhase";
-			"buildActionMask" = "2147483647";
-			"files" = (
-				"281D93F57B6E336BDE3AE0D5",
-				"D8DBC71B285A92BC185F3DF6",
-				"BA8D2EB89EB646941F70D333",
-				"42422D197757ADC0E64CDB27",
-				"E1941331CF349F2C035AE700",
-				"219612E65711D4D255731257",
-				"CD1AEE98030E4C2AD4E822A7",
-				"21FF3E781AADB1CA02F9EE03",
-				"85A5AFECDB65E023213277A8",
-				"D0876DE8261DC3D7FDEB2D94",
-				"1AED35F51C531CF22CE81124",
-				"144851D86A1671FAB6B6F825",
-				"2F6E327DF27FC70386CC008A",
-				"79A9C114ED0FE0B67355ACBA",
-				"60117473F29950A6D6024A09",
-				"4619BAFDB139245FD6C6150C",
-				"71A8CBD71F2DA9D38560FD7B",
-				"27879EC9F8FAE23363CE76D7",
+		D4C0AF2E5997990815A7D5A1 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
-			"runOnlyForDeploymentPostprocessing" = "0";
+			runOnlyForDeploymentPostprocessing = 0;
 		};
-		"E6DE6C99132752C914FEF632" = {
-			"isa" = "XCBuildConfiguration";
-			"buildSettings" = {
-				"IPHONEOS_DEPLOYMENT_TARGET" = "17.0";
-				"CLANG_WARN_SUSPICIOUS_MOVE" = "YES";
-				"GCC_WARN_UNDECLARED_SELECTOR" = "YES";
-				"MACOSX_DEPLOYMENT_TARGET" = "14.0";
-				"SWIFT_STRICT_CONCURRENCY" = "complete";
-				"CLANG_WARN__DUPLICATE_METHOD_MATCH" = "YES";
-				"SWIFT_COMPILATION_MODE" = "wholemodule";
-				"CLANG_WARN_INFINITE_RECURSION" = "YES";
-				"DEAD_CODE_STRIPPING" = "YES";
-				"SDKROOT" = "auto";
-				"CLANG_WARN_BOOL_CONVERSION" = "YES";
-				"CLANG_WARN_UNREACHABLE_CODE" = "YES";
-				"ENABLE_STRICT_OBJC_MSGSEND" = "YES";
-				"CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING" = "YES";
-				"CLANG_WARN_STRICT_PROTOTYPES" = "YES";
-				"CLANG_WARN_ENUM_CONVERSION" = "YES";
-				"GCC_WARN_64_TO_32_BIT_CONVERSION" = "YES";
-				"CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER" = "YES";
-				"STRING_CATALOG_GENERATE_SYMBOLS" = "YES";
-				"SWIFT_VERSION" = "6.0";
-				"GCC_WARN_UNINITIALIZED_AUTOS" = "YES";
-				"ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS" = "YES";
-				"GCC_WARN_ABOUT_RETURN_TYPE" = "YES";
-				"CLANG_WARN_EMPTY_BODY" = "YES";
-				"CLANG_WARN_COMMA" = "YES";
-				"GCC_WARN_UNUSED_VARIABLE" = "YES";
-				"SWIFT_OPTIMIZATION_LEVEL" = "-O";
-				"CLANG_WARN_RANGE_LOOP_ANALYSIS" = "YES";
-				"CLANG_ENABLE_MODULES" = "YES";
-				"GCC_NO_COMMON_BLOCKS" = "YES";
-				"ENABLE_USER_SCRIPT_SANDBOXING" = "YES";
-				"CLANG_WARN_INT_CONVERSION" = "YES";
-				"CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS" = "YES";
-				"SUPPORTED_PLATFORMS" = "iphoneos iphonesimulator macosx";
-				"CLANG_WARN_CONSTANT_CONVERSION" = "YES";
-				"CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED" = "YES";
-				"CLANG_WARN_NON_LITERAL_NULL_CONVERSION" = "YES";
-				"GCC_WARN_UNUSED_FUNCTION" = "YES";
-				"SWIFT_ACTIVE_COMPILATION_CONDITIONS" = "$(inherited)";
-				"CLANG_WARN_OBJC_LITERAL_CONVERSION" = "YES";
-				"DEBUG_INFORMATION_FORMAT" = "dwarf-with-dsym";
-				"CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF" = "YES";
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		69F8D45498D7E20DA99BB780 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				33184DD06FA71128F24C84AF /* App/PhotoComposerView.swift */,
+				2B419ED53C0DC93D93DA45BC /* App/PostLocationRequest.swift */,
+				5410386D84BBA11F21D20DE9 /* App/PostCamera.swift */,
+				880725E3587945288311372E /* App/Assets.xcassets */,
+				D15D814167654F15924E57A8 /* App/AppIcon.icon */,
+				AB9E6B3EEB097307CEBD92D9 /* App/PostVideoView.swift */,
+				9BB8AC66408851A44E4A7EE6 /* App/VideoPlaybackCoordinator.swift */,
+				689742D224DBE4C11D2036EF /* App/AccountMenuView.swift */,
+				43F4C8393E1E734E4B18830D /* App/PhotoContentWarningView.swift */,
+				55EA8C738A35BF87B664AE1F /* App/PersonAvatarView.swift */,
+				2E1418341971551D202DC2AF /* App/PhotoTimelineView.swift */,
+				3BF2C0908FA1A949F0857078 /* App/AppStore.swift */,
+				90BC6912DFB2C4682877C176 /* App/BrowserAuthentication.swift */,
+				0CB124EB97FF5B085C8D0E85 /* App/KeychainStore.swift */,
+				69B2C92E80DE10FC85FA98F6 /* App/ImagoBookApp.swift */,
+				0112DAE3F84CB4DF5179BE01 /* App/Info.plist */,
+				79A64683552F47F211D562F1 /* App/ImagoBook.entitlements */,
+				1EB09BAB82EAB5EA3E057222 /* App/PhotoCarouselView.swift */,
+				F5265ECFFE12DF4FB77643C6 /* App/PhotoPostList.swift */,
+				F1DF01A0224BF674829A8DA9 /* App/PhotoProfileView.swift */,
+				97E74DFDFCA7BB6C6BBBCB98 /* App/PostDetailView.swift */,
+				E4B06BC0A553F923F06AF903 /* App/PostTextNavigation.swift */,
+			);
+			name = App;
+			sourceTree = "<group>";
+		};
+		82C062CB28C8FF6C54323B56 /* OpenBookCore */ = {
+			isa = PBXGroup;
+			children = (
+				095BA97ECE08FDE39916274C /* Sources/OpenBookCore/PostComposer.swift */,
+				2AB8BABD906B0318FDD6D11E /* Sources/OpenBookCore/PostMedia.swift */,
+				DBAB126E76AC4AA9A0FA62B1 /* Sources/OpenBookCore/CredentialRenewal.swift */,
+				5BDFB515E234039D0A681E23 /* Sources/OpenBookCore/Posts.swift */,
+				54DB836857256E95182A9E7D /* Sources/OpenBookCore/APIClient.swift */,
+				930626057EFDF972D0078FA8 /* Sources/OpenBookCore/Instance.swift */,
+				3843CFE97786CB2656EB34E5 /* Sources/OpenBookCore/Models.swift */,
+				ABBBFD8F11DE81D4DD6D415E /* Sources/OpenBookCore/OAuth.swift */,
+				3C696A5AE7765ECA666BBF8C /* Sources/OpenBookCore/PhotoFeed.swift */,
+				3C092C45A3BED055309F418A /* Sources/OpenBookCore/PostLikes.swift */,
+				F1C9F63193C79A5116EF3DB6 /* Sources/OpenBookCore/PersonProfile.swift */,
+				22E57AD635925C714BC3A765 /* Sources/OpenBookCore/MarkdownText.swift */,
+				8EB160EAEDADC662D063C137 /* Sources/OpenBookCore/PostDetail.swift */,
+				9CCC218A6D11511D5B6F6E85 /* Sources/OpenBookCore/PostContentConsent.swift */,
+				4311C93B8335B1835C40F1BC /* Sources/OpenBookCore/CommentFeed.swift */,
+				8E65A9B359A15403E2885945 /* Sources/OpenBookCore/Comments.swift */,
+				A723D38AD4CFE3C5146CC9DF /* Sources/OpenBookCore/PostText.swift */,
+				7745BF3D397B4AFCB0269A7D /* Sources/OpenBookCore/PersonFollows.swift */,
+				D2EC712945D4466ABE8B548A /* Sources/OpenBookCore/HashtagFollows.swift */,
+			);
+			name = OpenBookCore;
+			sourceTree = "<group>";
+		};
+		E50290A24C49A459B43487C5 = {
+			isa = PBXGroup;
+			children = (
+				69F8D45498D7E20DA99BB780 /* App */,
+				82C062CB28C8FF6C54323B56 /* OpenBookCore */,
+				FBDC4F23F93125BBEEAE800C /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		FBDC4F23F93125BBEEAE800C /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				8BCD5BC4CDFDF0918087C782 /* ImagoBook.app */,
+				D069509556BFAFFC25586CC3 /* OpenBookCore.framework */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		744DBEE4E0A69DC936004899 /* OpenBookCore */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1D303251AE5A78ACD8D4DDB4 /* Build configuration list for PBXNativeTarget "OpenBookCore" */;
+			buildPhases = (
+				B0145090C14EEA62E4BF6060 /* Sources */,
+				D4C0AF2E5997990815A7D5A1 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = OpenBookCore;
+			productName = OpenBookCore;
+			productReference = D069509556BFAFFC25586CC3 /* OpenBookCore.framework */;
+			productType = "com.apple.product-type.framework";
+		};
+		C13732C8E715C9BEE4FA51C9 /* ImagoBook */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A296CF4B7E708AB4E80076A9 /* Build configuration list for PBXNativeTarget "ImagoBook" */;
+			buildPhases = (
+				971ED9D05B25DB6C4D7680D4 /* Sources */,
+				78AE8C6BEB2A40A6D824CCEE /* Frameworks */,
+				F0AB126E76AC4AA9A0FA62B3 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				DE58E2B17C19600779694943 /* PBXTargetDependency */,
+			);
+			name = ImagoBook;
+			productName = ImagoBook;
+			productReference = 8BCD5BC4CDFDF0918087C782 /* ImagoBook.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		98F54143AB4E86B28C3AFEE0 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 2720;
 			};
-			"name" = "Release";
-		};
-		"D0876DE8261DC3D7FDEB2D94" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "3BF2C0908FA1A949F0857078";
-		};
-		"744DBEE4E0A69DC936004899" = {
-			"buildConfigurationList" = "1D303251AE5A78ACD8D4DDB4";
-			"productReference" = "D069509556BFAFFC25586CC3";
-			"productType" = "com.apple.product-type.framework";
-			"productName" = "OpenBookCore";
-			"isa" = "PBXNativeTarget";
-			"buildPhases" = (
-				"B0145090C14EEA62E4BF6060",
-				"D4C0AF2E5997990815A7D5A1",
+			buildConfigurationList = 41A2CC2D5321B7BB2E956CA5 /* Build configuration list for PBXProject "ImagoBook" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = it;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				it,
+				en,
+				Base,
 			);
-			"dependencies" = (
-			);
-			"name" = "OpenBookCore";
-			"buildRules" = (
+			mainGroup = E50290A24C49A459B43487C5;
+			productRefGroup = FBDC4F23F93125BBEEAE800C /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				C13732C8E715C9BEE4FA51C9 /* ImagoBook */,
+				744DBEE4E0A69DC936004899 /* OpenBookCore */,
 			);
 		};
-		"82C062CB28C8FF6C54323B56" = {
-			"isa" = "PBXGroup";
-			"name" = "OpenBookCore";
-			"children" = (
-				"095BA97ECE08FDE39916274C",
-				"2AB8BABD906B0318FDD6D11E",
-				"DBAB126E76AC4AA9A0FA62B1",
-				"5BDFB515E234039D0A681E23",
-				"54DB836857256E95182A9E7D",
-				"930626057EFDF972D0078FA8",
-				"3843CFE97786CB2656EB34E5",
-				"ABBBFD8F11DE81D4DD6D415E",
-				"3C696A5AE7765ECA666BBF8C",
-				"3C092C45A3BED055309F418A",
-				"F1C9F63193C79A5116EF3DB6",
-				"22E57AD635925C714BC3A765",
-				"8EB160EAEDADC662D063C137",
-				"9CCC218A6D11511D5B6F6E85",
-				"4311C93B8335B1835C40F1BC",
-				"8E65A9B359A15403E2885945",
-				"A723D38AD4CFE3C5146CC9DF",
-				"7745BF3D397B4AFCB0269A7D",
-				"D2EC712945D4466ABE8B548A",
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		F0AB126E76AC4AA9A0FA62B3 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C3FE665FB93B454381576CCE /* App/Assets.xcassets in Resources */,
+				C0C96499A6FC4ACBB4245367 /* App/AppIcon.icon in Resources */,
 			);
-			"sourceTree" = "<group>";
+			runOnlyForDeploymentPostprocessing = 0;
 		};
-		"90BC6912DFB2C4682877C176" = {
-			"path" = "App/BrowserAuthentication.swift";
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "sourcecode.swift";
-			"sourceTree" = "SOURCE_ROOT";
-		};
-		"1AED35F51C531CF22CE81124" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "90BC6912DFB2C4682877C176";
-		};
-		"8BCD5BC4CDFDF0918087C782" = {
-			"path" = "ImagoBook.app";
-			"isa" = "PBXFileReference";
-			"explicitFileType" = "wrapper.application";
-			"sourceTree" = "BUILT_PRODUCTS_DIR";
-		};
-		"2F6E327DF27FC70386CC008A" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "69B2C92E80DE10FC85FA98F6";
-		};
-		"F0AB126E76AC4AA9A0FA62B3" = {
-			"isa" = "PBXResourcesBuildPhase";
-			"buildActionMask" = "2147483647";
-			"files" = (
-				"C3FE665FB93B454381576CCE",
-				"C0C96499A6FC4ACBB4245367",
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		971ED9D05B25DB6C4D7680D4 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				281D93F57B6E336BDE3AE0D5 /* App/PhotoComposerView.swift in Sources */,
+				D8DBC71B285A92BC185F3DF6 /* App/PostLocationRequest.swift in Sources */,
+				BA8D2EB89EB646941F70D333 /* App/PostCamera.swift in Sources */,
+				42422D197757ADC0E64CDB27 /* App/PostVideoView.swift in Sources */,
+				E1941331CF349F2C035AE700 /* App/VideoPlaybackCoordinator.swift in Sources */,
+				219612E65711D4D255731257 /* App/AccountMenuView.swift in Sources */,
+				CD1AEE98030E4C2AD4E822A7 /* App/PhotoContentWarningView.swift in Sources */,
+				21FF3E781AADB1CA02F9EE03 /* App/PersonAvatarView.swift in Sources */,
+				85A5AFECDB65E023213277A8 /* App/PhotoTimelineView.swift in Sources */,
+				D0876DE8261DC3D7FDEB2D94 /* App/AppStore.swift in Sources */,
+				1AED35F51C531CF22CE81124 /* App/BrowserAuthentication.swift in Sources */,
+				144851D86A1671FAB6B6F825 /* App/KeychainStore.swift in Sources */,
+				2F6E327DF27FC70386CC008A /* App/ImagoBookApp.swift in Sources */,
+				79A9C114ED0FE0B67355ACBA /* App/PhotoCarouselView.swift in Sources */,
+				60117473F29950A6D6024A09 /* App/PhotoPostList.swift in Sources */,
+				4619BAFDB139245FD6C6150C /* App/PhotoProfileView.swift in Sources */,
+				71A8CBD71F2DA9D38560FD7B /* App/PostDetailView.swift in Sources */,
+				27879EC9F8FAE23363CE76D7 /* App/PostTextNavigation.swift in Sources */,
 			);
-			"runOnlyForDeploymentPostprocessing" = "0";
+			runOnlyForDeploymentPostprocessing = 0;
 		};
-		"C3FE665FB93B454381576CCE" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "880725E3587945288311372E";
+		B0145090C14EEA62E4BF6060 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0097C6C49BA71E789C74FB2A /* Sources/OpenBookCore/PostComposer.swift in Sources */,
+				788C28856F7D77E596878126 /* Sources/OpenBookCore/PostMedia.swift in Sources */,
+				DBAB126E76AC4AA9A0FA62B2 /* Sources/OpenBookCore/CredentialRenewal.swift in Sources */,
+				C378B4C00E76DBE9EED52CF9 /* Sources/OpenBookCore/Posts.swift in Sources */,
+				6928E22696EFB5BAD99B2FAE /* Sources/OpenBookCore/APIClient.swift in Sources */,
+				391810473412F6672193B0B4 /* Sources/OpenBookCore/Instance.swift in Sources */,
+				F5C2753BD6F50E287952F722 /* Sources/OpenBookCore/Models.swift in Sources */,
+				BDC074DD3DFB9327046C61BA /* Sources/OpenBookCore/OAuth.swift in Sources */,
+				C20521D646CBE400441BBD9A /* Sources/OpenBookCore/PhotoFeed.swift in Sources */,
+				920D73F01E17A50DD0366ED1 /* Sources/OpenBookCore/PostLikes.swift in Sources */,
+				2724DB0C05064D0A0862C88C /* Sources/OpenBookCore/PersonProfile.swift in Sources */,
+				60A4ED56570EE3AC28A819F5 /* Sources/OpenBookCore/MarkdownText.swift in Sources */,
+				D8D02A1DA496933665F82A58 /* Sources/OpenBookCore/PostDetail.swift in Sources */,
+				C3C3FE47CBA0F77AE7883BB7 /* Sources/OpenBookCore/PostContentConsent.swift in Sources */,
+				4326393DECD8F7383EEC7283 /* Sources/OpenBookCore/CommentFeed.swift in Sources */,
+				56CB4BAD86ADC0CD8367ED07 /* Sources/OpenBookCore/Comments.swift in Sources */,
+				F0810020258C1EAE6315D436 /* Sources/OpenBookCore/PostText.swift in Sources */,
+				AEF318B34ED84A46A24E1119 /* Sources/OpenBookCore/PersonFollows.swift in Sources */,
+				0028D5C58E234227AC037B51 /* Sources/OpenBookCore/HashtagFollows.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
 		};
-		"880725E3587945288311372E" = {
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "folder.assetcatalog";
-			"path" = "App/Assets.xcassets";
-			"sourceTree" = "SOURCE_ROOT";
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		DE58E2B17C19600779694943 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 744DBEE4E0A69DC936004899 /* OpenBookCore */;
+			targetProxy = D799BAE6088A90139B415FCC /* PBXContainerItemProxy */;
 		};
-		"C0C96499A6FC4ACBB4245367" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "D15D814167654F15924E57A8";
-		};
-		"D15D814167654F15924E57A8" = {
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "folder.iconcomposer.icon";
-			"path" = "App/AppIcon.icon";
-			"sourceTree" = "SOURCE_ROOT";
-		};
-		"F5C2753BD6F50E287952F722" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "3843CFE97786CB2656EB34E5";
-		};
-		"89E1FD6268CC0F221A2BE178" = {
-			"isa" = "XCBuildConfiguration";
-			"buildSettings" = {
-				"CLANG_WARN_SUSPICIOUS_MOVE" = "YES";
-				"GCC_WARN_UNDECLARED_SELECTOR" = "YES";
-				"IPHONEOS_DEPLOYMENT_TARGET" = "17.0";
-				"MACOSX_DEPLOYMENT_TARGET" = "14.0";
-				"SWIFT_STRICT_CONCURRENCY" = "complete";
-				"CLANG_WARN__DUPLICATE_METHOD_MATCH" = "YES";
-				"CLANG_WARN_INFINITE_RECURSION" = "YES";
-				"DEAD_CODE_STRIPPING" = "YES";
-				"SDKROOT" = "auto";
-				"ENABLE_TESTABILITY" = "YES";
-				"CLANG_WARN_BOOL_CONVERSION" = "YES";
-				"CLANG_WARN_UNREACHABLE_CODE" = "YES";
-				"ENABLE_STRICT_OBJC_MSGSEND" = "YES";
-				"CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING" = "YES";
-				"CLANG_WARN_STRICT_PROTOTYPES" = "YES";
-				"CLANG_WARN_ENUM_CONVERSION" = "YES";
-				"GCC_WARN_64_TO_32_BIT_CONVERSION" = "YES";
-				"CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER" = "YES";
-				"STRING_CATALOG_GENERATE_SYMBOLS" = "YES";
-				"SWIFT_VERSION" = "6.0";
-				"GCC_WARN_UNINITIALIZED_AUTOS" = "YES";
-				"ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS" = "YES";
-				"GCC_WARN_ABOUT_RETURN_TYPE" = "YES";
-				"CLANG_WARN_EMPTY_BODY" = "YES";
-				"CLANG_WARN_COMMA" = "YES";
-				"GCC_WARN_UNUSED_VARIABLE" = "YES";
-				"SWIFT_OPTIMIZATION_LEVEL" = "-Onone";
-				"CLANG_WARN_RANGE_LOOP_ANALYSIS" = "YES";
-				"CLANG_ENABLE_MODULES" = "YES";
-				"GCC_NO_COMMON_BLOCKS" = "YES";
-				"ENABLE_USER_SCRIPT_SANDBOXING" = "YES";
-				"CLANG_WARN_INT_CONVERSION" = "YES";
-				"CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS" = "YES";
-				"SUPPORTED_PLATFORMS" = "iphoneos iphonesimulator macosx";
-				"CLANG_WARN_CONSTANT_CONVERSION" = "YES";
-				"ONLY_ACTIVE_ARCH" = "YES";
-				"CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED" = "YES";
-				"CLANG_WARN_NON_LITERAL_NULL_CONVERSION" = "YES";
-				"GCC_WARN_UNUSED_FUNCTION" = "YES";
-				"SWIFT_ACTIVE_COMPILATION_CONDITIONS" = "DEBUG $(inherited)";
-				"CLANG_WARN_OBJC_LITERAL_CONVERSION" = "YES";
-				"DEBUG_INFORMATION_FORMAT" = "dwarf";
-				"CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF" = "YES";
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		1BD3EC2284E1D1EAACF8A62F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CODE_SIGN_STYLE = Automatic;
+				DEAD_CODE_STRIPPING = YES;
+				DEFINES_MODULE = YES;
+				ENABLE_MODULE_VERIFIER = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACH_O_TYPE = staticlib;
+				MODULE_VERIFIER_SUPPORTED_LANGUAGE_STANDARDS = "gnu17 gnu++14";
+				PRODUCT_BUNDLE_IDENTIFIER = it.brancatelli.imagobook.mobile.core;
+				PRODUCT_NAME = OpenBookCore;
+				SKIP_INSTALL = YES;
 			};
-			"name" = "Debug";
+			name = Release;
 		};
-		"DBAB126E76AC4AA9A0FA62B2" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "DBAB126E76AC4AA9A0FA62B1";
+		5A485B880CD57FB1A6A04211 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CODE_SIGN_STYLE = Automatic;
+				DEAD_CODE_STRIPPING = YES;
+				DEFINES_MODULE = YES;
+				ENABLE_MODULE_VERIFIER = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACH_O_TYPE = staticlib;
+				MODULE_VERIFIER_SUPPORTED_LANGUAGE_STANDARDS = "gnu17 gnu++14";
+				PRODUCT_BUNDLE_IDENTIFIER = it.brancatelli.imagobook.mobile.core;
+				PRODUCT_NAME = OpenBookCore;
+				SKIP_INSTALL = YES;
+			};
+			name = Debug;
 		};
-		"3BF2C0908FA1A949F0857078" = {
-			"path" = "App/AppStore.swift";
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "sourcecode.swift";
-			"sourceTree" = "SOURCE_ROOT";
-		};
-		"E9B2E96ABC5F6856F2BE79CF" = {
-			"isa" = "XCBuildConfiguration";
-			"buildSettings" = {
-				"ASSETCATALOG_COMPILER_APPICON_NAME" = "AppIcon";
-				"INFOPLIST_KEY_CFBundleName" = "ImagoBook";
-				"CLANG_ENABLE_OBJC_WEAK" = "YES";
-				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "App/ImagoBook.entitlements";
-				"LD_RUNPATH_SEARCH_PATHS" = (
+		5A8C91857F674E16E2724F47 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = App/ImagoBook.entitlements;
+				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "Apple Distribution";
+				CODE_SIGN_STYLE = Automatic;
+				"CODE_SIGN_STYLE[sdk=iphoneos*]" = Manual;
+				CURRENT_PROJECT_VERSION = 4;
+				DEAD_CODE_STRIPPING = YES;
+				DEVELOPMENT_TEAM = 7N73LAQU36;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = App/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = ImagoBook;
+				INFOPLIST_KEY_CFBundleName = ImagoBook;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.social-networking";
+				"INFOPLIST_KEY_NSPrincipalClass[sdk=macosx*]" = NSApplication;
+				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@executable_path/../Frameworks",
 				);
-				"INFOPLIST_FILE" = "App/Info.plist";
-				"MARKETING_VERSION" = "0.1.0";
-				"ENABLE_APP_SANDBOX" = "YES";
-				"INFOPLIST_KEY_NSPrincipalClass[sdk=macosx*]" = "NSApplication";
-				"PRODUCT_BUNDLE_IDENTIFIER" = "it.brancatelli.imagobook.mobile";
-				"SUPPORTS_MACCATALYST" = "NO";
-				"GENERATE_INFOPLIST_FILE" = "YES";
-				"TARGETED_DEVICE_FAMILY" = "1,2";
-				"CODE_SIGN_STYLE" = "Automatic";
-				"PRODUCT_NAME" = "ImagoBook";
-				"CURRENT_PROJECT_VERSION" = "1";
-				"ENABLE_HARDENED_RUNTIME" = "YES";
-				"DEAD_CODE_STRIPPING" = "YES";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = it.brancatelli.imagobook.mobile;
+				PRODUCT_NAME = ImagoBook;
+				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "ImagoBook TestFlight";
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
-			"name" = "Debug";
+			name = Release;
 		};
-		"54DB836857256E95182A9E7D" = {
-			"path" = "Sources/OpenBookCore/APIClient.swift";
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "sourcecode.swift";
-			"sourceTree" = "SOURCE_ROOT";
+		89E1FD6268CC0F221A2BE178 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = auto;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
 		};
-		"5A8C91857F674E16E2724F47" = {
-			"isa" = "XCBuildConfiguration";
-			"buildSettings" = {
-				"ASSETCATALOG_COMPILER_APPICON_NAME" = "AppIcon";
-				"MARKETING_VERSION" = "0.1.0";
-				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "App/ImagoBook.entitlements";
-				"CURRENT_PROJECT_VERSION" = "1";
-				"PRODUCT_BUNDLE_IDENTIFIER" = "it.brancatelli.imagobook.mobile";
-				"DEAD_CODE_STRIPPING" = "YES";
-				"SUPPORTS_MACCATALYST" = "NO";
-				"TARGETED_DEVICE_FAMILY" = "1,2";
-				"INFOPLIST_KEY_CFBundleName" = "ImagoBook";
-				"CODE_SIGN_STYLE" = "Automatic";
-				"LD_RUNPATH_SEARCH_PATHS" = (
+		E6DE6C99132752C914FEF632 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MACOSX_DEPLOYMENT_TARGET = 14.0;
+				SDKROOT = auto;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_STRICT_CONCURRENCY = complete;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		E9B2E96ABC5F6856F2BE79CF /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = App/ImagoBook.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 4;
+				DEAD_CODE_STRIPPING = YES;
+				DEVELOPMENT_TEAM = 7N73LAQU36;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = App/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = ImagoBook;
+				INFOPLIST_KEY_CFBundleName = ImagoBook;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.social-networking";
+				"INFOPLIST_KEY_NSPrincipalClass[sdk=macosx*]" = NSApplication;
+				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 					"@executable_path/../Frameworks",
 				);
-				"PRODUCT_NAME" = "ImagoBook";
-				"ENABLE_APP_SANDBOX" = "YES";
-				"INFOPLIST_KEY_NSPrincipalClass[sdk=macosx*]" = "NSApplication";
-				"ENABLE_HARDENED_RUNTIME" = "YES";
-				"CLANG_ENABLE_OBJC_WEAK" = "YES";
-				"INFOPLIST_FILE" = "App/Info.plist";
-				"GENERATE_INFOPLIST_FILE" = "YES";
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = it.brancatelli.imagobook.mobile;
+				PRODUCT_NAME = ImagoBook;
+				SUPPORTS_MACCATALYST = NO;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
-			"name" = "Release";
+			name = Debug;
 		};
-		"FBDC4F23F93125BBEEAE800C" = {
-			"isa" = "PBXGroup";
-			"name" = "Products";
-			"children" = (
-				"8BCD5BC4CDFDF0918087C782",
-				"D069509556BFAFFC25586CC3",
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		1D303251AE5A78ACD8D4DDB4 /* Build configuration list for PBXNativeTarget "OpenBookCore" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5A485B880CD57FB1A6A04211 /* Debug */,
+				1BD3EC2284E1D1EAACF8A62F /* Release */,
 			);
-			"sourceTree" = "<group>";
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
 		};
-		"78AE8C6BEB2A40A6D824CCEE" = {
-			"isa" = "PBXFrameworksBuildPhase";
-			"buildActionMask" = "2147483647";
-			"files" = (
-				"514F8CA3EA7137C21680EBA1",
+		41A2CC2D5321B7BB2E956CA5 /* Build configuration list for PBXProject "ImagoBook" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				89E1FD6268CC0F221A2BE178 /* Debug */,
+				E6DE6C99132752C914FEF632 /* Release */,
 			);
-			"runOnlyForDeploymentPostprocessing" = "0";
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
 		};
-		"1D303251AE5A78ACD8D4DDB4" = {
-			"isa" = "XCConfigurationList";
-			"defaultConfigurationIsVisible" = "0";
-			"defaultConfigurationName" = "Release";
-			"buildConfigurations" = (
-				"5A485B880CD57FB1A6A04211",
-				"1BD3EC2284E1D1EAACF8A62F",
+		A296CF4B7E708AB4E80076A9 /* Build configuration list for PBXNativeTarget "ImagoBook" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E9B2E96ABC5F6856F2BE79CF /* Debug */,
+				5A8C91857F674E16E2724F47 /* Release */,
 			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
 		};
-		"0112DAE3F84CB4DF5179BE01" = {
-			"path" = "App/Info.plist";
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "text.plist.xml";
-			"sourceTree" = "SOURCE_ROOT";
-		};
-		"D799BAE6088A90139B415FCC" = {
-			"isa" = "PBXContainerItemProxy";
-			"containerPortal" = "98F54143AB4E86B28C3AFEE0";
-			"remoteGlobalIDString" = "744DBEE4E0A69DC936004899";
-			"remoteInfo" = "OpenBookCore";
-			"proxyType" = "1";
-		};
-		"A296CF4B7E708AB4E80076A9" = {
-			"isa" = "XCConfigurationList";
-			"defaultConfigurationIsVisible" = "0";
-			"defaultConfigurationName" = "Release";
-			"buildConfigurations" = (
-				"E9B2E96ABC5F6856F2BE79CF",
-				"5A8C91857F674E16E2724F47",
-			);
-		};
-		"98F54143AB4E86B28C3AFEE0" = {
-			"buildConfigurationList" = "41A2CC2D5321B7BB2E956CA5";
-			"targets" = (
-				"C13732C8E715C9BEE4FA51C9",
-				"744DBEE4E0A69DC936004899",
-			);
-			"developmentRegion" = "it";
-			"knownRegions" = (
-				"it",
-				"en",
-				"Base",
-			);
-			"isa" = "PBXProject";
-			"compatibilityVersion" = "Xcode 14.0";
-			"productRefGroup" = "FBDC4F23F93125BBEEAE800C";
-			"projectDirPath" = "";
-			"attributes" = {
-				"LastUpgradeCheck" = "2720";
-				"BuildIndependentTargetsInParallel" = "YES";
-			};
-			"hasScannedForEncodings" = "0";
-			"projectRoot" = "";
-			"mainGroup" = "E50290A24C49A459B43487C5";
-		};
-		"D069509556BFAFFC25586CC3" = {
-			"path" = "OpenBookCore.framework";
-			"isa" = "PBXFileReference";
-			"explicitFileType" = "wrapper.framework";
-			"sourceTree" = "BUILT_PRODUCTS_DIR";
-		};
-		"6928E22696EFB5BAD99B2FAE" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "54DB836857256E95182A9E7D";
-		};
-		"D4C0AF2E5997990815A7D5A1" = {
-			"isa" = "PBXFrameworksBuildPhase";
-			"buildActionMask" = "2147483647";
-			"files" = (
-			);
-			"runOnlyForDeploymentPostprocessing" = "0";
-		};
-		"85A5AFECDB65E023213277A8" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "2E1418341971551D202DC2AF";
-		};
-		"ABBBFD8F11DE81D4DD6D415E" = {
-			"path" = "Sources/OpenBookCore/OAuth.swift";
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "sourcecode.swift";
-			"sourceTree" = "SOURCE_ROOT";
-		};
-		"514F8CA3EA7137C21680EBA1" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "D069509556BFAFFC25586CC3";
-		};
-		"E50290A24C49A459B43487C5" = {
-			"isa" = "PBXGroup";
-			"sourceTree" = "<group>";
-			"children" = (
-				"69F8D45498D7E20DA99BB780",
-				"82C062CB28C8FF6C54323B56",
-				"FBDC4F23F93125BBEEAE800C",
-			);
-		};
-		"DE58E2B17C19600779694943" = {
-			"isa" = "PBXTargetDependency";
-			"target" = "744DBEE4E0A69DC936004899";
-			"targetProxy" = "D799BAE6088A90139B415FCC";
-		};
-		"B0145090C14EEA62E4BF6060" = {
-			"isa" = "PBXSourcesBuildPhase";
-			"buildActionMask" = "2147483647";
-			"files" = (
-				"0097C6C49BA71E789C74FB2A",
-				"788C28856F7D77E596878126",
-				"DBAB126E76AC4AA9A0FA62B2",
-				"C378B4C00E76DBE9EED52CF9",
-				"6928E22696EFB5BAD99B2FAE",
-				"391810473412F6672193B0B4",
-				"F5C2753BD6F50E287952F722",
-				"BDC074DD3DFB9327046C61BA",
-				"C20521D646CBE400441BBD9A",
-				"920D73F01E17A50DD0366ED1",
-				"2724DB0C05064D0A0862C88C",
-				"60A4ED56570EE3AC28A819F5",
-				"D8D02A1DA496933665F82A58",
-				"C3C3FE47CBA0F77AE7883BB7",
-				"4326393DECD8F7383EEC7283",
-				"56CB4BAD86ADC0CD8367ED07",
-				"F0810020258C1EAE6315D436",
-				"AEF318B34ED84A46A24E1119",
-				"0028D5C58E234227AC037B51",
-			);
-			"runOnlyForDeploymentPostprocessing" = "0";
-		};
-		"5A485B880CD57FB1A6A04211" = {
-			"isa" = "XCBuildConfiguration";
-			"buildSettings" = {
-				"GENERATE_INFOPLIST_FILE" = "YES";
-				"MODULE_VERIFIER_SUPPORTED_LANGUAGE_STANDARDS" = "gnu17 gnu++14";
-				"DEAD_CODE_STRIPPING" = "YES";
-				"PRODUCT_NAME" = "OpenBookCore";
-				"PRODUCT_BUNDLE_IDENTIFIER" = "it.brancatelli.imagobook.mobile.core";
-				"CODE_SIGN_STYLE" = "Automatic";
-				"ENABLE_MODULE_VERIFIER" = "YES";
-				"DEFINES_MODULE" = "YES";
-				"SKIP_INSTALL" = "YES";
-				"CLANG_ENABLE_OBJC_WEAK" = "YES";
-				"MACH_O_TYPE" = "staticlib";
-			};
-			"name" = "Debug";
-		};
-		"5BDFB515E234039D0A681E23" = {
-			"path" = "Sources/OpenBookCore/Posts.swift";
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "sourcecode.swift";
-			"sourceTree" = "SOURCE_ROOT";
-		};
-		"C13732C8E715C9BEE4FA51C9" = {
-			"buildConfigurationList" = "A296CF4B7E708AB4E80076A9";
-			"productReference" = "8BCD5BC4CDFDF0918087C782";
-			"productType" = "com.apple.product-type.application";
-			"productName" = "ImagoBook";
-			"isa" = "PBXNativeTarget";
-			"buildPhases" = (
-				"971ED9D05B25DB6C4D7680D4",
-				"78AE8C6BEB2A40A6D824CCEE",
-				"F0AB126E76AC4AA9A0FA62B3",
-			);
-			"dependencies" = (
-				"DE58E2B17C19600779694943",
-			);
-			"name" = "ImagoBook";
-			"buildRules" = (
-			);
-		};
-		"69F8D45498D7E20DA99BB780" = {
-			"isa" = "PBXGroup";
-			"name" = "App";
-			"children" = (
-				"33184DD06FA71128F24C84AF",
-				"2B419ED53C0DC93D93DA45BC",
-				"5410386D84BBA11F21D20DE9",
-				"880725E3587945288311372E",
-				"D15D814167654F15924E57A8",
-				"AB9E6B3EEB097307CEBD92D9",
-				"9BB8AC66408851A44E4A7EE6",
-				"689742D224DBE4C11D2036EF",
-				"43F4C8393E1E734E4B18830D",
-				"55EA8C738A35BF87B664AE1F",
-				"2E1418341971551D202DC2AF",
-				"3BF2C0908FA1A949F0857078",
-				"90BC6912DFB2C4682877C176",
-				"0CB124EB97FF5B085C8D0E85",
-				"69B2C92E80DE10FC85FA98F6",
-				"0112DAE3F84CB4DF5179BE01",
-				"79A64683552F47F211D562F1",
-				"1EB09BAB82EAB5EA3E057222",
-				"F5265ECFFE12DF4FB77643C6",
-				"F1DF01A0224BF674829A8DA9",
-				"97E74DFDFCA7BB6C6BBBCB98",
-				"E4B06BC0A553F923F06AF903",
-			);
-			"sourceTree" = "<group>";
-		};
-		"0CB124EB97FF5B085C8D0E85" = {
-			"path" = "App/KeychainStore.swift";
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "sourcecode.swift";
-			"sourceTree" = "SOURCE_ROOT";
-		};
-		"BDC074DD3DFB9327046C61BA" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "ABBBFD8F11DE81D4DD6D415E";
-		};
-		"69B2C92E80DE10FC85FA98F6" = {
-			"path" = "App/ImagoBookApp.swift";
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "sourcecode.swift";
-			"sourceTree" = "SOURCE_ROOT";
-		};
-		"79A64683552F47F211D562F1" = {
-			"path" = "App/ImagoBook.entitlements";
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "text.plist.entitlements";
-			"sourceTree" = "SOURCE_ROOT";
-		};
-		"DBAB126E76AC4AA9A0FA62B1" = {
-			"path" = "Sources/OpenBookCore/CredentialRenewal.swift";
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "sourcecode.swift";
-			"sourceTree" = "SOURCE_ROOT";
-		};
-		"1BD3EC2284E1D1EAACF8A62F" = {
-			"isa" = "XCBuildConfiguration";
-			"buildSettings" = {
-				"GENERATE_INFOPLIST_FILE" = "YES";
-				"MODULE_VERIFIER_SUPPORTED_LANGUAGE_STANDARDS" = "gnu17 gnu++14";
-				"DEAD_CODE_STRIPPING" = "YES";
-				"PRODUCT_NAME" = "OpenBookCore";
-				"PRODUCT_BUNDLE_IDENTIFIER" = "it.brancatelli.imagobook.mobile.core";
-				"CODE_SIGN_STYLE" = "Automatic";
-				"ENABLE_MODULE_VERIFIER" = "YES";
-				"DEFINES_MODULE" = "YES";
-				"SKIP_INSTALL" = "YES";
-				"CLANG_ENABLE_OBJC_WEAK" = "YES";
-				"MACH_O_TYPE" = "staticlib";
-			};
-			"name" = "Release";
-		};
-		"C378B4C00E76DBE9EED52CF9" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "5BDFB515E234039D0A681E23";
-		};
-		"391810473412F6672193B0B4" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "930626057EFDF972D0078FA8";
-		};
-		"2E1418341971551D202DC2AF" = {
-			"path" = "App/PhotoTimelineView.swift";
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "sourcecode.swift";
-			"sourceTree" = "SOURCE_ROOT";
-		};
-		"930626057EFDF972D0078FA8" = {
-			"path" = "Sources/OpenBookCore/Instance.swift";
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "sourcecode.swift";
-			"sourceTree" = "SOURCE_ROOT";
-		};
-		"1EB09BAB82EAB5EA3E057222" = {
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "sourcecode.swift";
-			"path" = "App/PhotoCarouselView.swift";
-			"sourceTree" = "<group>";
-		};
-		"79A9C114ED0FE0B67355ACBA" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "1EB09BAB82EAB5EA3E057222";
-		};
-		"3C696A5AE7765ECA666BBF8C" = {
-			"isa" = "PBXFileReference";
-			"lastKnownFileType" = "sourcecode.swift";
-			"path" = "Sources/OpenBookCore/PhotoFeed.swift";
-			"sourceTree" = "<group>";
-		};
-		"C20521D646CBE400441BBD9A" = {
-			"isa" = "PBXBuildFile";
-			"fileRef" = "3C696A5AE7765ECA666BBF8C";
-		};
+/* End XCConfigurationList section */
 	};
-	"rootObject" = "98F54143AB4E86B28C3AFEE0";
+	rootObject = 98F54143AB4E86B28C3AFEE0 /* Project object */;
 }

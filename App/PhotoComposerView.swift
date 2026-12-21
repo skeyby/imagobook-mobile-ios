@@ -72,7 +72,9 @@ struct PhotoComposerView: View {
                     if let result = draft.publication {
                         receipt(result, draft: draft)
                     } else {
-                        editor(draft)
+                        GeometryReader { area in
+                            editor(draft, availableSize: area.size)
+                        }
                     }
                 } else if selection != nil {
                     ProgressView("Importazione…").frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -172,11 +174,11 @@ struct PhotoComposerView: View {
         draft = PostComposer(file: file, api: store.api)
     }
 
-    private func editor(_ draft: PostComposer) -> some View {
+    private func editor(_ draft: PostComposer, availableSize: CGSize) -> some View {
         @Bindable var draft = draft
         return ScrollView {
             VStack(spacing: 0) {
-                ComposerPreview(file: draft.file)
+                ComposerPreview(file: draft.file, availableSize: availableSize)
                     .clipShape(RoundedRectangle(cornerRadius: 4))
                     .overlay { FeedOutline(shape: RoundedRectangle(cornerRadius: 4)) }
                 VStack(alignment: .leading, spacing: 12) {
@@ -347,6 +349,7 @@ struct PhotoComposerView: View {
 
 private struct ComposerPreview: View {
     let file: DraftMediaFile
+    let availableSize: CGSize
     @State private var image: CGImage?
     @State private var player: AVPlayer?
     @State private var videoAspect: CGFloat = 16.0 / 9.0
@@ -354,8 +357,12 @@ private struct ComposerPreview: View {
 
     var body: some View {
         Group {
-            if let image { Image(decorative: image, scale: 1).resizable().scaledToFit() }
-            else if let player {
+            if let image {
+                let height = availableSize.width * CGFloat(image.height) / CGFloat(image.width)
+                Image(decorative: image, scale: 1)
+                    .resizable().scaledToFit()
+                    .frame(height: min(height, availableSize.height * 0.75))
+            } else if let player {
                 Color.black.aspectRatio(videoAspect, contentMode: .fit)
                     .overlay { VideoPlayer(player: player) }
             }
