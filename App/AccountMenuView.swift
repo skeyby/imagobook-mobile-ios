@@ -5,9 +5,8 @@ import SwiftUI
 struct AccountMenuView: View {
     @EnvironmentObject private var store: AppStore
     let instanceHost: String
-    let isFeedLoading: Bool
+    let isLoading: Bool
     let availableWidth: CGFloat
-    let refreshTitle: String
     let onOpenProfile: (String) -> Void
     let onRefresh: () -> Void
     let onDisconnect: () -> Void
@@ -57,8 +56,8 @@ struct AccountMenuView: View {
                 .disabled(store.account.isLoading)
             }
 
-            Button(action: onRefresh) { row(refreshTitle, systemImage: "arrow.clockwise") }
-                .disabled(isFeedLoading)
+            Button(action: onRefresh) { row("Aggiorna", systemImage: "arrow.clockwise") }
+                .disabled(isLoading)
 
             Button(role: .destructive, action: onDisconnect) {
                 row("Scollega istanza", systemImage: "rectangle.portrait.and.arrow.right")

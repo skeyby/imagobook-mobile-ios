@@ -214,6 +214,21 @@ private final class TimelineProtocol: URLProtocol, @unchecked Sendable {
         #expect(!feed.timeline.hasNext)
     }
 
+    @Test func clearPhotosUseFullResolutionAndNeverFallBackToTheWarningPreview() throws {
+        let object = try postObject(1, images: true)
+        var value = (object["postAttachments"] as! [[String: Any]])[0]
+        func media() throws -> Media { try JSONDecoder().decode(Media.self, from: JSONSerialization.data(withJSONObject: value)) }
+        value["mediaUrl"] = "https://media.example/full-hdr.avif"
+        value["mediaMimeType"] = "image/avif"
+        #expect(try media().photoURL?.lastPathComponent == "full-hdr.avif")
+        #expect(try media().imagePreviewURL?.lastPathComponent == "preview.jpg")
+        value["mediaUrl"] = "file:///private/tmp/not-public.jpg"
+        #expect(try media().photoURL == nil)
+        value["mediaUrl"] = "https://media.example/clip.mp4"
+        value["mediaMimeType"] = "video/mp4"
+        #expect(try media().photoURL == nil)
+    }
+
     @Test func videoPreviewsDoNotTreatTheStreamAsAnImageAndURLsArePublicHTTPOnly() throws {
         var object = try postObject(1, images: true)
         var value = (object["postAttachments"] as! [[String: Any]])[0]

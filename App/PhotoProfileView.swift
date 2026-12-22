@@ -7,23 +7,23 @@ struct PhotoProfileView: View {
     @State private var profile: PersonProfile
     @State private var feed: PhotoFeed?
     private let api: APIClient
-    let onOpenProfile: (PersonReference) -> Void
+    let account: AccountNavigation
     let onOpenPost: ((Post, Int, PostContentConsent?) -> Void)?
 
-    init(personID: String, api: APIClient, onOpenProfile: @escaping (PersonReference) -> Void,
+    init(personID: String, api: APIClient, account: AccountNavigation,
          onOpenPost: ((Post, Int, PostContentConsent?) -> Void)? = nil) {
         _profile = State(initialValue: PersonProfile(source: .person(personID), api: api))
         _feed = State(initialValue: PhotoFeed(source: .person(personID), api: api))
         self.api = api
-        self.onOpenProfile = onOpenProfile
+        self.account = account
         self.onOpenPost = onOpenPost
     }
 
-    init(mention: PostMention, api: APIClient, onOpenProfile: @escaping (PersonReference) -> Void,
+    init(mention: PostMention, api: APIClient, account: AccountNavigation,
          onOpenPost: ((Post, Int, PostContentConsent?) -> Void)? = nil) {
         _profile = State(initialValue: PersonProfile(source: .mention(mention), api: api))
         self.api = api
-        self.onOpenProfile = onOpenProfile
+        self.account = account
         self.onOpenPost = onOpenPost
     }
 
@@ -31,13 +31,7 @@ struct PhotoProfileView: View {
         Group {
             if let feed {
                 PhotoPostList(feed: feed, emptyTitle: "Nessuna foto o video disponibile",
-                              onOpenProfile: onOpenProfile, onOpenPost: onOpenPost, refreshHeader: {
-                    let session = store.sessionRevision
-                    await loadProfile()
-                    guard session == store.sessionRevision, !Task.isCancelled, self.feed === feed else { return false }
-                    await loadFollow()
-                    return session == store.sessionRevision && !Task.isCancelled && self.feed === feed
-                }) {
+                              onOpenProfile: account.openAuthor, onOpenPost: onOpenPost) {
                     PhotoProfileHeader(profile: profile, reload: loadProfile)
                 }
                 .id(feed.source)
@@ -46,6 +40,7 @@ struct PhotoProfileView: View {
                     .background { FeedAppearance.background(for: colorScheme).ignoresSafeArea() }
             }
         }
+        .accountRefresh(account, isLoading: profile.isLoading || feed?.isLoading == true, action: refresh)
         .navigationTitle(profile.person?.displayName ?? "")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -57,6 +52,17 @@ struct PhotoProfileView: View {
         .task(id: [profile.person?.id, store.account.person?.id]) {
             await loadFollow()
         }
+    }
+
+    private func refresh() async {
+        let session = store.sessionRevision
+        let previousFeed = feed
+        await loadProfile()
+        // A newly resolved mention creates its own feed and starts its initial load.
+        guard session == store.sessionRevision, !Task.isCancelled, let feed, feed === previousFeed else { return }
+        await loadFollow()
+        guard session == store.sessionRevision, !Task.isCancelled, self.feed === feed else { return }
+        await store.loadPhotos(feed, reset: true)
     }
 
     private func loadFollow() async {

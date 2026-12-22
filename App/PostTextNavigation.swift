@@ -39,7 +39,7 @@ struct SocialText: View {
 
 struct HashtagPostView: View {
     let tag: PostHashtag
-    let onOpenProfile: (PersonReference) -> Void
+    let account: AccountNavigation
     let onOpenPost: (Post, Int, PostContentConsent?) -> Void
     @EnvironmentObject private var store: AppStore
     @State private var feed: PhotoFeed
@@ -48,17 +48,17 @@ struct HashtagPostView: View {
     private var state: HashtagFollows.State? { store.hashtagFollows.states[tag] }
     private var busy: Bool { store.hashtagFollows.busy.contains(tag) }
 
-    init(tag: PostHashtag, api: APIClient, onOpenProfile: @escaping (PersonReference) -> Void,
+    init(tag: PostHashtag, api: APIClient, account: AccountNavigation,
          onOpenPost: @escaping (Post, Int, PostContentConsent?) -> Void) {
         self.tag = tag
-        self.onOpenProfile = onOpenProfile
+        self.account = account
         self.onOpenPost = onOpenPost
         _feed = State(initialValue: PhotoFeed(source: .hashtag(tag), api: api))
     }
 
     var body: some View {
         PhotoPostList(feed: feed, emptyTitle: "Nessuna foto o video per \(tag.title)",
-                      onOpenProfile: onOpenProfile, onOpenPost: onOpenPost) {
+                      onOpenProfile: account.openAuthor, onOpenPost: onOpenPost) {
             VStack(spacing: 12) {
                 ProfileActionRow(shareItem: tag.title, shareLabel: "Condividi hashtag", shareID: "hashtag-share") {
                     followButton
@@ -81,14 +81,24 @@ struct HashtagPostView: View {
             .padding(.vertical, 20)
             .frame(maxWidth: .infinity)
         }
-        .task(id: tag) {
-            await store.hashtagFollows.perform(.load, tag: tag, credentials: store.authorizedCredentials)
-        }
+        .accountRefresh(account, isLoading: feed.isLoading || busy, action: refresh)
+        .task(id: tag) { await loadFollow() }
         .navigationTitle(tag.title)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         #endif
+    }
+
+    private func loadFollow() async {
+        await store.hashtagFollows.perform(.load, tag: tag, credentials: store.authorizedCredentials)
+    }
+
+    private func refresh() async {
+        let session = store.sessionRevision
+        await loadFollow()
+        guard session == store.sessionRevision, !Task.isCancelled else { return }
+        await store.loadPhotos(feed, reset: true)
     }
 
     private var appearance: (symbol: String, label: String) {

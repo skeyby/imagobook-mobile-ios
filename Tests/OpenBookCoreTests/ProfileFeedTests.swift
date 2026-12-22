@@ -78,6 +78,25 @@ private final class ProfileFeedProtocol: URLProtocol, @unchecked Sendable {
         return (key, APIClient(session: URLSession(configuration: config)), try Credentials(instance: Instance("https://example.org"), clientID: "client", token: token))
     }
 
+    @Test func refreshingProfileRestartsOnlyItsOwnFeed() async throws {
+        let (key, api, credentials) = try setup()
+        let current = PhotoFeed(source: .person(profileID), api: api)
+        let previous = PhotoFeed(source: .person(profileID), api: api)
+        for feed in [previous, current] {
+            await feed.load(reset: true) { credentials }
+            await feed.load(reset: false) { credentials }
+            #expect(feed.posts.map(\.id) == [firstPostID, secondPostID])
+        }
+        let previousCursor = try #require(previous.timeline.nextPage)
+        await current.load(reset: true) { credentials }
+        #expect(current.posts.map(\.id) == [firstPostID])
+        #expect(current.timeline.nextPage != previousCursor)
+        #expect(previous.posts.map(\.id) == [firstPostID, secondPostID])
+        #expect(previous.timeline.nextPage == previousCursor)
+        #expect(ProfileFeedBackend.shared.state(key).requests == 5)
+        #expect(ProfileFeedBackend.shared.state(key).valid)
+    }
+
     @Test func profileUsesCompositeCursorWithoutEngineOrPageSize() async throws {
         let (key, api, credentials) = try setup()
         let feed = PhotoFeed(source: .person(profileID.uppercased()), api: api)

@@ -7,6 +7,7 @@ private struct PostDestination: Hashable {
     let source: Post
     let selection: Int
     let consent: PostContentConsent?
+    let composer: CommentComposer
     static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
     func hash(into hasher: inout Hasher) { hasher.combine(id) }
 }
@@ -21,6 +22,7 @@ private enum ImagoRoute: Hashable {
 struct PhotoTimelineView: View {
     @EnvironmentObject private var store: AppStore
     @State private var feed: PhotoFeed
+    @State private var discardPost: PostDestination?
     @State private var path: [ImagoRoute] = []
     @State private var availableWidth: CGFloat = 360
     @State private var composing = false
@@ -37,7 +39,7 @@ struct PhotoTimelineView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            PhotoPostList(feed: feed, emptyTitle: "Nessuna foto o video nella tua timeline", onOpenProfile: openProfile, onOpenPost: openPost,
+            PhotoPostList(feed: feed, emptyTitle: "Nessuna foto o video nella tua timeline", onOpenProfile: account.openAuthor, onOpenPost: openPost,
                           onScrollOffsetChange: header.update) {
                 Color.clear.frame(height: headerHeight).accessibilityHidden(true)
             }
@@ -62,7 +64,8 @@ struct PhotoTimelineView: View {
                     .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: header.isVisible)
                 }
                 .overlay(alignment: .topTrailing) {
-                    accountButton(floating: true).padding(.top, 5).padding(.trailing, 16)
+                    AccountButton(account: account, isLoading: feed.isLoading || store.account.isLoading, refresh: refreshHome)
+                        .padding(.top, 5).padding(.trailing, 16)
                 }
                 .overlay(alignment: .bottom) {
                     Button { composing = true } label: {
@@ -83,6 +86,7 @@ struct PhotoTimelineView: View {
                 #else
                 .sheet(isPresented: $composing) { composer.frame(minWidth: 430, minHeight: 570) }
                 #endif
+                .refreshable { await refreshHome() }
                 .navigationTitle("Imago")
                 #if os(iOS)
                 .toolbar(.hidden, for: .navigationBar)
@@ -95,15 +99,20 @@ struct PhotoTimelineView: View {
                         #endif
                         .toolbar {
                             ToolbarItem(placement: .navigation) {
-                                BackButton()
-                            }
-                            .flatBackground()
-                            ToolbarItem(placement: .primaryAction) {
-                                accountButton(floating: false)
+                                BackButton { goBack(from: route) }
                             }
                             .flatBackground()
                         }
                 }
+        }
+        .photoZoomHost()
+        .alert("Eliminare la bozza del commento?", isPresented: Binding(
+            get: { discardPost != nil }, set: { if !$0 { discardPost = nil } }
+        ), presenting: discardPost) { post in
+            Button("Elimina bozza", role: .destructive) {
+                if path.last == .post(post), !post.composer.isSending { path.removeLast() }
+            }
+            Button("Continua a scrivere", role: .cancel) {}
         }
         .environment(\.openPostText, openTextDestination)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { availableWidth = $0 }
@@ -124,17 +133,17 @@ struct PhotoTimelineView: View {
     private func destination(for route: ImagoRoute) -> some View {
         switch route {
         case .profile(let personID):
-            PhotoProfileView(personID: personID, api: store.api, onOpenProfile: openProfile, onOpenPost: openPost)
+            PhotoProfileView(personID: personID, api: store.api, account: account, onOpenPost: openPost)
                 .id(personID)
         case .mention(let mention):
-            PhotoProfileView(mention: mention, api: store.api, onOpenProfile: openProfile, onOpenPost: openPost)
+            PhotoProfileView(mention: mention, api: store.api, account: account, onOpenPost: openPost)
                 .id(mention)
         case .hashtag(let tag):
-            HashtagPostView(tag: tag, api: store.api, onOpenProfile: openProfile, onOpenPost: openPost)
+            HashtagPostView(tag: tag, api: store.api, account: account, onOpenPost: openPost)
                 .id(tag)
         case .post(let destination):
             PostDetailView(source: destination.source, selection: destination.selection, consent: destination.consent,
-                           api: store.api, onOpenProfile: openProfile)
+                           api: store.api, account: account, composer: destination.composer)
                 .id(destination.id)
         }
     }
@@ -149,18 +158,32 @@ struct PhotoTimelineView: View {
             let travel = rtl ? -drag.translation.width : drag.translation.width
             guard path.last == route, edge <= 20, travel > 60,
                   travel > 2 * abs(drag.translation.height) else { return }
-            path.removeLast()
+            goBack(from: route)
         }
     }
     #endif
 
-    private func accountButton(floating: Bool) -> some View {
-        AccountButton(floating: floating, instanceHost: instanceHost, availableWidth: availableWidth,
-                      feed: feed, onOpenProfile: openProfile(id:))
+    private func goBack(from route: ImagoRoute) {
+        guard path.last == route else { return }
+        if case .post(let post) = route {
+            guard !post.composer.isSending else { return }
+            if post.composer.hasDraft {
+                discardPost = post
+                return
+            }
+        }
+        path.removeLast()
     }
 
-    private func openProfile(_ person: PersonReference) {
-        openProfile(id: person.id)
+    private var account: AccountNavigation {
+        AccountNavigation(instanceHost: instanceHost, availableWidth: availableWidth, openProfile: openProfile(id:))
+    }
+
+    private func refreshHome() async {
+        let session = store.sessionRevision
+        await loadAccount()
+        guard session == store.sessionRevision, !Task.isCancelled else { return }
+        await store.loadPhotos(feed, reset: true)
     }
 
     private func openTextDestination(_ destination: PostText.Destination) {
@@ -181,7 +204,8 @@ struct PhotoTimelineView: View {
 
     private func openPost(_ post: Post, _ selection: Int, _ consent: PostContentConsent?) {
         if case .post(let current) = path.last, current.source.id.lowercased() == post.id.lowercased() { return }
-        path.append(.post(PostDestination(source: post, selection: selection, consent: consent)))
+        path.append(.post(PostDestination(source: post, selection: selection, consent: consent,
+                                          composer: CommentComposer(postID: post.id, api: store.api))))
     }
 
     private func loadAccount() async {
@@ -201,10 +225,10 @@ extension ToolbarContent {
 }
 
 private struct BackButton: View {
-    @Environment(\.dismiss) private var dismiss
+    let action: () -> Void
 
     var body: some View {
-        Button { dismiss() } label: {
+        Button(action: action) {
             Image(systemName: "chevron.backward")
                 .font(.system(size: 19, weight: .semibold))
         }
@@ -218,15 +242,35 @@ private struct BackButton: View {
     }
 }
 
+struct AccountNavigation {
+    let instanceHost: String
+    let availableWidth: CGFloat
+    let openProfile: (String) -> Void
+
+    func openAuthor(_ person: PersonReference) { openProfile(person.id) }
+}
+
+extension View {
+    func accountRefresh(_ account: AccountNavigation, isLoading: Bool,
+                        action: @escaping @MainActor @Sendable () async -> Void) -> some View {
+        self.refreshable { await action() }
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    AccountButton(account: account, isLoading: isLoading, refresh: action)
+                }
+                .flatBackground()
+            }
+    }
+}
+
 /// Each navigation bar anchors its own popover.
 private struct AccountButton: View {
     @EnvironmentObject private var store: AppStore
     @State private var showsAccount = false
-    let floating: Bool
-    let instanceHost: String
-    let availableWidth: CGFloat
-    let feed: PhotoFeed
-    let onOpenProfile: (String) -> Void
+    @State private var refreshSession: Int?
+    let account: AccountNavigation
+    let isLoading: Bool
+    let refresh: @MainActor () async -> Void
 
     var body: some View {
         Button { showsAccount.toggle() } label: {
@@ -234,29 +278,36 @@ private struct AccountButton: View {
                 .accessibilityHidden(true)
         }
         .buttonStyle(FeedCircleButtonStyle.navigation)
+        .overlay {
+            if refreshSession != nil {
+                ProgressView().controlSize(.small)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(.background.opacity(0.85), in: Circle())
+                    .allowsHitTesting(false)
+            }
+        }
         .accessibilityLabel(store.account.person.map { "Account di \($0.displayName)" } ?? "Account")
         .accessibilityIdentifier("account-menu")
         .popover(isPresented: $showsAccount, arrowEdge: .top) {
-            AccountMenuView(instanceHost: instanceHost, isFeedLoading: feed.isLoading,
-                            availableWidth: availableWidth,
-                            refreshTitle: floating ? "Aggiorna" : "Aggiorna Home",
+            AccountMenuView(instanceHost: account.instanceHost, isLoading: isLoading || refreshSession != nil,
+                            availableWidth: account.availableWidth,
                             onOpenProfile: { id in
                                 showsAccount = false
-                                onOpenProfile(id)
+                                account.openProfile(id)
                             }, onRefresh: {
                                 showsAccount = false
-                                let session = store.sessionRevision
-                                Task {
-                                    guard session == store.sessionRevision else { return }
-                                    await store.account.load(credentials: store.authorizedCredentials)
-                                    guard session == store.sessionRevision else { return }
-                                    await store.loadPhotos(feed, reset: true)
-                                }
+                                refreshSession = store.sessionRevision
                             }, onDisconnect: {
                                 showsAccount = false
                                 store.disconnect()
                             })
                 .presentationCompactAdaptation(.popover)
+        }
+        .task(id: refreshSession) {
+            guard let session = refreshSession else { return }
+            defer { refreshSession = nil }
+            guard session == store.sessionRevision, !Task.isCancelled else { return }
+            await refresh()
         }
     }
 }

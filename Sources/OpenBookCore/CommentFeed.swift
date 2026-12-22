@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// Read-only thread pagination, adapted from the sibling client.
+/// Thread pagination, adapted from the sibling client.
 @MainActor @Observable
 public final class CommentFeed {
     public enum Availability: Equatable, Sendable { case unknown, available, unsupported }
@@ -18,8 +18,26 @@ public final class CommentFeed {
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var seenAnchors: Set<String> = []
     @ObservationIgnored private var resetRequested = false
+    @ObservationIgnored private var pendingCreations: [Comment] = []
 
     public init(postID: String, api: APIClient = APIClient()) { self.postID = postID; self.api = api }
+
+    /// A page already in flight can predate the write. Keep confirmed comments
+    /// until the last page, letting server order and representations win.
+    public func appendCreated(_ comment: Comment) {
+        guard availability == .available,
+              comment.commentPostId.lowercased() == postID.lowercased(),
+              !pendingCreations.contains(where: { $0.id.lowercased() == comment.id.lowercased() }) else { return }
+        pendingCreations.append(comment)
+        if !isLoading { mergeCreations() }
+    }
+
+    private func mergeCreations() {
+        guard !hasNext, !pendingCreations.isEmpty else { return }
+        var ids = Set(comments.map { $0.id.lowercased() })
+        comments.append(contentsOf: pendingCreations.filter { ids.insert($0.id.lowercased()).inserted })
+        pendingCreations.removeAll()
+    }
 
     public func reset() {
         generation += 1
@@ -37,6 +55,7 @@ public final class CommentFeed {
         guard reset || (hasNext && !needsRestart && (errorMessage == nil || retry)) else { return nil }
         isLoading = true; errorMessage = nil
         let generation = generation
+        let pendingBeforeRead = pendingCreations.count
         var result: [Comment]?
         do {
             let auth = try await credentials()
@@ -46,7 +65,13 @@ public final class CommentFeed {
             try Task.checkCancellation()
             guard generation == self.generation else { return nil }
             if !resetRequested {
-                if reset { clear(); needsRestart = false }
+                if reset {
+                    // A fresh read supersedes earlier writes, including comments
+                    // that may have since been removed on the server.
+                    pendingCreations.removeFirst(pendingBeforeRead)
+                    clearPages()
+                    needsRestart = false
+                }
                 var ids = Set(comments.map { $0.id.lowercased() })
                 comments.append(contentsOf: page.comments.filter { ids.insert($0.id.lowercased()).inserted })
                 if !page.comments.isEmpty, let next = page.nextPage {
@@ -84,11 +109,63 @@ public final class CommentFeed {
         let restart = resetRequested
         resetRequested = false
         if restart && !Task.isCancelled { return await load(reset: true, credentials: credentials) }
+        mergeCreations()
         return result
     }
 
-    private func clear() { comments = []; nextPage = nil; seenAnchors = []; hasLoaded = false }
+    private func clear() {
+        pendingCreations.removeAll()
+        clearPages()
+    }
+
+    private func clearPages() {
+        comments = []; nextPage = nil; seenAnchors = []; hasLoaded = false
+    }
     private func markUnsupported() {
         availability = .unsupported; errorMessage = nil; needsRestart = false; resetRequested = false
+    }
+}
+
+/// One in-memory draft per post detail. A failed read never changes the outcome of a write.
+@MainActor @Observable
+public final class CommentComposer {
+    public var text = "" {
+        didSet { if !isSending && !uncertain { message = nil } }
+    }
+    public private(set) var isSending = false
+    public private(set) var uncertain = false
+    public private(set) var message: String?
+    public var hasDraft: Bool { !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    private let postID: String
+    private let api: APIClient
+
+    public init(postID: String, api: APIClient) {
+        self.postID = postID
+        self.api = api
+    }
+
+    public func send(confirmRetry: Bool = false, onCreated: (Comment?) -> Void = { _ in },
+                     credentials: () async throws -> Credentials) async -> Bool {
+        guard hasDraft, !isSending, !uncertain || confirmRetry else { return false }
+        let content = text
+        isSending = true
+        message = nil
+        defer { isSending = false }
+        do {
+            let auth = try await credentials()
+            try Task.checkCancellation()
+            let created = try await api.createComment(postID: postID, content: content, credentials: auth)
+            uncertain = false
+            if text == content { text = "" }
+            message = "Commento pubblicato."
+            onCreated(created)
+            return true
+        } catch is UnconfirmedPublication {
+            uncertain = true
+            message = "Invio non confermato. Controlla i commenti prima di riprovare."
+        } catch {
+            message = error.localizedDescription
+        }
+        return false
     }
 }

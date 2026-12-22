@@ -224,6 +224,27 @@ public struct APIClient: Sendable {
         }
     }
 
+    func createComment(postID: String, content: String, credentials: Credentials) async throws -> Comment? {
+        var request = try postRequest(id: postID, suffix: "/comments", credentials: credentials)
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(["commentContent": content])
+        do {
+            // A 201 confirms creation even if the representation cannot be decoded.
+            let (data, reply) = try await response(request)
+            guard reply.statusCode == 201 else { throw UnconfirmedPublication() }
+            guard let comment = try? JSONDecoder().decode(Comment.self, from: data),
+                  UUID(uuidString: comment.id) != nil, comment.commentParentId == nil,
+                  comment.commentPostId.lowercased() == postID.lowercased() else { return nil }
+            return comment
+        } catch OpenBookError.http(let code, let message) where (400..<500).contains(code) && code != 408 || code == 501 {
+            if [405, 501].contains(code) {
+                throw OpenBookError.message("Questa istanza non supporta l’invio di commenti.")
+            }
+            throw OpenBookError.http(code, message)
+        } catch { throw UnconfirmedPublication() }
+    }
+
     public func comments(postID: String, nextPage: URL? = nil, credentials: Credentials) async throws -> CommentsPage {
         var request = try postRequest(id: postID, suffix: "/comments", credentials: credentials)
         request.url = credentials.instance.url("/rest/v1/posts/\(postID.lowercased())/comments", query: [
@@ -335,7 +356,7 @@ public struct APIClient: Sendable {
                fields.allSatisfy({ $0 == "postAttributes" || $0 == "postAttributes.postLocation" || $0.hasPrefix("postAttributes.postLocation.") }) {
                 throw OpenBookError.http(422, "L’istanza non ha accettato la posizione. Puoi disattivarla e riprovare.")
             }
-            if uploadFile != nil, response.statusCode == 403,
+            if request.httpMethod == "POST", response.statusCode == 403,
                (try? JSONDecoder().decode(Failure.self, from: data))?.code == "emailVerificationRequired" {
                 throw OpenBookError.http(403, "Verifica il tuo indirizzo email sul sito dell’istanza prima di pubblicare post o commenti. Dopo la verifica puoi riprovare senza accedere nuovamente.")
             }
@@ -353,6 +374,8 @@ public struct APIClient: Sendable {
             case 401: fallback = "Sessione scaduta o revocata. Scollega l’istanza e accedi nuovamente."
             case 403: fallback = "L’account non può accedere a questa risorsa."
             case 404: fallback = "Risorsa non trovata o non disponibile."
+            case 422 where request.httpMethod == "POST" && request.url?.lastPathComponent == "comments":
+                fallback = "Controlla il testo e la lunghezza del commento."
             case 422 where uploadFile != nil: fallback = "Controlla il testo, il formato e le dimensioni dell’allegato."
             case 422: fallback = "Il riferimento per continuare non è più disponibile. Ricarica dall’inizio."
             case 429: fallback = "Troppe richieste. Riprova più tardi."

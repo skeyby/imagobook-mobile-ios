@@ -21,6 +21,9 @@ extension Media {
         return mediaPreviewUrl
     }
 
+    /// Clear photos always use the full-size client variant, including HDR.
+    public var photoURL: URL? { isImage ? publicURL : nil }
+
     public var videoURL: URL? {
         isVideo ? publicURL : nil
     }

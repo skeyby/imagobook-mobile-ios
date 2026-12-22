@@ -14,7 +14,7 @@ struct PhotoCarouselView: View {
     var onToggleLike: (() -> Void)? = nil
     var onOpenAuthor: (() -> Void)? = nil
     var onHideContent: (() -> Void)? = nil
-    var usesOriginalImages = false
+    @Environment(PhotoZoom.self) private var zoom
     @State private var loadedAspectRatios: [String: CGFloat] = [:]
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     #if os(macOS)
@@ -43,21 +43,22 @@ struct PhotoCarouselView: View {
         GeometryReader { geometry in
             ZStack(alignment: .bottom) {
                 if photos.count == 1, let photo = photos.first {
-                    page(photo, size: geometry.size)
+                    page(photo, geometry: geometry)
                 } else if photos.count > 1 {
                     #if os(iOS)
                     TabView(selection: selection) {
                         ForEach(photos.indices, id: \.self) { index in
-                            page(photos[index], size: geometry.size)
+                            page(photos[index], geometry: geometry)
                                 .tag(index)
                         }
                     }
                     .tabViewStyle(.page(indexDisplayMode: .never))
                     #else
                     MacPhotoPager(count: photos.count, selection: selection) { index in
-                        page(photos[index], size: geometry.size)
+                        page(photos[index], geometry: geometry)
                             // Each NSHostingController is a separate SwiftUI root.
                             .environmentObject(store)
+                            .environment(zoom)
                             .environment(\.videoFeedViewport, videoViewport)
                             .environment(\.videoFeedIsActive, videoFeedActive)
                             .environment(\.scenePhase, scenePhase)
@@ -117,8 +118,9 @@ struct PhotoCarouselView: View {
         }
     }
 
-    private func page(_ photo: Media, size: CGSize) -> some View {
-        Group {
+    private func page(_ photo: Media, geometry: GeometryProxy) -> some View {
+        let size = geometry.size
+        return Group {
             if photo.isVideo {
                 PostVideoView(media: photo, isSelected: photos.indices.contains(selectedIndex) && photos[selectedIndex].id == photo.id,
                               isLiked: isLiked, isLikePending: isLikePending, onToggleLike: onToggleLike,
@@ -129,7 +131,7 @@ struct PhotoCarouselView: View {
             } else {
                 RemotePhotoView(photo: photo, width: size.width, isLiked: isLiked,
                                 isLikePending: isLikePending, onToggleLike: onToggleLike,
-                                usesOriginalImage: usesOriginalImages) { ratio in
+                                frameInWindow: { geometry.frame(in: .global) }) { ratio in
                     recordAspectRatio(ratio, for: photo)
                 }
             }
@@ -242,15 +244,21 @@ private struct MacPhotoPager<Page: View>: NSViewControllerRepresentable {
         if controller.arrangedObjects.count != count {
             controller.arrangedObjects = Array(0..<count)
         }
-        for (index, host) in context.coordinator.hosts where index < count {
-            host.rootView = page(index)
+        context.coordinator.hosts.removeAll { $0.host == nil }
+        for entry in context.coordinator.hosts where entry.index < count {
+            entry.host?.rootView = page(entry.index)
         }
         if controller.selectedIndex != selection { controller.selectedIndex = selection }
     }
 
     @MainActor final class Coordinator: NSObject, NSPageControllerDelegate {
         var parent: MacPhotoPager
-        var hosts: [Int: NSHostingController<Page>] = [:]
+        // Let NSPageController release full-resolution images as it evicts pages.
+        struct Entry {
+            let index: Int
+            weak var host: NSHostingController<Page>?
+        }
+        var hosts: [Entry] = []
 
         init(parent: MacPhotoPager) { self.parent = parent }
 
@@ -261,7 +269,7 @@ private struct MacPhotoPager<Page: View>: NSViewControllerRepresentable {
         func pageController(_ pageController: NSPageController, viewControllerForIdentifier identifier: NSPageController.ObjectIdentifier) -> NSViewController {
             let index = Int(identifier)!
             let host = NSHostingController(rootView: parent.page(index))
-            hosts[index] = host
+            hosts.append(Entry(index: index, host: host))
             return host
         }
 
@@ -277,23 +285,69 @@ private struct MacPhotoPager<Page: View>: NSViewControllerRepresentable {
 }
 #endif
 
+#if os(iOS)
+private struct PostImage<Content: View>: View {
+    let url: URL
+    @ViewBuilder let content: (AsyncImagePhase) -> Content
+    @State private var phase: AsyncImagePhase = .empty
+
+    var body: some View {
+        content(phase)
+            .task {
+                guard case .empty = phase else { return }
+                do {
+                    let (data, response) = try await photoSession.data(from: url)
+                    try Task.checkCancellation()
+                    guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+                        throw URLError(.badServerResponse)
+                    }
+                    var configuration = UIImageReader.Configuration()
+                    configuration.prefersHighDynamicRange = true
+                    let reader = UIImageReader(configuration: configuration)
+                    guard let image = await reader.image(data: data) else {
+                        throw URLError(.cannotDecodeContentData)
+                    }
+                    try Task.checkCancellation()
+                    phase = .success(Image(uiImage: image))
+                } catch {
+                    if !Task.isCancelled { phase = .failure(error) }
+                }
+            }
+            .onDisappear {
+                if case .success = phase { phase = .empty }
+            }
+    }
+}
+
+private let photoSession: URLSession = {
+    let configuration = URLSessionConfiguration.default
+    configuration.httpCookieStorage = nil
+    configuration.urlCredentialStorage = nil
+    configuration.httpMaximumConnectionsPerHost = 4
+    return URLSession(configuration: configuration)
+}()
+#else
+private typealias PostImage = AsyncImage
+#endif
+
 private struct RemotePhotoView: View {
     let photo: Media
     let width: CGFloat
     let isLiked: Bool
     let isLikePending: Bool
     let onToggleLike: (() -> Void)?
-    var usesOriginalImage = false
+    let frameInWindow: () -> CGRect
     let onAspectRatio: (CGFloat) -> Void
     @State private var retry = 0
 
     var body: some View {
         Group {
-            if let url = usesOriginalImage ? photo.publicURL : photo.imagePreviewURL {
-                AsyncImage(url: url) { phase in
+            if let url = photo.photoURL {
+                PostImage(url: url) { phase in
                     switch phase {
                     case .success(let image):
                         FullWidthPhoto(image: image, width: width, onAspectRatio: onAspectRatio)
+                            .photoZoom(image: image, frame: frameInWindow)
                             .contentShape(Rectangle())
                             .simultaneousGesture(TapGesture(count: 2).onEnded {
                                 if !isLikePending { onToggleLike?() }
@@ -312,6 +366,7 @@ private struct RemotePhotoView: View {
                         ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                 }
+                .id(url)
             } else {
                 Label("Foto non disponibile", systemImage: "photo")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)

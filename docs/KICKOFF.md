@@ -4,6 +4,8 @@ Documento di lavoro del 15 dicembre 2026. Le proposte generali restano da discut
 
 ## Decisioni confermate
 
+- Le foto visibili usano la massima risoluzione disponibile via REST anche in Home, sui profili e negli hashtag. Il pinch ingrandisce temporaneamente la foto fino a 6× senza aprire il dettaglio. Al rilascio si torna alla posizione originale. Il doppio tocco resta dedicato al Mi piace.
+
 - Primo compositore dalla Home con un pulsante centrale in basso delle dimensioni dell’avatar profilo. La fotocamera parte in modalità foto e offre la scelta dalla libreria e la modalità video. La pagina successiva dà priorità al media e permette di aggiungere descrizione, testo alternativo e posizione. Primo giro con un solo allegato.
 - Quando si sceglie una foto HEIC/HEIF dalla libreria, l’app crea automaticamente una copia JPEG per il post. L’originale resta intatto e l’utente riceve un avviso solo in caso di errore.
 
@@ -77,7 +79,7 @@ Estensione concordata: un pulsante con occhio barrato permette di richiudere il 
 - Selezionare il sotto della foto apre il dettaglio del post, anche dai profili: foto/video selezionato, testo completo e thread dei commenti sotto, seguendo il modello della gemella.
 - Stessi componenti per media, carosello, CW e Mi piace. Il consenso passa al dettaglio solo se avviso, testo e allegati sono identici alla rappresentazione riletta dal server. I commenti restano coperti e non vengono richiesti prima del consenso.
 - Il testo completo nel dettaglio riusa la stessa linguetta del feed, con identico font e dimensione ma senza troncamento né limite di righe.
-- Thread in lettura con risposte annidate, paginazione originale, retry e indisponibilità distinti dal vuoto. La scrittura dei commenti resta fuori da questo giro.
+- Thread in lettura con risposte annidate, paginazione originale, retry e indisponibilità distinti dal vuoto. Il dettaglio consente di pubblicare un commento testuale al post. Il contratto REST esclude gli allegati in creazione.
 - Nel dettaglio il CW resta svelato mentre si scorre il thread; il pulsante di richiusura copre anche testo e commenti. Il ritorno conserva il feed e la foto selezionata di origine.
 
 ## Estensione concordata: menzioni e hashtag
@@ -155,7 +157,7 @@ La navigazione parte dal canovaccio di OpenBook Mobile. La disposizione dei coma
 2. **Altri media e creazione:** la lettura dei video è concordata sopra. Come rappresentare audio e altri allegati? Come aprire post senza media visivi raggiunti da notifiche o commenti? Queste destinazioni sono distinte dai feed filtrati. Restano da decidere la creazione di caroselli e gli allegati audio.
 3. **Rapporti e ritaglio:** griglia quadrata o rettangolare? Nel feed è confermato il rapporto originale; un limite di altezza rimane un eventuale cambiamento da discutere. L'apertura deve comunque permettere di vedere l'immagine completa. Nessuna trasformazione distruttiva implicita sugli originali.
 4. **Accesso alle istanze:** scelta libera dell'istanza come nella gemella, oppure un'istanza proposta inizialmente con possibilità di cambiarla? Il modello multi-account non è ancora deciso.
-5. **Perimetro iniziale:** i Mi piace sono confermati nelle estensioni sopra. La scrittura dei commenti resta da discutere; salvati, notifiche e rilanci possono essere ordinati per priorità. Definire anche quali altre azioni e contatori compaiono nel feed e quali solo nel dettaglio.
+5. **Perimetro iniziale:** i Mi piace sono confermati nelle estensioni sopra. Le risposte annidate e la modifica dei commenti restano da discutere. I salvati, le notifiche e i rilanci possono essere ordinati per priorità. Definire anche quali altre azioni e contatori compaiono nel feed e quali solo nel dettaglio.
 6. **Interfaccia e localizzazioni.** Restano da definire i colori e il tono dell'interfaccia. L'italiano è la lingua iniziale, come nell'app gemella. Altre lingue da valutare.
 
 ## Sequenza proposta per il lavoro

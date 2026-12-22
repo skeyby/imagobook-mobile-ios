@@ -7,15 +7,19 @@ struct PostDetailView: View {
     @State private var detail: PostDetail
     @State private var comments: CommentFeed
     @State private var consent: PostContentConsent?
+    @State private var confirmRetry = false
+    @FocusState private var writing: Bool
+    @Bindable var composer: CommentComposer
     let source: Post
     let selection: Int
-    let onOpenProfile: (PersonReference) -> Void
+    let account: AccountNavigation
 
     init(source: Post, selection: Int, consent: PostContentConsent?, api: APIClient,
-         onOpenProfile: @escaping (PersonReference) -> Void) {
+         account: AccountNavigation, composer: CommentComposer) {
+        self.composer = composer
         self.source = source
         self.selection = selection
-        self.onOpenProfile = onOpenProfile
+        self.account = account
         _detail = State(initialValue: PostDetail(postID: source.id, api: api))
         _comments = State(initialValue: CommentFeed(postID: source.id, api: api))
         _consent = State(initialValue: consent)
@@ -29,7 +33,7 @@ struct PostDetailView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if let post = detail.post {
-                    PostContentView(post: post, onOpenProfile: onOpenProfile, presentation: .detail,
+                    PostContentView(post: post, onOpenProfile: account.openAuthor, presentation: .detail,
                                     initialSelection: selection, consent: consent, onConsentChange: { consent = $0 })
                     if let message = detail.errorMessage { readError(message, retry: refresh) }
                     if commentsAllowed { commentContent }
@@ -44,6 +48,10 @@ struct PostDetailView: View {
                 if detail.isLoading { ProgressView("Caricamento post…").padding(24) }
             }
         }
+        .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if canComment { commentBar }
+        }
         .mediaFeedViewport()
         .background { FeedAppearance.background(for: colorScheme).ignoresSafeArea() }
         .navigationTitle("Post")
@@ -52,13 +60,77 @@ struct PostDetailView: View {
         .toolbar(.visible, for: .navigationBar)
         #endif
         .accessibilityIdentifier("post-detail")
-        .refreshable { await refresh() }
+        .accountRefresh(account, isLoading: detail.isLoading || comments.isLoading || composer.isSending, action: refresh)
         .task { if detail.post == nil { await refresh() } }
         .task(id: commentsAllowed) {
             if commentsAllowed && !comments.hasLoaded { await loadComments(reset: true) }
         }
         .onChange(of: commentsAllowed) { _, allowed in
             if !allowed { comments.reset() }
+        }
+    }
+
+    private var canComment: Bool {
+        commentsAllowed && comments.availability == .available && detail.post?.postVisibility != "direct"
+    }
+
+    private var commentBar: some View {
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        return VStack(alignment: .leading, spacing: 6) {
+            if let message = composer.message {
+                Text(message).font(.caption).foregroundStyle(.secondary).padding(.horizontal, 12)
+            }
+            HStack(alignment: .bottom, spacing: 8) {
+                TextField("Scrivi un commento…", text: $composer.text, axis: .vertical)
+                    .textFieldStyle(.plain)
+                    .font(.subheadline)
+                    .lineLimit(1...4)
+                    .focused($writing)
+                    .disabled(composer.isSending)
+                    .padding(.horizontal, 16).padding(.vertical, 10)
+                    .frame(minHeight: 44)
+                    .background(FeedAppearance.caption(for: colorScheme), in: shape)
+                    .overlay { FeedOutline(shape: shape) }
+                Button {
+                    if composer.uncertain { confirmRetry = true }
+                    else { sendComment() }
+                } label: {
+                    if composer.isSending { ProgressView().controlSize(.small) }
+                    else { Image(systemName: "arrow.up").font(.headline) }
+                }
+                .buttonStyle(FeedCircleButtonStyle.navigation)
+                .accessibilityLabel("Invia commento")
+                .help("Invia commento")
+                .disabled(!composer.hasDraft || composer.isSending || detail.isLoading)
+            }
+        }
+        .padding(.horizontal, 12).padding(.vertical, 8)
+        .background(FeedAppearance.background(for: colorScheme))
+        .alert("Inviare di nuovo il commento?", isPresented: $confirmRetry) {
+            Button("Invia di nuovo") { sendComment(confirmRetry: true) }
+            Button("Annulla", role: .cancel) {}
+        } message: {
+            Text("Il commento potrebbe essere già stato pubblicato. Un nuovo invio può creare un duplicato.")
+        }
+    }
+
+    private func sendComment(confirmRetry: Bool = false) {
+        let session = store.sessionRevision
+        Task {
+            guard session == store.sessionRevision, canComment, !detail.isLoading else { return }
+            var needsReload = false
+            let sent = await composer.send(confirmRetry: confirmRetry, onCreated: { created in
+                guard session == store.sessionRevision, canComment else { return }
+                if let created { comments.appendCreated(created) }
+                else { needsReload = !comments.hasNext }
+            }) {
+                let credentials = try await store.authorizedCredentials()
+                guard session == store.sessionRevision, canComment else { throw CancellationError() }
+                return credentials
+            }
+            guard sent, session == store.sessionRevision, canComment else { return }
+            writing = false
+            if needsReload { await loadComments(reset: true) }
         }
     }
 
@@ -71,7 +143,7 @@ struct PostDetailView: View {
             ForEach(rows) { row in
                 CommentRowView(row: row,
                                parent: row.comment.commentParentId.flatMap { parents[$0.lowercased()] },
-                               onOpenProfile: onOpenProfile)
+                               onOpenProfile: account.openAuthor)
                     .task(id: comments.nextPage) {
                         if row.id == rows.last?.id { await loadComments(reset: false) }
                     }
@@ -154,7 +226,7 @@ private struct CommentRowView: View {
             let attachments = comment.commentAttachments ?? []
             let visual = attachments.filter { $0.isImage || $0.isVideo }
             if !visual.isEmpty {
-                PhotoCarouselView(photos: visual, selectedPageIndex: $selectedAttachment, usesOriginalImages: true)
+                PhotoCarouselView(photos: visual, selectedPageIndex: $selectedAttachment)
                     .clipShape(RoundedRectangle(cornerRadius: 4))
             }
             ForEach(attachments.filter { !$0.isImage && !$0.isVideo }) { media in

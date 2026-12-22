@@ -31,10 +31,32 @@ private final class Backend: @unchecked Sendable {
         history[key, default: []].append(request)
         let scenario = scenarios[key] ?? "pages"
         lock.unlock()
-        guard request.httpMethod == "GET", request.url?.host == "example.org",
+        guard request.url?.host == "example.org",
               request.value(forHTTPHeaderField: "Authorization") == "Bearer test-token" else {
             throw OpenBookError.message("Unexpected request")
         }
+        if request.httpMethod == "POST" {
+            var body = request.httpBody ?? Data()
+            if let stream = request.httpBodyStream {
+                stream.open()
+                defer { stream.close() }
+                var buffer = [UInt8](repeating: 0, count: 512)
+                while true {
+                    let count = stream.read(&buffer, maxLength: 512)
+                    if count <= 0 { break }
+                    body.append(contentsOf: buffer.prefix(count))
+                }
+            }
+            guard request.url?.absoluteString == "https://example.org/rest/v1/posts/\(postID)/comments",
+                  request.value(forHTTPHeaderField: "Content-Type") == "application/json",
+                  try JSONDecoder().decode([String: String].self, from: body) == ["commentContent": "**Ciao**\n@a@example.org"]
+            else { throw URLError(.badURL) }
+            if scenario == "created" { return (201, try JSONSerialization.data(withJSONObject: document(8)), [:]) }
+            if scenario == "timeout" { throw URLError(.timedOut) }
+            if scenario == "verify" { return (403, Data(#"{"code":"emailVerificationRequired"}"#.utf8), [:]) }
+            return (Int(scenario) ?? 201, Data("malformed".utf8), [:])
+        }
+        guard request.httpMethod == "GET" else { throw URLError(.badURL) }
         var status = 200
         var headers = ["Content-Type": "application/json"]
         let data: Data
@@ -84,6 +106,98 @@ private final class Transport: URLProtocol, @unchecked Sendable {
         config.protocolClasses = [Transport.self]; config.httpAdditionalHeaders = ["X-Test-Key": key]
         let token = try JSONDecoder().decode(TokenResponse.self, from: Data(#"{"access_token":"test-token","token_type":"Bearer","expires_in":3600}"#.utf8))
         return (key, APIClient(session: URLSession(configuration: config)), try Credentials(instance: Instance("https://example.org"), clientID: "test", token: token))
+    }
+
+    @Test func creationRequiresTextAndAcceptsMalformedCreatedResponse() async throws {
+        let (key, api, auth) = try setup()
+        let composer = CommentComposer(postID: postID, api: api)
+        composer.text = "  \n "
+        let empty = await composer.send { auth }
+        #expect(!empty && Backend.shared.calls(key).isEmpty)
+        composer.text = "**Ciao**\n@a@example.org"
+        let sent = await composer.send {
+            let duplicate = await composer.send { auth }
+            #expect(!duplicate)
+            return auth
+        }
+        #expect(sent && composer.text.isEmpty && !composer.isSending)
+        #expect(Backend.shared.calls(key).count == 1)
+    }
+
+    @Test(arguments: ["timeout", "503", "408", "202"])
+    func uncertainWriteRequiresExplicitRetry(scenario: String) async throws {
+        let (key, api, auth) = try setup(scenario)
+        let composer = CommentComposer(postID: postID, api: api)
+        composer.text = "**Ciao**\n@a@example.org"
+        let first = await composer.send { auth }
+        let replay = await composer.send { auth }
+        #expect(!first && !replay && composer.uncertain && composer.hasDraft)
+        #expect(Backend.shared.calls(key).count == 1)
+        Backend.shared.set(key, "201")
+        let retry = await composer.send(confirmRetry: true) { auth }
+        #expect(retry && !composer.uncertain && !composer.hasDraft)
+        #expect(Backend.shared.calls(key).count == 2)
+    }
+
+    @Test(arguments: ["verify", "422", "405", "501"])
+    func rejectionPreservesDraft(scenario: String) async throws {
+        let (_, api, auth) = try setup(scenario)
+        let composer = CommentComposer(postID: postID, api: api)
+        composer.text = "**Ciao**\n@a@example.org"
+        let sent = await composer.send { auth }
+        #expect(!sent && !composer.uncertain && composer.hasDraft && composer.message != nil)
+        if scenario == "verify" { #expect(composer.message?.contains("email") == true) }
+    }
+
+    @Test func confirmedCommentRespectsPaginationAndIsShownOnce() async throws {
+        let (_, api, auth) = try setup("created")
+        let feed = CommentFeed(postID: postID, api: api)
+        let composer = CommentComposer(postID: postID, api: api)
+        await feed.load(reset: true) { auth }
+        let cursor = try #require(feed.nextPage)
+        composer.text = "**Ciao**\n@a@example.org"
+        _ = await composer.send(onCreated: { if let created = $0 { feed.appendCreated(created) } }) { auth }
+        #expect(feed.nextPage == cursor && feed.comments.count == 2)
+        await feed.load(reset: false) { auth }
+        #expect(feed.comments.last?.id == id(8))
+        feed.appendCreated(try comment(8))
+        #expect(feed.comments.map(\.id) == [id(4), id(5), id(6), id(8)])
+    }
+
+    @Test func creationDuringLastPageSurvivesOlderReadAndDeduplicatesServerResult() async throws {
+        let (_, api, auth) = try setup()
+        let feed = CommentFeed(postID: postID, api: api)
+        await feed.load(reset: true) { auth }
+        await feed.load(reset: false) {
+            feed.appendCreated(try comment(6))
+            feed.appendCreated(try comment(8))
+            return auth
+        }
+        #expect(feed.comments.map(\.id) == [id(4), id(5), id(6), id(8)])
+    }
+
+    @Test func refreshRetainsOnlyConcurrentCreations() async throws {
+        let (key, api, auth) = try setup()
+        let feed = CommentFeed(postID: postID, api: api)
+        await feed.load(reset: true) { auth }
+        feed.appendCreated(try comment(8))
+        Backend.shared.set(key, "empty")
+        await feed.load(reset: true) {
+            feed.appendCreated(try comment(9))
+            return auth
+        }
+        #expect(feed.comments.map(\.id) == [id(9)])
+    }
+
+    @Test func pendingCreationsCannotCrossConsentReset() async throws {
+        let (key, api, auth) = try setup()
+        let feed = CommentFeed(postID: postID, api: api)
+        await feed.load(reset: true) { auth }
+        feed.appendCreated(try comment(8))
+        feed.reset()
+        Backend.shared.set(key, "empty")
+        await feed.load(reset: true) { auth }
+        #expect(feed.comments.isEmpty)
     }
 
     @Test func officialCommentExamplesKeepOptionalMetadata() throws {

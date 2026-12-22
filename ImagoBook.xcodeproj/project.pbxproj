@@ -29,6 +29,7 @@
 		71A8CBD71F2DA9D38560FD7B /* App/PostDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97E74DFDFCA7BB6C6BBBCB98 /* App/PostDetailView.swift */; };
 		788C28856F7D77E596878126 /* Sources/OpenBookCore/PostMedia.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AB8BABD906B0318FDD6D11E /* Sources/OpenBookCore/PostMedia.swift */; };
 		79A9C114ED0FE0B67355ACBA /* App/PhotoCarouselView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EB09BAB82EAB5EA3E057222 /* App/PhotoCarouselView.swift */; };
+		C71F932DF7584A838A3D56AA /* App/PhotoZoom.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D198A88E93A4D7B9848CFE2 /* App/PhotoZoom.swift */; };
 		85A5AFECDB65E023213277A8 /* App/PhotoTimelineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E1418341971551D202DC2AF /* App/PhotoTimelineView.swift */; };
 		920D73F01E17A50DD0366ED1 /* Sources/OpenBookCore/PostLikes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C092C45A3BED055309F418A /* Sources/OpenBookCore/PostLikes.swift */; };
 		AEF318B34ED84A46A24E1119 /* Sources/OpenBookCore/PersonFollows.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7745BF3D397B4AFCB0269A7D /* Sources/OpenBookCore/PersonFollows.swift */; };
@@ -36,6 +37,7 @@
 		BDC074DD3DFB9327046C61BA /* Sources/OpenBookCore/OAuth.swift in Sources */ = {isa = PBXBuildFile; fileRef = ABBBFD8F11DE81D4DD6D415E /* Sources/OpenBookCore/OAuth.swift */; };
 		C0C96499A6FC4ACBB4245367 /* App/AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = D15D814167654F15924E57A8 /* App/AppIcon.icon */; };
 		C20521D646CBE400441BBD9A /* Sources/OpenBookCore/PhotoFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C696A5AE7765ECA666BBF8C /* Sources/OpenBookCore/PhotoFeed.swift */; };
+		E0136B44CA6F4BE196E26C46 /* Sources/OpenBookCore/PhotoZoomTransform.swift in Sources */ = {isa = PBXBuildFile; fileRef = 088EB078AF154C51AF923400 /* Sources/OpenBookCore/PhotoZoomTransform.swift */; };
 		C378B4C00E76DBE9EED52CF9 /* Sources/OpenBookCore/Posts.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5BDFB515E234039D0A681E23 /* Sources/OpenBookCore/Posts.swift */; };
 		C3C3FE47CBA0F77AE7883BB7 /* Sources/OpenBookCore/PostContentConsent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CCC218A6D11511D5B6F6E85 /* Sources/OpenBookCore/PostContentConsent.swift */; };
 		C3FE665FB93B454381576CCE /* App/Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 880725E3587945288311372E /* App/Assets.xcassets */; };
@@ -64,6 +66,7 @@
 		095BA97ECE08FDE39916274C /* Sources/OpenBookCore/PostComposer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/OpenBookCore/PostComposer.swift; sourceTree = "<group>"; };
 		0CB124EB97FF5B085C8D0E85 /* App/KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/KeychainStore.swift; sourceTree = SOURCE_ROOT; };
 		1EB09BAB82EAB5EA3E057222 /* App/PhotoCarouselView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/PhotoCarouselView.swift; sourceTree = "<group>"; };
+		5D198A88E93A4D7B9848CFE2 /* App/PhotoZoom.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/PhotoZoom.swift; sourceTree = "<group>"; };
 		22E57AD635925C714BC3A765 /* Sources/OpenBookCore/MarkdownText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/OpenBookCore/MarkdownText.swift; sourceTree = "<group>"; };
 		2AB8BABD906B0318FDD6D11E /* Sources/OpenBookCore/PostMedia.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/OpenBookCore/PostMedia.swift; sourceTree = "<group>"; };
 		2B419ED53C0DC93D93DA45BC /* App/PostLocationRequest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/PostLocationRequest.swift; sourceTree = "<group>"; };
@@ -73,6 +76,7 @@
 		3BF2C0908FA1A949F0857078 /* App/AppStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/AppStore.swift; sourceTree = SOURCE_ROOT; };
 		3C092C45A3BED055309F418A /* Sources/OpenBookCore/PostLikes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/OpenBookCore/PostLikes.swift; sourceTree = "<group>"; };
 		3C696A5AE7765ECA666BBF8C /* Sources/OpenBookCore/PhotoFeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/OpenBookCore/PhotoFeed.swift; sourceTree = "<group>"; };
+		088EB078AF154C51AF923400 /* Sources/OpenBookCore/PhotoZoomTransform.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/OpenBookCore/PhotoZoomTransform.swift; sourceTree = "<group>"; };
 		4311C93B8335B1835C40F1BC /* Sources/OpenBookCore/CommentFeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/OpenBookCore/CommentFeed.swift; sourceTree = "<group>"; };
 		43F4C8393E1E734E4B18830D /* App/PhotoContentWarningView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/PhotoContentWarningView.swift; sourceTree = "<group>"; };
 		5410386D84BBA11F21D20DE9 /* App/PostCamera.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/PostCamera.swift; sourceTree = "<group>"; };
@@ -145,6 +149,7 @@
 				0112DAE3F84CB4DF5179BE01 /* App/Info.plist */,
 				79A64683552F47F211D562F1 /* App/ImagoBook.entitlements */,
 				1EB09BAB82EAB5EA3E057222 /* App/PhotoCarouselView.swift */,
+				5D198A88E93A4D7B9848CFE2 /* App/PhotoZoom.swift */,
 				F5265ECFFE12DF4FB77643C6 /* App/PhotoPostList.swift */,
 				F1DF01A0224BF674829A8DA9 /* App/PhotoProfileView.swift */,
 				97E74DFDFCA7BB6C6BBBCB98 /* App/PostDetailView.swift */,
@@ -165,6 +170,7 @@
 				3843CFE97786CB2656EB34E5 /* Sources/OpenBookCore/Models.swift */,
 				ABBBFD8F11DE81D4DD6D415E /* Sources/OpenBookCore/OAuth.swift */,
 				3C696A5AE7765ECA666BBF8C /* Sources/OpenBookCore/PhotoFeed.swift */,
+				088EB078AF154C51AF923400 /* Sources/OpenBookCore/PhotoZoomTransform.swift */,
 				3C092C45A3BED055309F418A /* Sources/OpenBookCore/PostLikes.swift */,
 				F1C9F63193C79A5116EF3DB6 /* Sources/OpenBookCore/PersonProfile.swift */,
 				22E57AD635925C714BC3A765 /* Sources/OpenBookCore/MarkdownText.swift */,
@@ -294,6 +300,7 @@
 				144851D86A1671FAB6B6F825 /* App/KeychainStore.swift in Sources */,
 				2F6E327DF27FC70386CC008A /* App/ImagoBookApp.swift in Sources */,
 				79A9C114ED0FE0B67355ACBA /* App/PhotoCarouselView.swift in Sources */,
+				C71F932DF7584A838A3D56AA /* App/PhotoZoom.swift in Sources */,
 				60117473F29950A6D6024A09 /* App/PhotoPostList.swift in Sources */,
 				4619BAFDB139245FD6C6150C /* App/PhotoProfileView.swift in Sources */,
 				71A8CBD71F2DA9D38560FD7B /* App/PostDetailView.swift in Sources */,
@@ -314,6 +321,7 @@
 				F5C2753BD6F50E287952F722 /* Sources/OpenBookCore/Models.swift in Sources */,
 				BDC074DD3DFB9327046C61BA /* Sources/OpenBookCore/OAuth.swift in Sources */,
 				C20521D646CBE400441BBD9A /* Sources/OpenBookCore/PhotoFeed.swift in Sources */,
+				E0136B44CA6F4BE196E26C46 /* Sources/OpenBookCore/PhotoZoomTransform.swift in Sources */,
 				920D73F01E17A50DD0366ED1 /* Sources/OpenBookCore/PostLikes.swift in Sources */,
 				2724DB0C05064D0A0862C88C /* Sources/OpenBookCore/PersonProfile.swift in Sources */,
 				60A4ED56570EE3AC28A819F5 /* Sources/OpenBookCore/MarkdownText.swift in Sources */,
@@ -381,7 +389,7 @@
 				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "Apple Distribution";
 				CODE_SIGN_STYLE = Automatic;
 				"CODE_SIGN_STYLE[sdk=iphoneos*]" = Manual;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 7;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = 7N73LAQU36;
 				ENABLE_APP_SANDBOX = YES;
@@ -490,6 +498,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
+				INSTALL_GROUP = "$(GID)";
 				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
 				SDKROOT = auto;
@@ -510,7 +519,7 @@
 				CLANG_ENABLE_OBJC_WEAK = YES;
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = App/ImagoBook.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 7;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = 7N73LAQU36;
 				ENABLE_APP_SANDBOX = YES;

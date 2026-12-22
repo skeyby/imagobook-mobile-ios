@@ -78,7 +78,6 @@ struct PhotoPostList<Header: View>: View {
     let emptyTitle: String
     let onOpenProfile: (PersonReference) -> Void
     let onOpenPost: ((Post, Int, PostContentConsent?) -> Void)?
-    let refreshHeader: (() async -> Bool)?
     let onScrollOffsetChange: ((CGFloat) -> Void)?
     @Namespace private var scrollSpace
     @State private var viewportHeight: CGFloat = 0
@@ -86,13 +85,12 @@ struct PhotoPostList<Header: View>: View {
 
     init(feed: PhotoFeed, emptyTitle: String, onOpenProfile: @escaping (PersonReference) -> Void,
          onOpenPost: ((Post, Int, PostContentConsent?) -> Void)? = nil,
-         refreshHeader: (() async -> Bool)? = nil, onScrollOffsetChange: ((CGFloat) -> Void)? = nil,
+         onScrollOffsetChange: ((CGFloat) -> Void)? = nil,
          @ViewBuilder header: @escaping () -> Header) {
         self.feed = feed
         self.emptyTitle = emptyTitle
         self.onOpenProfile = onOpenProfile
         self.onOpenPost = onOpenPost
-        self.refreshHeader = refreshHeader
         self.onScrollOffsetChange = onScrollOffsetChange
         self.header = header
     }
@@ -143,10 +141,6 @@ struct PhotoPostList<Header: View>: View {
             geometry.size.height
         } action: { viewportHeight = $0 }
         .background { FeedAppearance.background(for: colorScheme).ignoresSafeArea() }
-        .refreshable {
-            if let refreshHeader, !(await refreshHeader()) { return }
-            await store.loadPhotos(feed, reset: true)
-        }
         .task {
             if !feed.timeline.hasLoaded { await store.loadPhotos(feed, reset: true) }
         }
@@ -264,7 +258,7 @@ struct PostContentView: View {
                                   isLikePending: store.likes.pending.contains(post.id),
                                   onToggleLike: toggleLike,
                                   onOpenAuthor: { onOpenProfile(post.postAuthor) },
-                                  onHideContent: hideAction, usesOriginalImages: presentation == .detail)
+                                  onHideContent: hideAction)
             }
         }
         .background { shape.fill(Color.primary.opacity(colorScheme == .dark ? 0.055 : 0.032)) }
