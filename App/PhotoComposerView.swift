@@ -171,7 +171,15 @@ struct PhotoComposerView: View {
 
     private func prepare(_ file: DraftMediaFile) {
         guard session == store.sessionRevision else { return }
-        draft = PostComposer(file: file, api: store.api)
+        let platform: PostGenerator.Platform
+        #if os(macOS)
+        platform = .macOS
+        #else
+        platform = ProcessInfo.processInfo.isiOSAppOnMac ? .macOS :
+            (UIDevice.current.userInterfaceIdiom == .pad ? .iPadOS : .iOS)
+        #endif
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+        draft = PostComposer(file: file, api: store.api, generator: .init(platform: platform, version: version))
     }
 
     private func editor(_ draft: PostComposer, availableSize: CGSize) -> some View {

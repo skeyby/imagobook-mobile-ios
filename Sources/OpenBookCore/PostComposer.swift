@@ -24,6 +24,22 @@ public struct PostCoordinates: Encodable, Equatable, Sendable {
     }
 }
 
+public struct PostGenerator: Encodable, Sendable {
+    public enum Platform: String, Encodable, Sendable {
+        case iOS, iPadOS, macOS
+    }
+
+    let name = "ImagoBook"
+    let platform: Platform
+    let version: String?
+
+    public init(platform: Platform, version: String?) {
+        self.platform = platform
+        let value = version?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        self.version = (1...32).contains(value.unicodeScalars.count) ? value : nil
+    }
+}
+
 struct NewPost: Encodable, Sendable {
     struct Attributes: Encodable, Sendable {
         public let postLocation: PostCoordinates
@@ -32,10 +48,11 @@ struct NewPost: Encodable, Sendable {
     public let postContent: String
     public let postVisibility: PostVisibility
     let postAttachments: [NewPostAttachment]
+    let postGenerator: PostGenerator
     public let postAttributes: Attributes?
 
     init(content: String, visibility: PostVisibility, attachments: [NewPostAttachment],
-         location: PostCoordinates? = nil) throws {
+         generator: PostGenerator, location: PostCoordinates? = nil) throws {
         let hasText = !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         guard !attachments.isEmpty, hasText || content.isEmpty else {
             throw OpenBookError.message("Seleziona un allegato e inserisci una descrizione o lasciala vuota.")
@@ -43,6 +60,7 @@ struct NewPost: Encodable, Sendable {
         postContent = content
         postVisibility = visibility
         postAttachments = attachments
+        postGenerator = generator
         postAttributes = location.map { Attributes(postLocation: $0) }
     }
 }
@@ -74,8 +92,10 @@ public final class PostComposer {
     public private(set) var errorMessage: String?
     public private(set) var publication: PostCreation?
     private let api: APIClient
+    private let generator: PostGenerator
 
-    public init(file: DraftMediaFile, api: APIClient) {
+    public init(file: DraftMediaFile, api: APIClient, generator: PostGenerator) {
+        self.generator = generator
         self.file = file
         self.api = api
     }
@@ -115,7 +135,8 @@ public final class PostComposer {
             let metadata = try NewPostAttachment(filePart: "attachment1", altText: altText.isEmpty ? nil : altText)
             let empty = content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             let draft = try NewPost(content: empty ? "" : content,
-                                    visibility: visibility, attachments: [metadata], location: location)
+                                    visibility: visibility, attachments: [metadata],
+                                    generator: generator, location: location)
             let auth = try await credentials()
             try Task.checkCancellation()
             publication = try await api.createPost(draft, file: file, credentials: auth)

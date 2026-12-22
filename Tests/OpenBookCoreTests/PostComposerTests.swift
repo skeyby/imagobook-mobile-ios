@@ -74,7 +74,7 @@ private final class MediaProtocol: URLProtocol, @unchecked Sendable {
         let token = try JSONDecoder().decode(TokenResponse.self, from: Data(#"{"access_token":"test-token","token_type":"Bearer","expires_in":3600}"#.utf8))
         let auth = try Credentials(instance: Instance("https://example.org"), clientID: "test", token: token)
         let file = try attachment(mime: mode == "no-video" ? "video/mp4" : "image/jpeg").file
-        return (PostComposer(file: file, api: api), auth, api)
+        return (PostComposer(file: file, api: api, generator: .init(platform: .iOS, version: "0.1.0")), auth, api)
     }
 
     @Test func confirmedEvenWithoutDecodablePost() async throws {
@@ -151,7 +151,28 @@ private final class MediaProtocol: URLProtocol, @unchecked Sendable {
     private func draft(_ files: [DraftAttachment], content: String = "") throws -> NewPost {
         try NewPost(content: content, visibility: .followers, attachments: files.enumerated().map {
             try NewPostAttachment(filePart: "attachment\($0.offset + 1)", altText: $0.element.altText)
-        })
+        }, generator: .init(platform: .iPadOS, version: "0.1.0"))
+    }
+
+    @Test func photoGeneratorAcceptsVersionAtLimitAfterTrimming() throws {
+        let version = String(repeating: "1", count: 32)
+        let photo = try attachment()
+        let draft = try NewPost(content: "", visibility: .public,
+                                attachments: [NewPostAttachment(filePart: "attachment1")],
+                                generator: .init(platform: .iOS, version: " \(version)\n"))
+        let body = try MultipartPost(draft: draft, files: [photo])
+        let bytes = try Data(contentsOf: body.url)
+        #expect(try MultipartPost.bodyByteCount(draft: draft, files: [photo]) == Int64(bytes.count))
+        let object = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(draft)) as? [String: Any])
+        #expect(object["postGenerator"] as? [String: String] == ["name": "ImagoBook", "platform": "iOS", "version": version])
+    }
+
+    @Test func generatorOmitsUnavailableOrInvalidVersions() throws {
+        for version in [nil, "   ", String(repeating: "1", count: 33)] {
+            let generator = PostGenerator(platform: .iOS, version: version)
+            let fields = try JSONDecoder().decode([String: String].self, from: JSONEncoder().encode(generator))
+            #expect(fields == ["name": "ImagoBook", "platform": "iOS"])
+        }
     }
 
     @Test func multipartMapsFilesInOrderAndPostPartHasNoFilename() throws {
@@ -169,6 +190,7 @@ private final class MediaProtocol: URLProtocol, @unchecked Sendable {
         let json = try JSONSerialization.jsonObject(with: Data(jsonText.utf8)) as! [String: Any]
         #expect(json["postContent"] as? String == "  Testo\n")
         #expect(json["postVisibility"] as? String == "followers")
+        #expect(json["postGenerator"] as? [String: String] == ["name": "ImagoBook", "platform": "iPadOS", "version": "0.1.0"])
         let metadata = json["postAttachments"] as! [[String: Any]]
         #expect(metadata.map { $0["filePart"] as! String } == ["attachment1", "attachment2"])
         #expect(metadata[0]["mediaAltText"] as? String == "Foto 👋\nSeconda riga")
@@ -181,13 +203,15 @@ private final class MediaProtocol: URLProtocol, @unchecked Sendable {
         let video = try attachment("video bytes", mime: "video/mp4", fileExtension: "mp4")
         let location = try #require(PostCoordinates(latitude: 60.1708, longitude: 24.9375))
         let draft = try NewPost(content: "Video", visibility: .public,
-                                attachments: [NewPostAttachment(filePart: "attachment1")], location: location)
+                                attachments: [NewPostAttachment(filePart: "attachment1")],
+                                generator: .init(platform: .macOS, version: "1.2.3"), location: location)
         let body = try MultipartPost(draft: draft, files: [video])
         let bytes = try Data(contentsOf: body.url)
         #expect(try MultipartPost.bodyByteCount(draft: draft, files: [video]) == Int64(bytes.count))
         let text = String(decoding: bytes, as: UTF8.self)
         let json = text.components(separatedBy: "\r\n\r\n")[1].components(separatedBy: "\r\n--")[0]
         let object = try #require(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
+        #expect(object["postGenerator"] as? [String: String] == ["name": "ImagoBook", "platform": "macOS", "version": "1.2.3"])
         let attributes = try #require(object["postAttributes"] as? [String: Any])
         let encoded = try #require(attributes["postLocation"] as? [String: Double])
         #expect(encoded == ["locationLatitude": 60.1708, "locationLongitude": 24.9375])
