@@ -71,7 +71,9 @@ struct PostVideoView: View {
             if !ownsPlayer || !playback.ready {
                 if isSelected, let preview = media.imagePreviewURL {
                     AsyncImage(url: preview) { phase in
-                        if let image = phase.image { image.resizable().scaledToFit() }
+                        if let image = phase.image {
+                            image.resizable().allowedDynamicRange(FeedAppearance.mediaDynamicRange).scaledToFit()
+                        }
                     }
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)

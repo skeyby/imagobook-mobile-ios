@@ -4,12 +4,18 @@ public struct Instance: Codable, Hashable, Sendable {
     public let origin: URL
 
     public init(_ input: String) throws {
-        guard var parts = URLComponents(string: input.trimmingCharacters(in: .whitespacesAndNewlines)),
+        let address = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        // A bare host with a port can otherwise be parsed as a URL scheme.
+        let absolute = address.contains("://") ? address : "https://" + address
+        // URLComponents accepts an empty port and can report nil on integer overflow.
+        guard !absolute.hasSuffix(":"), !absolute.hasSuffix(":/"),
+              var parts = URLComponents(string: absolute),
               let host = parts.host, !host.isEmpty,
+              parts.rangeOfPort == nil || (1...65535).contains(parts.port ?? 0),
               parts.user == nil, parts.password == nil,
               parts.query == nil, parts.fragment == nil,
               parts.path.isEmpty || parts.path == "/" else {
-            throw OpenBookError.message("Inserisci l’indirizzo dell’istanza, per esempio https://social.example.org, senza percorsi.")
+            throw OpenBookError.message("Inserisci l’indirizzo dell’istanza, per esempio social.example.org, senza percorsi.")
         }
         let scheme = parts.scheme?.lowercased()
         let loopback = ["localhost", "127.0.0.1", "[::1]", "::1"].contains(host.lowercased())

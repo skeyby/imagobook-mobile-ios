@@ -3,6 +3,7 @@ import SwiftUI
 
 /// Neutral canvas and caption paper shared by Home, profiles and post detail.
 enum FeedAppearance {
+    static let mediaDynamicRange: Image.DynamicRange = .high
     static let portraitDiameter: CGFloat = 88
     static let captionFont: Font = .caption
     static let outlineOpacity: Double = 0.20

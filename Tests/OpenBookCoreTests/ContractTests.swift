@@ -3,6 +3,26 @@ import Testing
 @testable import OpenBookCore
 
 @Suite struct ContractTests {
+    @Test func instanceDefaultsToHTTPS() throws {
+        #expect(try Instance("punk.kitchen") == Instance("https://punk.kitchen"))
+        #expect(try Instance(" PUNK.KITCHEN:8443/ ").origin.absoluteString == "https://punk.kitchen:8443")
+        #expect(try Instance("localhost:8000").origin.absoluteString == "https://localhost:8000")
+        #expect(try Instance("[::1]:8443").origin.absoluteString == "https://[::1]:8443")
+        #expect(try Instance("http://[::1]:8000").origin.absoluteString == "http://[::1]:8000")
+        #expect(try Instance("HTTPS://PUNK.KITCHEN") == Instance("punk.kitchen"))
+    }
+
+    @Test func rejectsInvalidInstanceAddresses() {
+        for invalid in [
+            " ", "http:", "https:/", "ftp://example.org", "user@example.org",
+            "example.org/path", "example.org?x=1", "example.org#fragment",
+            "example.org:", "example.org:/", "example.org:0", "example.org:65536",
+            "example.org:999999999999999999999999", "example.org:abc"
+        ] {
+            #expect(throws: (any Error).self) { try Instance(invalid) }
+        }
+    }
+
     @Test func instanceValidation() throws {
         #expect(try Instance(" https://SOCIAL.example.org/ ").origin.absoluteString == "https://social.example.org")
         #expect(throws: (any Error).self) { try Instance("http://social.example.org") }

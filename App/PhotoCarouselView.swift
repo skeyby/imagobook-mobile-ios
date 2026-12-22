@@ -341,7 +341,7 @@ struct FullWidthPhoto: View {
     let onAspectRatio: (CGFloat) -> Void
 
     var body: some View {
-        image.resizable().scaledToFit()
+        image.resizable().allowedDynamicRange(FeedAppearance.mediaDynamicRange).scaledToFit()
             .frame(width: width)
             .fixedSize(horizontal: false, vertical: true)
             .onGeometryChange(for: CGFloat.self) { geometry in

@@ -6,6 +6,7 @@ A small native SwiftUI photo and video client for OpenBook, running on iPhone, i
 
 - Connect to an OpenBook instance; session credentials stay in Keychain, separately from OpenBook Mobile.
 - Browse your personal timeline, with client-side filtering of posts containing image or video attachments and infinite scrolling.
+- Post photos and video preview images can use the full HDR range of compatible displays. Feed previews depend on the HDR data provided by the instance.
 - The sign-in screen shows the full ImagoBook wordmark. Home uses the shorter **Imago** signature. Its title bar slides away while scrolling forward through the feed and returns on reverse scrolling. The account avatar stays at the top right with its menu available.
 - View full-width photos with subtly rounded corners and a one-pixel border adapted to light/dark appearance. Post rows have five physical pixels of spacing showing a soft light-gray or charcoal feed background, without author headers or card margins. Swipe horizontally through multi-image posts; image height follows the loaded photo's natural proportions. Previous/next controls also support Mac and accessibility use.
 - Videos use the same full-width layout and natural proportions, including mixed photo/video carousels in server order. The selected visible video autoplays muted; tap/click to reveal native playback controls and the audio toggle. Only one video plays at a time; leaving the feed or backgrounding the app stops playback. Returning starts muted. While video controls are open, close them with **×** to restore the post overlays and carousel arrows.
@@ -32,7 +33,7 @@ Use full Xcode with Swift 6 and Icon Composer support. The minimum deployment ta
 1. Open `ImagoBook.xcodeproj` in Xcode.
 2. Select the **ImagoBook** scheme and an iPhone/iPad simulator or **My Mac**.
 3. Run with **⌘R**. For Mac, use **Sign to Run Locally** if a signing choice is required. No developer team or distribution profile is checked in.
-4. Enter your instance origin, such as `https://social.example.org`, and complete login in the system browser.
+4. Enter your instance address, such as `social.example.org`, and complete login in the system browser. ImagoBook defaults to HTTPS when you omit the scheme.
 
 HTTPS is required except for loopback HTTP development. The backend must expose the compatible REST API and allow public OAuth client registration. On a physical phone, `localhost` refers to that phone. Disconnecting removes the local session; it does not revoke access remotely.
 

@@ -60,7 +60,7 @@ private struct ConnectView: View {
                     }
                     VStack(alignment: .leading, spacing: 12) {
                         Text("Indirizzo dell’istanza").font(.headline)
-                        TextField("https://social.example.org", text: $instance)
+                        TextField("social.example.org", text: $instance)
                             .textFieldStyle(.roundedBorder)
                             .autocorrectionDisabled()
                             #if os(iOS)
