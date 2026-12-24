@@ -13,9 +13,11 @@ struct PostDetailView: View {
     let source: Post
     let selection: Int
     let account: AccountNavigation
+    let openQuote: (Post) -> Void
 
     init(source: Post, selection: Int, consent: PostContentConsent?, api: APIClient,
-         account: AccountNavigation, composer: CommentComposer) {
+         account: AccountNavigation, composer: CommentComposer, openQuote: @escaping (Post) -> Void) {
+        self.openQuote = openQuote
         self.composer = composer
         self.source = source
         self.selection = selection
@@ -25,7 +27,7 @@ struct PostDetailView: View {
         _consent = State(initialValue: consent)
     }
 
-    private var commentsAllowed: Bool {
+    private var contentVisible: Bool {
         detail.post.map { !$0.postCW || consent == PostContentConsent(post: $0) } ?? false
     }
 
@@ -33,10 +35,25 @@ struct PostDetailView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if let post = detail.post {
+                    if contentVisible && post.visualMedia.isEmpty {
+                        AuthorName(author: post.postAuthor, open: account.openAuthor)
+                            .padding(16)
+                    }
                     PostContentView(post: post, onOpenProfile: account.openAuthor, presentation: .detail,
                                     initialSelection: selection, consent: consent, onConsentChange: { consent = $0 })
                     if let message = detail.errorMessage { readError(message, retry: refresh) }
-                    if commentsAllowed { commentContent }
+                    if contentVisible {
+                        PostMetadata(post: post)
+                        if let original = post.quotedPost {
+                            Button { openQuote(original) } label: {
+                                QuoteCard(preview: original.quotePreview)
+                            }
+                            .buttonStyle(.plain)
+                            .padding(.horizontal, 16)
+                            .accessibilityIdentifier("post-quote")
+                        }
+                        commentContent
+                    }
                 } else if let message = detail.errorMessage {
                     ContentUnavailableView {
                         Label(L10n.text("post.unavailable"), systemImage: "photo")
@@ -62,16 +79,16 @@ struct PostDetailView: View {
         .accessibilityIdentifier("post-detail")
         .accountRefresh(account, isLoading: detail.isLoading || comments.isLoading || composer.isSending, action: refresh)
         .task { if detail.post == nil { await refresh() } }
-        .task(id: commentsAllowed) {
-            if commentsAllowed && !comments.hasLoaded { await loadComments(reset: true) }
+        .task(id: contentVisible) {
+            if contentVisible && !comments.hasLoaded { await loadComments(reset: true) }
         }
-        .onChange(of: commentsAllowed) { _, allowed in
+        .onChange(of: contentVisible) { _, allowed in
             if !allowed { comments.reset() }
         }
     }
 
     private var canComment: Bool {
-        commentsAllowed && comments.availability == .available && detail.post?.postVisibility != "direct"
+        contentVisible && comments.availability == .available && detail.post?.postVisibility != "direct"
     }
 
     private var commentBar: some View {
@@ -157,10 +174,6 @@ struct PostDetailView: View {
             } else if comments.hasLoaded && rows.isEmpty {
                 Text(L10n.text("comments.empty")).foregroundStyle(.secondary)
             }
-            if comments.hasLoaded && comments.availability == .available {
-                Text(L10n.text("comments.remoteHint"))
-                    .font(.caption2).foregroundStyle(.secondary).padding(.top, 16)
-            }
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -180,14 +193,126 @@ struct PostDetailView: View {
         let alreadyLoaded = detail.post != nil
         if let fresh = await detail.load(credentials: store.authorizedCredentials), session == store.sessionRevision {
             store.likes.ingest([fresh], ifRevision: revision)
-            if alreadyLoaded && commentsAllowed { await loadComments(reset: true) }
+            if alreadyLoaded && contentVisible { await loadComments(reset: true) }
         }
         if detail.post == nil { comments.reset() }
     }
 
     private func loadComments(reset: Bool, retry: Bool = false) async {
-        guard commentsAllowed else { return }
+        guard contentVisible else { return }
         await comments.load(reset: reset, retry: retry, credentials: store.authorizedCredentials)
+    }
+}
+
+private struct PostMetadata: View {
+    let post: Post
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 5) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) { publication }
+                VStack(alignment: .trailing, spacing: 5) { publication }
+            }
+            if let location = post.postAttributes.postLocation?.label {
+                metadataRow("mappin") { Text(location) }
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(.primary)
+        .multilineTextAlignment(.trailing)
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .accessibilityIdentifier("post-metadata")
+    }
+
+    @ViewBuilder private var publication: some View {
+        if let app = post.postGenerator?.label {
+            Text(L10n.text("post.via", app)).foregroundStyle(.secondary)
+        }
+        if let date = post.publishedDate {
+            metadataRow("clock") {
+                Text(date, format: .dateTime.day().month().year().hour().minute())
+            }
+        }
+    }
+
+    private func metadataRow(_ icon: String, @ViewBuilder text: () -> Text) -> some View {
+        HStack(spacing: 6) {
+            text()
+            Image(systemName: icon).frame(width: 16).accessibilityHidden(true)
+        }
+    }
+}
+
+private struct AuthorName: View {
+    let author: PersonReference
+    var open: ((PersonReference) -> Void)? = nil
+
+    var body: some View {
+        if let open, !author.isDeleted {
+            Button { open(author) } label: { badge }
+                .buttonStyle(.plain)
+                .accessibilityLabel(L10n.text("profile.openNamed", author.displayName))
+        } else {
+            badge
+        }
+    }
+
+    private var badge: some View {
+        HStack(spacing: 8) {
+            PersonAvatarView(url: author.personAvatar, size: 24).accessibilityHidden(true)
+            Text(author.displayName)
+                .font(.caption.weight(.medium))
+        }
+    }
+}
+
+private struct QuoteCard: View {
+    let preview: Post.QuotePreview
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Label(L10n.text("post.quoted"), systemImage: "quote.opening")
+                Spacer()
+                Image(systemName: "chevron.right").accessibilityHidden(true)
+            }
+            .foregroundStyle(.secondary)
+            switch preview {
+            case .warning(let warning):
+                Label(warning, systemImage: "eye.slash")
+            case let .content(author, excerpt, url, isVideo):
+                HStack(alignment: .top, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        AuthorName(author: author)
+                        if !excerpt.characters.isEmpty {
+                            Text(excerpt).lineLimit(3)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                    if let url {
+                        PostImage(url: url) { phase in
+                            if let image = phase.image { image.resizable().scaledToFill() }
+                            else { Image(systemName: isVideo ? "video" : "photo") }
+                        }
+                        .id(url)
+                        .frame(width: 60, height: 60)
+                        .clipShape(RoundedRectangle(cornerRadius: 4))
+                        .accessibilityHidden(true)
+                    }
+                }
+            }
+        }
+        .font(.caption)
+        .multilineTextAlignment(.leading)
+        .padding(12)
+        .background(FeedAppearance.caption(for: colorScheme), in: shape)
+        .overlay { FeedOutline(shape: shape) }
+        .contentShape(shape)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -199,31 +324,13 @@ private struct CommentRowView: View {
     @State private var selectedAttachment = 0
 
     private var comment: Comment { row.comment }
-    private var authorName: String {
-        comment.commentAuthor.personName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            ? comment.commentAuthor.personUsername : comment.commentAuthor.personName
-    }
-
-    private var authorBadge: some View {
-        HStack(spacing: 8) {
-            PersonAvatarView(url: comment.commentAuthor.personAvatar, size: 24).accessibilityHidden(true)
-            Text(authorName).font(.caption.weight(.medium))
-        }
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if row.parentUnavailable || row.depth > 3 {
                 Text(parent.map { L10n.text("comment.inReplyTo", $0.commentAuthor.personName) } ?? L10n.text("comment.noParent"))
                     .font(.caption2).foregroundStyle(.secondary)
             }
-            if comment.commentAuthor.isDeleted {
-                authorBadge
-            } else {
-                Button { onOpenProfile(comment.commentAuthor) } label: { authorBadge }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(L10n.text("profile.openNamed", authorName))
-            }
+            AuthorName(author: comment.commentAuthor, open: onOpenProfile)
             SocialText(source: comment.commentContent, baseURL: comment.commentUri)
                 .font(.subheadline)
                 .frame(maxWidth: .infinity, alignment: .leading)

@@ -35,6 +35,15 @@ public struct PostText: Sendable {
     public let text: AttributedString
     public let destinations: [URL: Destination]
 
+    /// In feed captions, only mentions and hashtags have their own tap destination.
+    public var previewText: AttributedString {
+        var preview = text
+        for (link, range) in text.runs[\.link] {
+            if let link, destinations[link] == nil { preview[range].link = nil }
+        }
+        return preview
+    }
+
     private static let navigationPattern: NSRegularExpression = {
         let beforeMention = #"(?<![\p{L}\p{M}\p{N}_@/+.-])"#
         let username = #"[\p{L}\p{N}_][\p{L}\p{M}\p{N}_.-]*"#

@@ -186,8 +186,7 @@ private struct PhotoAuthorBadge: View {
     @ScaledMetric(relativeTo: .caption) private var avatarSize = 24
 
     private var name: String {
-        author.personName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            ? author.personUsername : author.personName
+        author.displayName
     }
 
     var body: some View {
@@ -288,7 +287,7 @@ private struct MacPhotoPager<Page: View>: NSViewControllerRepresentable {
 #endif
 
 #if os(iOS)
-private struct PostImage<Content: View>: View {
+struct PostImage<Content: View>: View {
     let url: URL
     @ViewBuilder let content: (AsyncImagePhase) -> Content
     @State private var phase: AsyncImagePhase = .empty
@@ -329,7 +328,7 @@ private let photoSession: URLSession = {
     return URLSession(configuration: configuration)
 }()
 #else
-private typealias PostImage = AsyncImage
+typealias PostImage = AsyncImage
 #endif
 
 private struct RemotePhotoView: View {

@@ -205,9 +205,11 @@ struct PostContentView: View {
             if !covered {
                 if presentation == .feed {
                     caption(preview: true)
+                        .padding(.bottom, 6)
                         .accessibilityIdentifier("post-caption-\(post.id)")
                 } else if !post.postContent.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     caption(preview: false)
+                        .padding(.bottom, 6)
                         .textSelection(.enabled)
                         .accessibilityIdentifier("post-full-text")
                 }
@@ -270,82 +272,32 @@ struct PostContentView: View {
     private func caption(preview: Bool) -> some View {
         let document = PostText(post.postContent, baseURL: post.postUri)
         let empty = String(document.text.characters).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        if preview, document.destinations.isEmpty, let onOpenPost {
-            Button { onOpenPost(post, selectedPageIndex, currentConsent) } label: {
-                captionLabel(empty ? AttributedString(L10n.text("post.open")) : previewText(document), preview: true, empty: empty)
+        if preview, let onOpenPost {
+            let open = { onOpenPost(post, selectedPageIndex, currentConsent) }
+            let text = empty ? AttributedString(L10n.text("post.open")) : document.previewText
+            if document.destinations.isEmpty {
+                Button(action: open) {
+                    captionLabel(text, preview: true, empty: empty)
+                }
+                .buttonStyle(.plain)
+            } else {
+                // A regular parent tap leaves native links in the child Text first priority.
+                VStack(spacing: 0) {
+                    captionLabel(text, preview: true, empty: empty)
+                        .environment(\.openURL, OpenURLAction { url in
+                            document.openLink(url, allowExternal: false, navigate: openPostText)
+                        })
+                }
+                .contentShape(Rectangle())
+                .onTapGesture(perform: open)
+                .accessibilityAction(named: Text(L10n.text("post.open")), open)
             }
-            .buttonStyle(.plain)
         } else {
-            linkedCaption(document, preview: preview, empty: empty)
+            captionLabel(document.text, preview: preview, empty: empty)
+                .environment(\.openURL, OpenURLAction { url in
+                    document.openLink(url, allowExternal: !preview, navigate: openPostText)
+                })
         }
-    }
-
-    // The entire preview opens the post. A nested Markdown link would intercept the tap.
-    private func previewText(_ document: PostText) -> AttributedString {
-        var text = document.text
-        text.link = nil
-        return text
-    }
-
-    private func linkedCaption(_ document: PostText, preview: Bool, empty: Bool) -> some View {
-        var text = document.text
-        var postLinks: Set<URL> = []
-        if preview {
-            // Give each plain-text line its own native link. Keeping line breaks
-            // outside the link also gives accessibility an accurate tap target.
-            let plain = String(text.characters)
-            let lines = plain.ranges(of: /[^\n\r]+/).compactMap { Range($0, in: text) }
-            var lineIndex = 0
-            for run in Array(text.runs) where run.link.flatMap({ document.destinations[$0] }) == nil {
-                // Runs and lines are ordered. Skip earlier lines once, even for long posts.
-                while lineIndex < lines.count && lines[lineIndex].upperBound <= run.range.lowerBound {
-                    lineIndex += 1
-                }
-                for range in lines[lineIndex...] {
-                    if range.lowerBound >= run.range.upperBound { break }
-                    let lower = max(range.lowerBound, run.range.lowerBound)
-                    let upper = min(range.upperBound, run.range.upperBound)
-                    guard lower < upper,
-                          !String(text[lower..<upper].characters).trimmingCharacters(in: .whitespaces).isEmpty else { continue }
-                    let url = URL(string: "imago-caption:\(postLinks.count)")!
-                    postLinks.insert(url)
-                    text[lower..<upper].link = url
-                    text[lower..<upper].foregroundColor = Color.primary
-                }
-            }
-        }
-        return captionLabel(text, preview: preview, empty: empty)
-            .overlay {
-                if preview, onOpenPost != nil {
-                    VStack(spacing: 0) {
-                        captionPaddingAction.frame(height: 6)
-                        HStack(spacing: 0) {
-                            captionPaddingAction.frame(width: 16)
-                            Spacer(minLength: 0).allowsHitTesting(false)
-                            captionPaddingAction.frame(width: 16)
-                        }
-                        captionPaddingAction.frame(height: 6)
-                    }
-                    .accessibilityHidden(true)
-                }
-            }
-            .accessibilityActions {
-                if preview, let onOpenPost {
-                    Button(L10n.text("post.open")) { onOpenPost(post, selectedPageIndex, currentConsent) }
-                }
-            }
-            .environment(\.openURL, OpenURLAction { url in
-                if preview && postLinks.contains(url) {
-                    onOpenPost?(post, selectedPageIndex, currentConsent)
-                    return .handled
-                }
-                return document.openLink(url, allowExternal: !preview, navigate: openPostText)
-            })
-    }
-
-    private var captionPaddingAction: some View {
-        Color.clear.contentShape(Rectangle())
-            .onTapGesture { onOpenPost?(post, selectedPageIndex, currentConsent) }
     }
 
     private func captionLabel(_ text: AttributedString, preview: Bool, empty: Bool) -> some View {
@@ -362,7 +314,6 @@ struct PostContentView: View {
             .background { shape.fill(FeedAppearance.caption(for: colorScheme)).allowsHitTesting(false) }
             .overlay { FeedOutline(shape: shape) }
             .contentShape(Rectangle())
-            .padding(.bottom, 6)
     }
 
     private func hideContent() {

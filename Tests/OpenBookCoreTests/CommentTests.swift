@@ -322,3 +322,76 @@ private final class Transport: URLProtocol, @unchecked Sendable {
         #expect(try PostContentConsent(post: post()) != original)
     }
 }
+
+@Suite struct DetailPresentationTests {
+    private func sample() throws -> [String: Any] {
+        let fixtures = try JSONSerialization.jsonObject(with: fixture("posts-timeline")) as! [[String: Any]]
+        return fixtures[0]
+    }
+
+    private func decode(_ value: [String: Any]) throws -> Post {
+        try JSONDecoder().decode(Post.self, from: JSONSerialization.data(withJSONObject: value))
+    }
+
+    @Test func metadataPreservesTimestampAndOmitsInvalidFields() throws {
+        var value = try sample()
+        let date = try decode(value).publishedDate
+        #expect(date != nil)
+        let raw = "2026-10-25T14:00:00.000000+02:00"
+        value["postPublishedAt"] = raw
+        value["postGenerator"] = ["name": " Camera ", "platform": " iOS ", "version": "secret"]
+        value["postAttributes"] = ["postLocation": ["locationName": " Helsinki ", "locationRegion": "helsinki", "locationCountryName": "Finland"]]
+        let post = try decode(value)
+        #expect(post.postPublishedAt == raw && post.publishedDate == date)
+        #expect(post.postGenerator?.label == "Camera (iOS)")
+        #expect(post.postAttributes.postLocation?.label == "Helsinki, Finland")
+        value["postPublishedAt"] = "invalid"
+        for invalid in [false, ["name": " ", "platform": "iOS"], ["name": String(repeating: "A", count: 65)]] as [Any] {
+            value["postGenerator"] = invalid
+            let result = try decode(value)
+            #expect(result.postGenerator?.label == nil && result.publishedDate == nil)
+        }
+    }
+
+    @Test func quoteIsOneLevelAndIndependentOfFeedMedia() throws {
+        var parent = try sample()
+        parent["postCW"] = true
+        parent["postAttachments"] = []
+        var quote = try sample()
+        quote["postId"] = id(5)
+        quote["postVisibility"] = "unlisted"
+        quote["postCW"] = true
+        quote["postCWText"] = " Spoiler "
+        quote["postQuotedPost"] = try sample()
+        quote["postAttachments"] = [["mediaId":"1", "mediaUrl":"https://example.org/a", "mediaPreviewUrl":"https://example.org/b", "mediaMimeType":"image/png"]]
+        parent["postQuotedPost"] = quote
+        let post = try decode(parent)
+        let original = try #require(post.quotedPost)
+        #expect(original.postCW && original.quotedPost == nil)
+        guard case .warning("Spoiler") = original.quotePreview else {
+            Issue.record("Protected quotes must expose only their warning")
+            return
+        }
+        #expect(post.visualMedia.isEmpty && original.visualMedia.count == 1)
+        quote["postContent"] = "changed"
+        parent["postQuotedPost"] = quote
+        #expect(try PostContentConsent(post: post) != PostContentConsent(post: decode(parent)))
+        quote["postCW"] = false
+        quote["postContent"] = "[example](https://example.org)"
+        guard case let .content(_, excerpt, url, video) = try decode(quote).quotePreview else {
+            Issue.record("Missing quote preview")
+            return
+        }
+        #expect(!video && url?.absoluteString == "https://example.org/a")
+        #expect(String(excerpt.characters) == "example" && excerpt.runs.allSatisfy { $0.link == nil })
+        for visibility in ["private", "followers", "direct", "future"] {
+            quote["postVisibility"] = visibility
+            parent["postQuotedPost"] = quote
+            #expect(try decode(parent).quotedPost == nil)
+        }
+        parent["postQuotedPost"] = try sample()
+        #expect(try decode(parent).quotedPost == nil)
+        parent["postQuotedPost"] = ["bad": true]
+        #expect(try decode(parent).quotedPost == nil)
+    }
+}

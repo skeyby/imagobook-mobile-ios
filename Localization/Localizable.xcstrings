@@ -1745,19 +1745,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No comments available on this instance."
+            "value" : "No comments yet."
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tällä palvelimella ei ole kommentteja."
+            "value" : "Ei vielä kommentteja."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nessun commento disponibile su questa istanza."
+            "value" : "Ancora nessun commento."
           }
         }
       }
@@ -1781,29 +1781,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Caricamento commenti…"
-          }
-        }
-      }
-    },
-    "comments.remoteHint" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remote conversations may be incomplete."
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Etäkeskustelut voivat olla puutteellisia."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le conversazioni remote possono essere incomplete."
           }
         }
       }
@@ -1837,19 +1814,19 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This instance doesn’t provide comments for this post."
+            "value" : "Comments are unavailable for this post."
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tämän julkaisun kommentit eivät ole saatavilla tällä palvelimella."
+            "value" : "Tämän julkaisun kommentit eivät ole saatavilla."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Questa istanza non rende disponibili i commenti per questo post."
+            "value" : "Commenti non disponibili per questo post."
           }
         }
       }
@@ -4012,6 +3989,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Riprova a caricare il post"
+          }
+        }
+      }
+    },
+    "post.quoted" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quoted post"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lainattu julkaisu"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Post citato"
+          }
+        }
+      }
+    },
+    "post.via" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "via %@"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sovellus: %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "via %@"
           }
         }
       }

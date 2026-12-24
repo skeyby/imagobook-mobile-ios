@@ -143,7 +143,7 @@ struct PhotoTimelineView: View {
                 .id(tag)
         case .post(let destination):
             PostDetailView(source: destination.source, selection: destination.selection, consent: destination.consent,
-                           api: store.api, account: account, composer: destination.composer)
+                           api: store.api, account: account, composer: destination.composer, openQuote: { openPost($0, 0, nil) })
                 .id(destination.id)
         }
     }

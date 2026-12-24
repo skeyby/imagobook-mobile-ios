@@ -3,6 +3,16 @@ import Testing
 @testable import OpenBookCore
 
 @Suite struct PostTextTests {
+    @Test func previewKeepsOnlySocialLinksWithoutChangingDetail() {
+        let document = PostText("[Album](https://example.org) **Fazer**\n\n#helsinki @alex@example.org")
+        let preview = document.previewText
+        #expect(String(preview.characters) == "Album Fazer\n\n#helsinki @alex@example.org")
+        #expect(document.destinations.count == 2)
+        #expect(Set(preview.runs.compactMap(\.link)) == Set(document.destinations.keys))
+        #expect(preview.runs.contains { $0.inlinePresentationIntent?.contains(.stronglyEmphasized) == true })
+        #expect(document.text.runs.contains { $0.link?.absoluteString == "https://example.org" })
+    }
+
     @Test func highlightsFullHandlesAndTagsKeepingStylesAndPunctuation() throws {
         let document = PostText("👋 (**@Élea_2**@Social.Example), #Fotografía_2 e [#Remote](https://social.example/tags/remote).\nSeconda riga.")
         #expect(String(document.text.characters) == "👋 (@Élea_2@Social.Example), #Fotografía_2 e #Remote.\nSeconda riga.")
@@ -49,5 +59,39 @@ import Testing
         let document = PostText("[ok](/about) [bad](javascript:alert) [credentials](https://u:p@example.org) #tag", baseURL: URL(string: "https://example.org/post"))
         #expect(document.text.runs.compactMap(\.link).filter { document.destinations[$0] == nil }.map(\.absoluteString) == ["https://example.org/about"])
         #expect(!MarkdownText.allows(URL(string: "imago-link:0")!))
+    }
+}
+
+extension PostTextTests {
+    @Test func htmlLikeTextNeverDisappearsOrLoadsRemoteImages() {
+        let source = "<div>Helsinki</div>"
+        let text = PostText(source).text
+        #expect(String(text.characters).contains("Helsinki"))
+        #expect(text.runs.allSatisfy { $0.imageURL == nil && $0.link == nil })
+    }
+
+    @Test func blockFormattingKeepsCodeLiteralAndLinksNavigable() throws {
+        let document = PostText("""
+        # Helsinki &amp; Trieste
+
+        > **Foto** #Viaggio
+
+        - primo
+        - secondo
+
+        1. uno
+        2. due
+
+        ```swift
+        #literal @a@example.org
+        ```
+        """)
+        let plain = String(document.text.characters)
+        #expect(plain.contains("Helsinki & Trieste"))
+        #expect(plain.contains("│ Foto #Viaggio"))
+        #expect(plain.contains("• primo\n• secondo"))
+        #expect(plain.contains("1. uno\n2. due"))
+        #expect(document.text.runs.contains { $0.inlinePresentationIntent?.contains(.code) == true })
+        #expect(Array(document.destinations.values) == [.hashtag(try #require(PostHashtag("viaggio")))])
     }
 }

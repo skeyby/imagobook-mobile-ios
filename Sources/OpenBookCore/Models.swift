@@ -55,6 +55,9 @@ public struct PersonReference: Decodable, Identifiable, Sendable {
     public let personName: String
     public let personAvatar: URL?
     public let personStatus: String?
+    public var displayName: String {
+        personName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? personUsername : personName
+    }
     public var isDeleted: Bool { personStatus == "deleted" }
     public var handle: String { isDeleted ? "" : "@\(personUsername)@\(personDomain)" }
 

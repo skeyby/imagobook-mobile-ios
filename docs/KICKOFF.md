@@ -4,6 +4,8 @@ Documento di lavoro del 15 dicembre 2026. Le proposte generali restano da discut
 
 ## Decisioni confermate
 
+- Fase 2. Nel dettaglio, tra didascalia e commenti, compaiono data e ora locali, app di origine e località se disponibili. Una scheda apre il post citato con consenso CW indipendente. La timeline mantiene il layout fotografico. Didascalie, biografie e commenti condividono la lettura del Markdown, senza comandi di formattazione nell’editor.
+
 - Fase 1. Interfaccia e permessi in italiano, inglese e finlandese, lingua scelta dal sistema e inglese di riserva. Le richieste API comunicano la lingua dell’app. I riferimenti agli account eliminati nascondono avatar, handle e collegamenti. Il login mantiene HTTPS implicito e verifica schemi e porte.
 
 - Le foto visibili usano la massima risoluzione disponibile via REST anche in Home, sui profili e negli hashtag. Il pinch ingrandisce temporaneamente la foto fino a 6× senza aprire il dettaglio. Al rilascio si torna alla posizione originale. Il doppio tocco resta dedicato al Mi piace.
