@@ -1,3 +1,4 @@
+import OpenBookCore
 import SwiftUI
 
 @main
@@ -33,7 +34,7 @@ private struct RootView: View {
             }
         }
         .alert("ImagoBook", isPresented: Binding(get: { store.errorMessage != nil }, set: { if !$0 { store.errorMessage = nil } })) {
-            Button("OK", role: .cancel) { store.errorMessage = nil }
+            Button(L10n.text("action.ok"), role: .cancel) { store.errorMessage = nil }
         } message: { Text(store.errorMessage ?? "") }
     }
 }
@@ -54,12 +55,12 @@ private struct ConnectView: View {
                         .accessibilityLabel("ImagoBook")
                         .accessibilityAddTraits(.isHeader)
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("Il tuo OpenBook,\nin fotografie.").font(.largeTitle.bold())
-                        Text("Collega la tua istanza per vedere le foto della tua timeline.")
+                        Text(L10n.text("login.title")).font(.largeTitle.bold())
+                        Text(L10n.text("login.intro"))
                             .foregroundStyle(.secondary)
                     }
                     VStack(alignment: .leading, spacing: 12) {
-                        Text("Indirizzo dell’istanza").font(.headline)
+                        Text(L10n.text("login.address")).font(.headline)
                         TextField("social.example.org", text: $instance)
                             .textFieldStyle(.roundedBorder)
                             .autocorrectionDisabled()
@@ -72,7 +73,7 @@ private struct ConnectView: View {
                         Button(action: connect) {
                             HStack {
                                 if store.isConnecting { ProgressView().controlSize(.small) }
-                                Text(store.isConnecting ? "Collegamento…" : "Accedi con OpenBook")
+                                Text(store.isConnecting ? L10n.text("login.connecting") : L10n.text("login.signIn"))
                                 Spacer()
                                 Image(systemName: "arrow.right")
                             }.padding(.vertical, 6)
@@ -80,7 +81,7 @@ private struct ConnectView: View {
                         .buttonStyle(.borderedProminent)
                         .disabled(instance.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || store.isConnecting)
                     }
-                    Label("L’accesso avviene nel browser di sistema. Le credenziali della sessione sono conservate nel Portachiavi.", systemImage: "lock.shield")
+                    Label(L10n.text("login.privacy"), systemImage: "lock.shield")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 .padding(28)

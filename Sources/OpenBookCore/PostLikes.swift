@@ -77,9 +77,9 @@ public final class PostLikes {
                 }
             }
             errors[post.id] = saved
-                ? "Mi piace aggiornato, ma non è stato possibile ricaricare il post. Puoi aggiornarne lo stato."
+                ? L10n.text("like.reloadFailed")
                 : (needsRefresh.contains(post.id)
-                    ? "Non è possibile confermare l’esito del Mi piace. Ricarica lo stato del post prima di riprovare."
+                    ? L10n.text("like.uncertain")
                     : error.localizedDescription)
         }
     }

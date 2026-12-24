@@ -18,13 +18,17 @@ A small native SwiftUI photo and video client for OpenBook, running on iPhone, i
 - Revealed content warnings have an eye-slash control to cover the post again, including its caption and inline video. Posts also re-cover after leaving the viewport; carousel paging and native video fullscreen keep consent while in use.
 - Tap the author's avatar/name to open a minimal profile: the display name is the page title, with avatar, handle and biography below it, followed by the same full-width photo/video feed. Profiles reuse Home's carousels, client-side filtering, infinite scrolling and shared like state. Back preserves the originating feed and carousel position. Your own profile uses the same presentation.
 - On another profile, select the person-plus icon to follow or request approval. A clock means pending and a checkmark means following. Select the clock to withdraw a request or the checkmark to unfollow. Both actions require confirmation. You can also refresh the status from the same menu. The system share button shares the full handle, including on your own profile.
-- The top-right account menu shows your avatar. Inside, select your avatar and display name above **Aggiorna** to open your own profile using the same profile screen and photo/video feed. The anchored popover sizes to its content, keeping names on one line and truncating only when they exceed the available width.
+- The top-right account menu shows your avatar. Inside, select your avatar and display name above **Refresh** to open your own profile using the same profile screen and photo/video feed. The anchored popover sizes to its content, keeping names on one line and truncating only when they exceed the available width.
 - Create one photo or video post from the camera button on Home. Take a photo, switch to video or choose an item from Photos. Supported iPhones and iPads offer pinch zoom, zoom buttons and tap to focus. The editor fits photos within 75% of the available height without changing the upload. Add an optional caption, alternative text and current location, and select the audience before publishing. Location is off by default. Imported originals may contain their own metadata. HEIC/HEIF photos are automatically converted to JPEG copies for posting. Originals in Photos remain unchanged.
 - The server publishes images immediately and processes video asynchronously. Keep the receipt open to check the video status or check the profile later. Drafts are temporary. If the outcome is uncertain, check for duplicates before retrying.
 
 Nested reply creation, comment editing, carousel creation, a general search screen and notifications are deferred. Open post details from the caption appendix; images retain their existing carousel and double-tap/click gestures. Mixed posts retain their original data; the carousel displays image and video attachments, while post detail provides links to audio and other attachments. Video playback depends on formats supported by the platform and offers explicit retry on failure. Remote profiles show posts already known to the instance, including boosts; they are not complete remote archives. Distribution configuration is not included.
 
 The [wordmark and signature](App/Assets.xcassets) adapt to light and dark appearances. The [app icon](App/AppIcon.icon) uses the handwritten “a” and red heart from the wordmark. The [design study](analysis/logo_design/index.html) includes both appearances and small-size previews.
+
+## Language
+
+ImagoBook follows the system language selected for the app. It supports Italian, English and Finnish, with English as the fallback. The client also requests server messages in that language. Posts, captions, comments and biographies keep their original language. Deleted authors are shown without a profile link or handle.
 
 ## Run locally
 
@@ -43,6 +47,7 @@ For physical-device builds, configure your own signing team. ImagoBook uses `it.
 
 ```sh
 python3 Scripts/check_api.py
+python3 Scripts/check_localizations.py
 swift test
 xcodebuild -quiet -project ImagoBook.xcodeproj -scheme ImagoBook \
   -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build

@@ -64,7 +64,7 @@ public final class PersonFollows {
                 guard session == generation else { return }
                 if fresh != required {
                     states[id] = fresh
-                    errors[id] = "Lo stato è cambiato. Nessuna modifica effettuata."
+                    errors[id] = L10n.text("follow.changed")
                     return
                 }
             }
@@ -78,11 +78,11 @@ public final class PersonFollows {
             states[id] = nil
             let message: String
             if case OpenBookError.http(422, _) = error {
-                message = action == .request ? "Non puoi seguire questo profilo." : "Operazione non consentita per questo profilo."
+                message = action == .request ? L10n.text("follow.forbidden") : L10n.text("profile.forbidden")
             } else {
                 message = error.localizedDescription
             }
-            errors[id] = action == .load ? message : "\(message) Aggiorna lo stato prima di riprovare."
+            errors[id] = action == .load ? message : L10n.text("error.refreshStatus", message)
         }
     }
 }

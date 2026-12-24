@@ -32,6 +32,7 @@ private final class TimelineProtocol: URLProtocol, @unchecked Sendable {
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
+        #expect(request.value(forHTTPHeaderField: "Accept-Language") == L10n.bundle.preferredLocalizations.first)
         do {
             let scenario = request.value(forHTTPHeaderField: "X-Scenario") ?? "photos"
             let query = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)!.queryItems ?? []

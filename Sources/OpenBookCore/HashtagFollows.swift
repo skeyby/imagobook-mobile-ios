@@ -56,8 +56,8 @@ public final class HashtagFollows {
                 states[tag] = .unavailable
             } else {
                 states[tag] = .failed(action == .load
-                    ? "Impossibile leggere lo stato del follow. Tocca la freccia per riprovare."
-                    : "Modifica non confermata. Aggiorna lo stato prima di riprovare.")
+                    ? L10n.text("follow.readFailed")
+                    : L10n.text("follow.uncertain"))
             }
         }
     }

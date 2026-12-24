@@ -39,7 +39,7 @@ struct PhotoTimelineView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            PhotoPostList(feed: feed, emptyTitle: "Nessuna foto o video nella tua timeline", onOpenProfile: account.openAuthor, onOpenPost: openPost,
+            PhotoPostList(feed: feed, emptyTitle: L10n.text("home.noMedia"), onOpenProfile: account.openAuthor, onOpenPost: openPost,
                           onScrollOffsetChange: header.update) {
                 Color.clear.frame(height: headerHeight).accessibilityHidden(true)
             }
@@ -72,9 +72,9 @@ struct PhotoTimelineView: View {
                         Image(systemName: "camera").font(.system(size: 36, weight: .medium))
                     }
                     .buttonStyle(FeedCircleButtonStyle(diameter: FeedAppearance.portraitDiameter))
-                    .accessibilityLabel("Crea post")
+                    .accessibilityLabel(L10n.text("composer.create"))
                     .accessibilityIdentifier("home-camera")
-                    .help("Crea post")
+                    .help(L10n.text("composer.create"))
                     #if os(iOS)
                     .padding(.bottom, 4)
                     #else
@@ -106,13 +106,13 @@ struct PhotoTimelineView: View {
                 }
         }
         .photoZoomHost()
-        .alert("Eliminare la bozza del commento?", isPresented: Binding(
+        .alert(L10n.text("comment.discard"), isPresented: Binding(
             get: { discardPost != nil }, set: { if !$0 { discardPost = nil } }
         ), presenting: discardPost) { post in
-            Button("Elimina bozza", role: .destructive) {
+            Button(L10n.text("draft.discard"), role: .destructive) {
                 if path.last == .post(post), !post.composer.isSending { path.removeLast() }
             }
-            Button("Continua a scrivere", role: .cancel) {}
+            Button(L10n.text("composer.continue"), role: .cancel) {}
         }
         .environment(\.openPostText, openTextDestination)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { availableWidth = $0 }
@@ -233,9 +233,9 @@ private struct BackButton: View {
                 .font(.system(size: 19, weight: .semibold))
         }
         .buttonStyle(FeedCircleButtonStyle.navigation)
-        .accessibilityLabel("Indietro")
+        .accessibilityLabel(L10n.text("action.back"))
         .accessibilityIdentifier("navigation-back")
-        .help("Indietro")
+        .help(L10n.text("action.back"))
         #if os(macOS)
         .keyboardShortcut("[", modifiers: .command)
         #endif
@@ -247,7 +247,10 @@ struct AccountNavigation {
     let availableWidth: CGFloat
     let openProfile: (String) -> Void
 
-    func openAuthor(_ person: PersonReference) { openProfile(person.id) }
+    func openAuthor(_ person: PersonReference) {
+        guard !person.isDeleted else { return }
+        openProfile(person.id)
+    }
 }
 
 extension View {
@@ -286,7 +289,7 @@ private struct AccountButton: View {
                     .allowsHitTesting(false)
             }
         }
-        .accessibilityLabel(store.account.person.map { "Account di \($0.displayName)" } ?? "Account")
+        .accessibilityLabel(store.account.person.map { L10n.text("account.named", $0.displayName) } ?? L10n.text("account.title"))
         .accessibilityIdentifier("account-menu")
         .popover(isPresented: $showsAccount, arrowEdge: .top) {
             AccountMenuView(instanceHost: account.instanceHost, isLoading: isLoading || refreshSession != nil,

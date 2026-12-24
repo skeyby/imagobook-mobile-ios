@@ -14,6 +14,8 @@ import Testing
 
     @Test func rejectsInvalidInstanceAddresses() {
         for invalid in [
+            "https:example.org", "HTTP:localhost", "https:/example.org", "http:8080",
+            "https://example.org:/", "[::1]:65536", "https://[::1]:", "example.org:+80",
             " ", "http:", "https:/", "ftp://example.org", "user@example.org",
             "example.org/path", "example.org?x=1", "example.org#fragment",
             "example.org:", "example.org:/", "example.org:0", "example.org:65536",
@@ -21,6 +23,39 @@ import Testing
         ] {
             #expect(throws: (any Error).self) { try Instance(invalid) }
         }
+    }
+
+    @Test func deletedReferenceSuppressesIdentityEvenWhenOldValuesArePresent() throws {
+        for source in [
+            #"{"personId":"1","personStatus":"deleted"}"#,
+            #"{"personId":"1","personStatus":"deleted","personUsername":"old","personDomain":"example.org","personName":"Old","personAvatar":"https://example.org/a.jpg"}"#
+        ] {
+            let ref = try JSONDecoder().decode(PersonReference.self, from: Data(source.utf8))
+            #expect(ref.isDeleted && ref.personId == "1")
+            #expect(ref.personUsername.isEmpty && ref.personDomain.isEmpty && ref.handle.isEmpty)
+            #expect(ref.personAvatar == nil && ref.personName == L10n.text("account.deleted"))
+        }
+    }
+
+    @Test func olderAndUnknownReferenceStatusesPreserveIdentity() throws {
+        for status in [nil, "active", "inactive", "future"] {
+            var object = ["personId": "1", "personName": "Ada", "personUsername": "ada", "personDomain": "example.org"]
+            object["personStatus"] = status
+            let ref = try JSONDecoder().decode(PersonReference.self, from: JSONSerialization.data(withJSONObject: object))
+            #expect(!ref.isDeleted && ref.personStatus == status && ref.handle == "@ada@example.org")
+        }
+    }
+
+    @Test func compiledCatalogsAndLocalizedArguments() throws {
+        for (language, refresh) in ["it": "Aggiorna", "en": "Refresh", "fi": "Päivitä"] {
+            let url = try #require(L10n.bundle.url(forResource: language, withExtension: "lproj"))
+            let bundle = try #require(Bundle(url: url))
+            #expect(bundle.localizedString(forKey: "action.refresh", value: nil, table: nil) == refresh)
+        }
+        #expect(["en", "fi", "it"].contains(L10n.language))
+        #expect(L10n.text("profile.openWithHandle", "100%", "@a@example.org").contains("100%, @a@example.org"))
+        #expect(L10n.count("attachments.max", 1).contains("1"))
+        #expect(L10n.count("attachments.max", 4).contains("4"))
     }
 
     @Test func instanceValidation() throws {

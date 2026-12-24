@@ -4,6 +4,8 @@ Documento di lavoro del 15 dicembre 2026. Le proposte generali restano da discut
 
 ## Decisioni confermate
 
+- Fase 1. Interfaccia e permessi in italiano, inglese e finlandese, lingua scelta dal sistema e inglese di riserva. Le richieste API comunicano la lingua dell’app. I riferimenti agli account eliminati nascondono avatar, handle e collegamenti. Il login mantiene HTTPS implicito e verifica schemi e porte.
+
 - Le foto visibili usano la massima risoluzione disponibile via REST anche in Home, sui profili e negli hashtag. Il pinch ingrandisce temporaneamente la foto fino a 6× senza aprire il dettaglio. Al rilascio si torna alla posizione originale. Il doppio tocco resta dedicato al Mi piace.
 
 - Primo compositore dalla Home con un pulsante centrale in basso delle dimensioni dell’avatar profilo. La fotocamera parte in modalità foto e offre la scelta dalla libreria e la modalità video. La pagina successiva dà priorità al media e permette di aggiungere descrizione, testo alternativo e posizione. Primo giro con un solo allegato.

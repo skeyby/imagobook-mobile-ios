@@ -157,12 +157,12 @@ public final class CommentComposer {
             let created = try await api.createComment(postID: postID, content: content, credentials: auth)
             uncertain = false
             if text == content { text = "" }
-            message = "Commento pubblicato."
+            message = L10n.text("comment.published")
             onCreated(created)
             return true
         } catch is UnconfirmedPublication {
             uncertain = true
-            message = "Invio non confermato. Controlla i commenti prima di riprovare."
+            message = L10n.text("comment.uncertain")
         } catch {
             message = error.localizedDescription
         }

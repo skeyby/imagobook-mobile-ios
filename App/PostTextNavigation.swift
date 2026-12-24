@@ -57,10 +57,10 @@ struct HashtagPostView: View {
     }
 
     var body: some View {
-        PhotoPostList(feed: feed, emptyTitle: "Nessuna foto o video per \(tag.title)",
+        PhotoPostList(feed: feed, emptyTitle: L10n.text("tags.noMedia", tag.title),
                       onOpenProfile: account.openAuthor, onOpenPost: onOpenPost) {
             VStack(spacing: 12) {
-                ProfileActionRow(shareItem: tag.title, shareLabel: "Condividi hashtag", shareID: "hashtag-share") {
+                ProfileActionRow(shareItem: tag.title, shareLabel: L10n.text("tags.share"), shareID: "hashtag-share") {
                     followButton
                 } portrait: { _ in
                     Image(systemName: "number")
@@ -69,7 +69,7 @@ struct HashtagPostView: View {
                 }
                 .foregroundStyle(.primary)
                 if state == .unavailable {
-                    Text("Il follow di questo hashtag non è disponibile su questa istanza.")
+                    Text(L10n.text("tags.noFollow"))
                 } else if case .failed(let message) = state {
                     Text(message)
                 }
@@ -103,10 +103,10 @@ struct HashtagPostView: View {
 
     private var appearance: (symbol: String, label: String) {
         switch state {
-        case .following: ("checkmark", "Smetti di seguire \(tag.title)")
-        case .notFollowing: ("plus", "Segui \(tag.title)")
-        case .unavailable: ("plus", "Follow non disponibile")
-        case .failed, nil: ("arrow.clockwise", "Aggiorna stato del follow di \(tag.title)")
+        case .following: ("checkmark", L10n.text("tags.unfollow", tag.title))
+        case .notFollowing: ("plus", L10n.text("tags.follow", tag.title))
+        case .unavailable: ("plus", L10n.text("follow.unavailable"))
+        case .failed, nil: ("arrow.clockwise", L10n.text("tags.refreshFollow", tag.title))
         }
     }
 
@@ -128,12 +128,12 @@ struct HashtagPostView: View {
         }
         .buttonStyle(FeedCircleButtonStyle.profile)
         .disabled(busy || state == .unavailable)
-        .accessibilityLabel(busy ? "Aggiornamento follow" : appearance.label)
+        .accessibilityLabel(busy ? L10n.text("follow.updating") : appearance.label)
         .accessibilityIdentifier("hashtag-follow")
         .help(appearance.label)
-        .alert("Vuoi smettere di seguire \(tag.title)?", isPresented: $confirmUnfollow) {
-            Button("Smetti di seguire", role: .destructive) { update(.unfollow) }
-            Button("Annulla", role: .cancel) {}
+        .alert(L10n.text("tags.confirmStop", tag.title), isPresented: $confirmUnfollow) {
+            Button(L10n.text("follow.stop"), role: .destructive) { update(.unfollow) }
+            Button(L10n.text("action.cancel"), role: .cancel) {}
         }
     }
 

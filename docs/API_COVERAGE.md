@@ -2,6 +2,10 @@
 
 Contratto di riferimento: `../openbook/docs/api/openapi.json` dalla radice del repository. Hash e inventario sono registrati in [api-baseline.json](api-baseline.json); eseguire `python3 Scripts/check_api.py` per verificarli.
 
+Il trasporto di `APIClient` imposta `Accept-Language` sulla lingua risolta per l’app (`it`, `en`, `fi`) anche per la registrazione OAuth, lo scambio e il rinnovo del token e i caricamenti multipart. La pagina di autorizzazione nel browser e i download dei media seguono le preferenze del sistema. Il client accetta risposte con o senza `Content-Language` e `Vary`. La preferenza vale per la singola richiesta.
+
+Nei riferimenti compatti a un autore, `personStatus=deleted` nasconde l’identità e disabilita l’apertura del profilo. Lo stato `inactive` resta distinto da `deleted`. I valori sconosciuti sono conservati e il client accetta anche le risposte precedenti senza `personStatus`. La baseline include i campi facoltativi delle citazioni, che questa fase non legge né invia.
+
 | Operazione | Uso attuale |
 | --- | --- |
 | `POST /oauth/register` | Registrazione pubblica per istanza, nome ImagoBook e callback dedicata; nessun client secret. |

@@ -30,7 +30,7 @@ struct PhotoProfileView: View {
     var body: some View {
         Group {
             if let feed {
-                PhotoPostList(feed: feed, emptyTitle: "Nessuna foto o video disponibile",
+                PhotoPostList(feed: feed, emptyTitle: L10n.text("profile.noMedia"),
                               onOpenProfile: account.openAuthor, onOpenPost: onOpenPost) {
                     PhotoProfileHeader(profile: profile, reload: loadProfile)
                 }
@@ -102,10 +102,10 @@ private struct PhotoProfileHeader: View {
                         .accessibilityIdentifier("profile-biography")
                 }
             }
-            if profile.isLoading { ProgressView("Caricamento profilo…") }
+            if profile.isLoading { ProgressView(L10n.text("profile.loading")) }
             if let error = profile.errorMessage {
                 Text(error).foregroundStyle(.secondary)
-                Button("Riprova a caricare il profilo") { Task { await reload() } }
+                Button(L10n.text("profile.retry")) { Task { await reload() } }
                     .buttonStyle(.bordered)
             }
         }
@@ -143,7 +143,7 @@ struct ProfileActionRow<Follow: View, Portrait: View>: View {
             .buttonStyle(FeedCircleButtonStyle.profile)
             .accessibilityLabel(shareLabel)
             .accessibilityIdentifier(shareID)
-            .help("Condividi \(shareItem)")
+            .help(L10n.text("share.item", shareItem))
         }
         .textSelection(.disabled)
     }
@@ -155,8 +155,9 @@ private struct ProfilePortrait: View {
     @State private var confirmation: Removal?
 
     private enum Removal: String, Identifiable {
-        case withdraw = "Ritira richiesta"
-        case unfollow = "Smetti di seguire"
+        case withdraw, unfollow
+
+        var title: String { self == .withdraw ? L10n.text("follow.withdraw") : L10n.text("follow.stop") }
 
         var id: String { rawValue }
         var action: FollowAction { self == .withdraw ? .withdraw : .unfollow }
@@ -174,20 +175,20 @@ private struct ProfilePortrait: View {
     private var appearance: (symbol: String, label: String) {
         switch status {
         case .some(.none):
-            if !canRequest { return ("person.crop.circle.badge.xmark", "Follow non disponibile") }
-            return ("person.badge.plus", person.personAttributes.personFollowApproval ? "Richiedi di seguire" : "Segui")
-        case .pending: return ("clock", "Richiesta in attesa")
-        case .accepted: return ("checkmark", "Segui già questo profilo")
-        case nil: return ("arrow.clockwise", "Aggiorna stato del follow")
+            if !canRequest { return ("person.crop.circle.badge.xmark", L10n.text("follow.unavailable")) }
+            return ("person.badge.plus", person.personAttributes.personFollowApproval ? L10n.text("follow.request") : L10n.text("follow.action"))
+        case .pending: return ("clock", L10n.text("follow.awaiting"))
+        case .accepted: return ("checkmark", L10n.text("follow.already"))
+        case nil: return ("arrow.clockwise", L10n.text("follow.refresh"))
         }
     }
 
     var body: some View {
-        ProfileActionRow(shareItem: person.handle, shareLabel: "Condividi profilo", shareID: "profile-share") {
+        ProfileActionRow(shareItem: person.handle, shareLabel: L10n.text("profile.share"), shareID: "profile-share") {
             if let accountID, accountID != id { followButton }
         } portrait: { diameter in
             PersonAvatarView(url: person.personProfile.personAvatar, size: diameter)
-                .accessibilityLabel("Foto profilo")
+                .accessibilityLabel(L10n.text("profile.avatar"))
                 .accessibilityIdentifier("profile-avatar")
         }
         if let accountID, accountID != id, let message = store.follows.errors[id] {
@@ -208,32 +209,32 @@ private struct ProfilePortrait: View {
         .buttonStyle(FeedCircleButtonStyle.profile)
         .disabled(busy)
         .accessibilityIdentifier("profile-follow")
-        .accessibilityLabel(busy ? "Aggiornamento follow" : appearance.label)
+        .accessibilityLabel(busy ? L10n.text("follow.updating") : appearance.label)
         .help(appearance.label)
         .popover(isPresented: $showsStatus) {
             VStack(spacing: 12) {
                 Text(appearance.label).font(.subheadline.weight(.medium))
-                Button("Aggiorna stato") {
+                Button(L10n.text("action.refreshStatus")) {
                     showsStatus = false
                     update(.load)
                 }
                 if status == .pending || status == .accepted {
                     let removal: Removal = status == .pending ? .withdraw : .unfollow
-                    Button(removal.rawValue, role: .destructive) { confirmation = removal }
+                    Button(removal.title, role: .destructive) { confirmation = removal }
                         .accessibilityIdentifier("profile-follow-remove")
                 }
             }
             .disabled(busy)
             .alert(item: $confirmation) { removal in
                 let question = removal == .withdraw
-                    ? "Vuoi ritirare la richiesta di seguire \(person.handle)?"
-                    : "Vuoi smettere di seguire \(person.handle)?"
+                    ? L10n.text("follow.confirmWithdraw", person.handle)
+                    : L10n.text("follow.confirmStop", person.handle)
                 return Alert(title: Text(question),
-                             primaryButton: .destructive(Text(removal.rawValue)) {
+                             primaryButton: .destructive(Text(removal.title)) {
                                  showsStatus = false
                                  update(removal.action)
                              },
-                             secondaryButton: .cancel(Text("Annulla")))
+                             secondaryButton: .cancel(Text(L10n.text("action.cancel"))))
             }
             .padding()
             .presentationCompactAdaptation(.popover)

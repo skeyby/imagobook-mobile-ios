@@ -73,7 +73,7 @@ struct PhotoCarouselView: View {
                             else { Color.clear.frame(width: 0, height: 1) }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .allowsHitTesting(onOpenAuthor != nil)
+                        .allowsHitTesting(onOpenAuthor != nil && author?.isDeleted != true)
 
                         if photos.count > 1 { pageControls.fixedSize() }
 
@@ -85,7 +85,7 @@ struct PhotoCarouselView: View {
                                         .foregroundStyle(.red)
                                         .frame(width: 34, height: 34)
                                         .background(.ultraThinMaterial, in: Circle())
-                                        .accessibilityLabel("Hai messo Mi piace")
+                                        .accessibilityLabel(L10n.text("like.confirmed"))
                                         .accessibilityIdentifier("post-like-indicator")
                                 }
                             }
@@ -103,7 +103,7 @@ struct PhotoCarouselView: View {
                             .background(.ultraThinMaterial, in: Circle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Nascondi contenuto")
+                    .accessibilityLabel(L10n.text("warning.hide"))
                     .accessibilityIdentifier("content-warning-hide")
                     .padding(12)
                 }
@@ -155,13 +155,15 @@ struct PhotoCarouselView: View {
         HStack(spacing: 16) {
             Button { move(-1) } label: { Image(systemName: "chevron.left") }
                 .disabled(selectedIndex == 0)
-                .accessibilityLabel(photos.contains(where: \.isVideo) ? "Allegato precedente" : "Foto precedente")
-            Text("\(selectedIndex + 1) / \(photos.count)")
+                .accessibilityLabel(photos.contains(where: \.isVideo) ? L10n.text("carousel.previousMedia") : L10n.text("carousel.previousPhoto"))
+            Text(verbatim: "\(selectedIndex + 1) / \(photos.count)")
                 .monospacedDigit()
-                .accessibilityLabel("\(photos.contains(where: \.isVideo) ? "Allegato" : "Foto") \(selectedIndex + 1) di \(photos.count)")
+                .accessibilityLabel(photos.contains(where: \.isVideo)
+                    ? L10n.text("carousel.attachmentPosition", selectedIndex + 1, photos.count)
+                    : L10n.text("carousel.photoPosition", selectedIndex + 1, photos.count))
             Button { move(1) } label: { Image(systemName: "chevron.right") }
                 .disabled(selectedIndex == photos.count - 1)
-                .accessibilityLabel(photos.contains(where: \.isVideo) ? "Allegato successivo" : "Foto successiva")
+                .accessibilityLabel(photos.contains(where: \.isVideo) ? L10n.text("carousel.nextMedia") : L10n.text("carousel.nextPhoto"))
         }
         .font(.subheadline.bold())
         .buttonStyle(.plain)
@@ -190,15 +192,15 @@ private struct PhotoAuthorBadge: View {
 
     var body: some View {
         Group {
-            if let onOpen {
+            if let onOpen, !author.isDeleted {
                 Button(action: onOpen) { badge }
                     .buttonStyle(.plain)
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("Apri profilo di \(name), \(author.handle)")
+                    .accessibilityLabel(L10n.text("profile.openWithHandle", name, author.handle))
             } else {
                 badge
                     .accessibilityElement(children: .ignore)
-                    .accessibilityLabel("Autore: \(name), \(author.handle)")
+                    .accessibilityLabel(author.isDeleted ? L10n.text("post.authorDeleted", name) : L10n.text("post.author", name, author.handle))
             }
         }
         .accessibilityIdentifier("photo-author")
@@ -352,14 +354,14 @@ private struct RemotePhotoView: View {
                             .simultaneousGesture(TapGesture(count: 2).onEnded {
                                 if !isLikePending { onToggleLike?() }
                             })
-                            .accessibilityLabel(photo.mediaAltText.flatMap { $0.isEmpty ? nil : $0 } ?? "Fotografia")
+                            .accessibilityLabel(photo.mediaAltText.flatMap { $0.isEmpty ? nil : $0 } ?? L10n.text("photo.label"))
                             .accessibilityIdentifier("post-photo-\(photo.id)")
-                            .accessibilityValue(onToggleLike == nil ? "" : (isLikePending ? "Aggiornamento Mi piace" : (isLiked ? "Mi piace" : "Nessun Mi piace")))
+                            .accessibilityValue(onToggleLike == nil ? "" : (isLikePending ? L10n.text("like.updating") : (isLiked ? L10n.text("like.active") : L10n.text("like.none"))))
                             .postLikeAction(liked: isLiked, pending: isLikePending, action: onToggleLike)
                     case .failure:
                         VStack(spacing: 12) {
-                            Label("Foto non disponibile", systemImage: "photo")
-                            Button("Riprova") { retry += 1 }.buttonStyle(.bordered)
+                            Label(L10n.text("photo.unavailable"), systemImage: "photo")
+                            Button(L10n.text("action.retry")) { retry += 1 }.buttonStyle(.bordered)
                         }
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                     default:
@@ -368,7 +370,7 @@ private struct RemotePhotoView: View {
                 }
                 .id(url)
             } else {
-                Label("Foto non disponibile", systemImage: "photo")
+                Label(L10n.text("photo.unavailable"), systemImage: "photo")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
@@ -381,7 +383,7 @@ private struct RemotePhotoView: View {
 extension View {
     @ViewBuilder func postLikeAction(liked: Bool, pending: Bool, action: (() -> Void)?) -> some View {
         if let action {
-            accessibilityAction(named: Text(liked ? "Togli Mi piace" : "Metti Mi piace")) {
+            accessibilityAction(named: Text(liked ? L10n.text("post.unlike") : L10n.text("post.like"))) {
                 if !pending { action() }
             }
         } else { self }

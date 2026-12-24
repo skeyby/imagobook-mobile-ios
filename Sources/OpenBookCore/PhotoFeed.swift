@@ -62,7 +62,7 @@ public enum PhotoFeedSource: Hashable, Sendable {
 
     func validate() throws {
         if case .person(let id) = self, UUID(uuidString: id) == nil {
-            throw OpenBookError.message("Identificativo del profilo non valido.")
+            throw OpenBookError.message(L10n.text("profile.invalidID"))
         }
     }
 }
@@ -117,7 +117,7 @@ public final class PhotoFeed {
                 if status == 404, case .person = source { timeline.clear() }
                 if case .hashtag(let tag) = source, [404, 405, 501].contains(status) {
                     timeline.clear()
-                    errorMessage = "Il feed di \(tag.title) non è disponibile su questa istanza."
+                    errorMessage = L10n.text("tags.noFeed", tag.title)
                     return nil
                 }
             }

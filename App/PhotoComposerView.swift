@@ -17,7 +17,7 @@ private struct PickedMedia: Transferable, Sendable {
             .flatMap { CGImageSourceGetType($0) }.flatMap { UTType($0 as String) }
         guard let type = imageType ?? UTType(filenameExtension: url.pathExtension),
               type.conforms(to: .image) || type.conforms(to: .movie), let mime = type.preferredMIMEType else {
-            throw OpenBookError.message("Formato della foto o del video non riconosciuto.")
+            throw OpenBookError.message(L10n.text("import.unknownFormat"))
         }
         file = try DraftMediaFile(copying: url, mimeType: mime)
     }
@@ -27,7 +27,7 @@ private func jpegCopy(of file: DraftMediaFile) throws -> DraftMediaFile {
     let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).jpg")
     defer { try? FileManager.default.removeItem(at: url) }
     guard let source = CGImageSourceCreateWithURL(file.url as CFURL, nil) else {
-        throw OpenBookError.message("Impossibile leggere la foto selezionata.")
+        throw OpenBookError.message(L10n.text("import.unreadable"))
     }
     let index = CGImageSourceGetPrimaryImageIndex(source)
     guard let properties = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any],
@@ -40,10 +40,10 @@ private func jpegCopy(of file: DraftMediaFile) throws -> DraftMediaFile {
               kCGImageSourceThumbnailMaxPixelSize: max(width, height)
           ] as CFDictionary),
           let target = CGImageDestinationCreateWithURL(url as CFURL, UTType.jpeg.identifier as CFString, 1, nil) else {
-        throw OpenBookError.message("Impossibile creare una copia JPEG di questa foto.")
+        throw OpenBookError.message(L10n.text("import.copyFailed"))
     }
     CGImageDestinationAddImage(target, image, [kCGImageDestinationLossyCompressionQuality: 0.94] as CFDictionary)
-    guard CGImageDestinationFinalize(target) else { throw OpenBookError.message("Conversione JPEG non riuscita.") }
+    guard CGImageDestinationFinalize(target) else { throw OpenBookError.message(L10n.text("import.jpegFailed")) }
     return try DraftMediaFile(copying: url, mimeType: "image/jpeg")
 }
 
@@ -77,7 +77,7 @@ struct PhotoComposerView: View {
                         }
                     }
                 } else if selection != nil {
-                    ProgressView("Importazione…").frame(maxWidth: .infinity, maxHeight: .infinity)
+                    ProgressView(L10n.text("import.busy")).frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if library {
                     Color.clear
                 } else {
@@ -85,13 +85,13 @@ struct PhotoComposerView: View {
                 }
             }
             .background { FeedAppearance.background(for: scheme).ignoresSafeArea() }
-            .navigationTitle(draft == nil ? "Fotocamera" : "Nuovo post")
+            .navigationTitle(draft == nil ? L10n.text("camera.title") : L10n.text("composer.new"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    let label = draft == nil || draft?.publication != nil ? "Chiudi" : "Annulla"
+                    let label = draft == nil || draft?.publication != nil ? L10n.text("action.close") : L10n.text("action.cancel")
                     Button {
                         if draft != nil && draft?.publication == nil { confirmDiscard = true }
                         else { dismiss() }
@@ -113,8 +113,8 @@ struct PhotoComposerView: View {
                         .buttonStyle(FeedCircleButtonStyle.navigation)
                         .disabled(!enabled)
                         .opacity(enabled ? 1 : 0.45)
-                        .accessibilityLabel("Pubblica")
-                        .help("Pubblica")
+                        .accessibilityLabel(L10n.text("composer.publish"))
+                        .help(L10n.text("composer.publish"))
                         .accessibilityIdentifier("compose-publish")
                     }
                     .flatBackground()
@@ -134,7 +134,7 @@ struct PhotoComposerView: View {
             defer { self.selection = nil }
             do {
                 guard let item = try await selection.loadTransferable(type: PickedMedia.self) else {
-                    throw OpenBookError.message("Impossibile importare il file selezionato.")
+                    throw OpenBookError.message(L10n.text("import.fileFailed"))
                 }
                 try Task.checkCancellation()
                 if ["image/heic", "image/heif"].contains(item.file.mimeType) {
@@ -148,21 +148,21 @@ struct PhotoComposerView: View {
                 }
             } catch { if !Task.isCancelled { importError = error.localizedDescription } }
         }
-        .alert("Importazione non riuscita", isPresented: Binding(get: { importError != nil }, set: { if !$0 { importError = nil } })) {
-            Button("OK", role: .cancel) {}
+        .alert(L10n.text("import.failed"), isPresented: Binding(get: { importError != nil }, set: { if !$0 { importError = nil } })) {
+            Button(L10n.text("action.ok"), role: .cancel) {}
         } message: { Text(importError ?? "") }
-        .alert("Eliminare la bozza?", isPresented: $confirmDiscard) {
-            Button("Elimina e torna alla fotocamera", role: .destructive) {
+        .alert(L10n.text("draft.discardPrompt"), isPresented: $confirmDiscard) {
+            Button(L10n.text("draft.discardToCamera"), role: .destructive) {
                 location.cancel()
                 draft = nil
             }
-            Button("Elimina e chiudi", role: .destructive) { dismiss() }
-            Button("Continua a modificare", role: .cancel) {}
+            Button(L10n.text("draft.discardAndClose"), role: .destructive) { dismiss() }
+            Button(L10n.text("draft.keepEditing"), role: .cancel) {}
         }
-        .alert("Possibile duplicato", isPresented: $retry) {
-            Button("Abilita un nuovo invio", role: .destructive) { draft?.allowAnotherAttempt() }
-            Button("Annulla", role: .cancel) {}
-        } message: { Text("Il server potrebbe aver già ricevuto il post. Se pubblichi di nuovo potresti creare un duplicato.") }
+        .alert(L10n.text("composer.duplicate"), isPresented: $retry) {
+            Button(L10n.text("composer.allowRetry"), role: .destructive) { draft?.allowAnotherAttempt() }
+            Button(L10n.text("action.cancel"), role: .cancel) {}
+        } message: { Text(L10n.text("composer.duplicateWarning")) }
         .onDisappear {
             submission?.cancel()
             location.cancel()
@@ -190,7 +190,7 @@ struct PhotoComposerView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 4))
                     .overlay { FeedOutline(shape: RoundedRectangle(cornerRadius: 4)) }
                 VStack(alignment: .leading, spacing: 12) {
-                    TextField("Scrivi una descrizione…", text: $draft.content, axis: .vertical)
+                    TextField(L10n.text("composer.caption"), text: $draft.content, axis: .vertical)
                         .lineLimit(2...8)
                         .font(.body)
                         .accessibilityIdentifier("compose-caption")
@@ -198,12 +198,12 @@ struct PhotoComposerView: View {
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         rowIcon("accessibility")
                         VStack(alignment: .leading, spacing: 5) {
-                            Text("Testo alternativo").fontWeight(.medium)
-                            TextField("Descrivi il contenuto per chi non può vederlo", text: $draft.altText, axis: .vertical)
+                            Text(L10n.text("composer.alt")).fontWeight(.medium)
+                            TextField(L10n.text("composer.altHint"), text: $draft.altText, axis: .vertical)
                                 .lineLimit(1...5)
                                 .accessibilityIdentifier("compose-alt")
                             if draft.altText.unicodeScalars.count > 1000 {
-                                Text("Il testo alternativo supera i 1000 caratteri.").foregroundStyle(.red)
+                                Text(L10n.text("composer.altLimit")).foregroundStyle(.red)
                             }
                         }
                     }
@@ -225,12 +225,12 @@ struct PhotoComposerView: View {
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {
             if submission != nil {
-                ProgressView("Invio in corso…").padding().frame(maxWidth: .infinity)
+                ProgressView(L10n.text("composer.sending")).padding().frame(maxWidth: .infinity)
                     .background(FeedAppearance.caption(for: scheme))
             } else if let error = draft.errorMessage {
                 VStack(spacing: 8) {
                     Text(error).font(.callout).foregroundStyle(.red)
-                    if draft.uncertain { Button("Valuta un nuovo invio") { retry = true } }
+                    if draft.uncertain { Button(L10n.text("composer.reviewRetry")) { retry = true } }
                 }
                 .padding().frame(maxWidth: .infinity)
                 .background(FeedAppearance.caption(for: scheme))
@@ -251,13 +251,13 @@ struct PhotoComposerView: View {
         return VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 0) {
                 Menu {
-                    Picker("Visibilità", selection: $draft.visibility) {
+                    Picker(L10n.text("field.visibility"), selection: $draft.visibility) {
                         ForEach(PostVisibility.allCases) { Text($0.title).tag($0) }
                     }
                 } label: {
                     HStack(spacing: 10) {
                         rowIcon("globe")
-                        Text("Visibilità").fontWeight(.medium)
+                        Text(L10n.text("field.visibility")).fontWeight(.medium)
                         Spacer(minLength: 4)
                         Text(draft.visibility.title).foregroundStyle(.secondary)
                         Image(systemName: "chevron.up.chevron.down")
@@ -269,7 +269,7 @@ struct PhotoComposerView: View {
                 .menuStyle(.button)
                 .buttonStyle(.plain)
                 .menuIndicator(.hidden)
-                .accessibilityLabel("Visibilità")
+                .accessibilityLabel(L10n.text("field.visibility"))
                 .accessibilityValue(draft.visibility.title)
                 .accessibilityIdentifier("compose-visibility")
                 Divider().padding(.leading, 32)
@@ -280,21 +280,21 @@ struct PhotoComposerView: View {
                 })) {
                     HStack(spacing: 10) {
                         rowIcon("mappin.and.ellipse")
-                        Text("Posizione attuale").fontWeight(.medium)
+                        Text(L10n.text("location.current")).fontWeight(.medium)
                     }
                 }
                 .toggleStyle(.switch)
                 .frame(minHeight: 52)
                 .accessibilityIdentifier("compose-location")
                 if location.isPending {
-                    ProgressView("Cerco la posizione…").controlSize(.small)
+                    ProgressView(L10n.text("location.locating")).controlSize(.small)
                         .padding(.bottom, 12).padding(.leading, 32)
                 }
                 if let message = location.message {
                     Text(message).foregroundStyle(.secondary).font(.caption)
                         .padding(.bottom, 12).padding(.leading, 32)
                 } else if draft.location != nil {
-                    Text("Alla pubblicazione, l’istanza riceverà le coordinate per cercare la città più vicina.")
+                    Text(L10n.text("location.explain"))
                         .font(.caption).foregroundStyle(.secondary)
                         .padding(.bottom, 12).padding(.leading, 32)
                 }
@@ -305,7 +305,7 @@ struct PhotoComposerView: View {
 
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Image(systemName: "info.circle").accessibilityHidden(true)
-                Text("Il file originale può contenere la posizione dello scatto anche se disattivi questa opzione.")
+                Text(L10n.text("location.metadata"))
             }
             .font(.caption).foregroundStyle(.secondary)
             .padding(.horizontal, 6)
@@ -331,12 +331,12 @@ struct PhotoComposerView: View {
         if case .deferred(let id) = result {
             VStack(spacing: 16) {
                 Image(systemName: "clock").font(.largeTitle)
-                Text("Video ricevuto").font(.headline)
-                Text("La pubblicazione non è ancora confermata. Puoi chiudere questa schermata e controllare il profilo più tardi.")
+                Text(L10n.text("video.received")).font(.headline)
+                Text(L10n.text("video.pending"))
                 if let checkError {
                     Text(checkError).foregroundStyle(.secondary)
-                    Button("Ricontrolla") { checkRevision += 1 }
-                } else if id != nil { ProgressView("Verifico la pubblicazione…") }
+                    Button(L10n.text("video.recheck")) { checkRevision += 1 }
+                } else if id != nil { ProgressView(L10n.text("video.checking")) }
             }
             .multilineTextAlignment(.center).padding()
             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -374,11 +374,11 @@ private struct ComposerPreview: View {
                 Color.black.aspectRatio(videoAspect, contentMode: .fit)
                     .overlay { VideoPlayer(player: player) }
             }
-            else if failed { Text("Anteprima non disponibile").padding() }
+            else if failed { Text(L10n.text("preview.unavailable")).padding() }
             else { ProgressView().frame(height: 220) }
         }
         .frame(maxWidth: .infinity)
-        .accessibilityLabel("Anteprima allegato")
+        .accessibilityLabel(L10n.text("attachment.preview"))
         .task(id: file.id) {
             if file.mimeType.hasPrefix("video/") {
                 let asset = AVURLAsset(url: file.url)

@@ -112,17 +112,17 @@ struct PhotoPostList<Header: View>: View {
                 if let error = feed.errorMessage {
                     VStack(spacing: 12) {
                         Text(error).foregroundStyle(.secondary)
-                        Button(feed.needsRestart ? "Ricarica dall’inizio" : "Riprova") {
+                        Button(feed.needsRestart ? L10n.text("action.restart") : L10n.text("action.retry")) {
                             Task { await store.retryPhotos(feed) }
                         }
                         .buttonStyle(.bordered)
                     }
                     .padding(24)
                 } else if feed.timeline.hasLoaded && posts.isEmpty && !feed.isLoading {
-                    ContentUnavailableView(emptyTitle, systemImage: "photo", description: Text("I post con immagini o video appariranno qui."))
+                    ContentUnavailableView(emptyTitle, systemImage: "photo", description: Text(L10n.text("feed.emptyHint")))
                         .padding(.vertical, 40)
                 }
-                if feed.isLoading { ProgressView("Caricamento…").padding(24) }
+                if feed.isLoading { ProgressView(L10n.text("status.loading")).padding(24) }
                 if feed.source == .timeline {
                     Color.clear.frame(height: FeedAppearance.portraitDiameter + 24).accessibilityHidden(true)
                 }
@@ -198,7 +198,7 @@ struct PostContentView: View {
                 media
             } else if let hideAction {
                 // A refreshed post can lose all its visual attachments.
-                Button("Nascondi contenuto", systemImage: "eye.slash", action: hideAction)
+                Button(L10n.text("warning.hide"), systemImage: "eye.slash", action: hideAction)
                     .accessibilityIdentifier("content-warning-hide")
                     .padding(12)
             }
@@ -214,9 +214,9 @@ struct PostContentView: View {
                 if presentation == .detail {
                     ForEach((post.postAttachments ?? []).filter { !$0.isImage && !$0.isVideo }) { media in
                         if let url = media.publicURL {
-                            Link(destination: url) { Label(media.mediaAltText ?? "Apri allegato", systemImage: "paperclip") }
+                            Link(destination: url) { Label(media.mediaAltText ?? L10n.text("attachment.open"), systemImage: "paperclip") }
                                 .font(.caption).padding(.horizontal, 16).padding(.vertical, 8)
-                        } else { Text("Allegato non disponibile").font(.caption).padding(16) }
+                        } else { Text(L10n.text("attachment.unavailable")).font(.caption).padding(16) }
                     }
                 }
             }
@@ -235,10 +235,10 @@ struct PostContentView: View {
         }
         .onChange(of: currentConsent, initial: true) { _, value in onConsentChange?(value) }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Post di \(post.postAuthor.personName)")
-        .alert("Mi piace", isPresented: Binding(get: { likeError != nil }, set: { if !$0 { likeError = nil } })) {
-            Button("Ricarica stato") { updateLike(refreshOnly: true) }
-            Button("Chiudi", role: .cancel) { likeError = nil }
+        .accessibilityLabel(L10n.text("post.by", post.postAuthor.personName))
+        .alert(L10n.text("like.title"), isPresented: Binding(get: { likeError != nil }, set: { if !$0 { likeError = nil } })) {
+            Button(L10n.text("action.reloadStatus")) { updateLike(refreshOnly: true) }
+            Button(L10n.text("action.close"), role: .cancel) { likeError = nil }
         } message: { Text(likeError ?? "") }
     }
 
@@ -272,7 +272,7 @@ struct PostContentView: View {
         let empty = String(document.text.characters).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         if preview, document.destinations.isEmpty, let onOpenPost {
             Button { onOpenPost(post, selectedPageIndex, currentConsent) } label: {
-                captionLabel(empty ? AttributedString("Apri post") : previewText(document), preview: true, empty: empty)
+                captionLabel(empty ? AttributedString(L10n.text("post.open")) : previewText(document), preview: true, empty: empty)
             }
             .buttonStyle(.plain)
         } else {
@@ -331,7 +331,7 @@ struct PostContentView: View {
             }
             .accessibilityActions {
                 if preview, let onOpenPost {
-                    Button("Apri post") { onOpenPost(post, selectedPageIndex, currentConsent) }
+                    Button(L10n.text("post.open")) { onOpenPost(post, selectedPageIndex, currentConsent) }
                 }
             }
             .environment(\.openURL, OpenURLAction { url in

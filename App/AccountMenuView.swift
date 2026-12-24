@@ -1,3 +1,4 @@
+import OpenBookCore
 import SwiftUI
 
 /// A native anchored popover lets account rows display a real avatar and size
@@ -38,7 +39,7 @@ struct AccountMenuView: View {
                 }
                 .accessibilityIdentifier("my-profile")
             } else if store.account.isLoading {
-                Label("Caricamento account…", systemImage: "person.crop.circle")
+                Label(L10n.text("account.loading"), systemImage: "person.crop.circle")
                     .padding(10)
             }
 
@@ -51,16 +52,16 @@ struct AccountMenuView: View {
                 Button {
                     Task { await store.account.load(credentials: store.authorizedCredentials) }
                 } label: {
-                    row("Riprova a caricare l’account", systemImage: "arrow.clockwise")
+                    row(L10n.text("account.retry"), systemImage: "arrow.clockwise")
                 }
                 .disabled(store.account.isLoading)
             }
 
-            Button(action: onRefresh) { row("Aggiorna", systemImage: "arrow.clockwise") }
+            Button(action: onRefresh) { row(L10n.text("action.refresh"), systemImage: "arrow.clockwise") }
                 .disabled(isLoading)
 
             Button(role: .destructive, action: onDisconnect) {
-                row("Scollega istanza", systemImage: "rectangle.portrait.and.arrow.right")
+                row(L10n.text("account.disconnectInstance"), systemImage: "rectangle.portrait.and.arrow.right")
                     .foregroundStyle(.red)
             }
         }

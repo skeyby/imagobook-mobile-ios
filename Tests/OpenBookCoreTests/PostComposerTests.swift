@@ -15,6 +15,7 @@ private final class MediaProtocol: URLProtocol, @unchecked Sendable {
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func stopLoading() {}
     override func startLoading() {
+        #expect(request.value(forHTTPHeaderField: "Accept-Language") == L10n.bundle.preferredLocalizations.first)
         let scenario = request.value(forHTTPHeaderField: "Scenario")!
         let url = request.url!
         guard url.host == "example.org", request.value(forHTTPHeaderField: "Authorization") == "Bearer test-token" else {
@@ -107,7 +108,7 @@ private final class MediaProtocol: URLProtocol, @unchecked Sendable {
         draft.location = PostCoordinates(latitude: 45, longitude: 10)
         await draft.submit { auth }
         #expect(draft.canSubmit && draft.publication == nil && draft.errorMessage != nil && draft.location != nil)
-        if mode == "422" { #expect(draft.errorMessage?.contains("posizione") == true) }
+        if mode == "422" { #expect(draft.errorMessage == OpenBookError.http(422, L10n.text("location.rejected")).localizedDescription) }
     }
 
     @Test(arguments: ["safe", "unsafe"])

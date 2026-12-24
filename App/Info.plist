@@ -5,13 +5,13 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSCameraUsageDescription</key>
-	<string>Scatta una foto o registra un video per il tuo post.</string>
+	<string>Take a photo or record a video for your post.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Registra l’audio del video per il tuo post.</string>
+	<string>Record audio for the video in your post.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Se scegli di aggiungere la posizione, le coordinate verranno inviate alla tua istanza per trovare la città più vicina quando pubblichi.</string>
+	<string>If you choose to add a location, your coordinates are sent to your instance when you publish so it can find the nearest city.</string>
 	<key>NSLocationUsageDescription</key>
-	<string>Se scegli di aggiungere la posizione, le coordinate verranno inviate alla tua istanza per trovare la città più vicina quando pubblichi.</string>
+	<string>If you choose to add a location, your coordinates are sent to your instance when you publish so it can find the nearest city.</string>
 	<key>CFBundleDisplayName</key>
 	<string>ImagoBook</string>
 	<key>CFBundleURLTypes</key>
@@ -31,7 +31,7 @@
 		<true/>
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
-	<string>ImagoBook si collega alla tua istanza di sviluppo nella rete locale.</string>
+	<string>ImagoBook connects to your development instance on the local network.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

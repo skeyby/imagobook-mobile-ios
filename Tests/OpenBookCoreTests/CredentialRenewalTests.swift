@@ -166,6 +166,7 @@ private final class RoutedTokenProtocol: URLProtocol, @unchecked Sendable {
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
+        #expect(request.value(forHTTPHeaderField: "Accept-Language") == L10n.bundle.preferredLocalizations.first)
         let status = Int(request.value(forHTTPHeaderField: "X-Test-Status")!)!
         let code = request.value(forHTTPHeaderField: "X-Test-Error")!
         let data = try! JSONSerialization.data(withJSONObject: ["error": code, "error_description": "sensitive-test-description"])

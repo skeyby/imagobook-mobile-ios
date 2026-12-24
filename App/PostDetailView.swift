@@ -39,13 +39,13 @@ struct PostDetailView: View {
                     if commentsAllowed { commentContent }
                 } else if let message = detail.errorMessage {
                     ContentUnavailableView {
-                        Label("Post non disponibile", systemImage: "photo")
+                        Label(L10n.text("post.unavailable"), systemImage: "photo")
                     } description: { Text(message) } actions: {
-                        Button("Riprova a caricare il post") { Task { await refresh() } }
+                        Button(L10n.text("post.retry")) { Task { await refresh() } }
                     }
                     .padding(.vertical, 40)
                 }
-                if detail.isLoading { ProgressView("Caricamento post…").padding(24) }
+                if detail.isLoading { ProgressView(L10n.text("posts.loading")).padding(24) }
             }
         }
         .scrollDismissesKeyboard(.interactively)
@@ -54,7 +54,7 @@ struct PostDetailView: View {
         }
         .mediaFeedViewport()
         .background { FeedAppearance.background(for: colorScheme).ignoresSafeArea() }
-        .navigationTitle("Post")
+        .navigationTitle(L10n.text("post.title"))
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
@@ -81,7 +81,7 @@ struct PostDetailView: View {
                 Text(message).font(.caption).foregroundStyle(.secondary).padding(.horizontal, 12)
             }
             HStack(alignment: .bottom, spacing: 8) {
-                TextField("Scrivi un commento…", text: $composer.text, axis: .vertical)
+                TextField(L10n.text("comment.placeholder"), text: $composer.text, axis: .vertical)
                     .textFieldStyle(.plain)
                     .font(.subheadline)
                     .lineLimit(1...4)
@@ -99,18 +99,18 @@ struct PostDetailView: View {
                     else { Image(systemName: "arrow.up").font(.headline) }
                 }
                 .buttonStyle(FeedCircleButtonStyle.navigation)
-                .accessibilityLabel("Invia commento")
-                .help("Invia commento")
+                .accessibilityLabel(L10n.text("comment.send"))
+                .help(L10n.text("comment.send"))
                 .disabled(!composer.hasDraft || composer.isSending || detail.isLoading)
             }
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
         .background(FeedAppearance.background(for: colorScheme))
-        .alert("Inviare di nuovo il commento?", isPresented: $confirmRetry) {
-            Button("Invia di nuovo") { sendComment(confirmRetry: true) }
-            Button("Annulla", role: .cancel) {}
+        .alert(L10n.text("comment.resend"), isPresented: $confirmRetry) {
+            Button(L10n.text("action.resend")) { sendComment(confirmRetry: true) }
+            Button(L10n.text("action.cancel"), role: .cancel) {}
         } message: {
-            Text("Il commento potrebbe essere già stato pubblicato. Un nuovo invio può creare un duplicato.")
+            Text(L10n.text("comment.duplicateWarning"))
         }
     }
 
@@ -138,7 +138,7 @@ struct PostDetailView: View {
         let rows = CommentThread.rows(in: comments.comments)
         let parents = Dictionary(comments.comments.map { ($0.id.lowercased(), $0) }, uniquingKeysWith: { first, _ in first })
         return LazyVStack(alignment: .leading, spacing: 0) {
-            Text("Commenti").font(.headline).padding(.bottom, 12)
+            Text(L10n.text("comments.title")).font(.headline).padding(.bottom, 12)
                 .accessibilityAddTraits(.isHeader)
             ForEach(rows) { row in
                 CommentRowView(row: row,
@@ -148,17 +148,17 @@ struct PostDetailView: View {
                         if row.id == rows.last?.id { await loadComments(reset: false) }
                     }
             }
-            if comments.isLoading { ProgressView("Caricamento commenti…").padding(.vertical, 16) }
+            if comments.isLoading { ProgressView(L10n.text("comments.loading")).padding(.vertical, 16) }
             if let error = comments.errorMessage {
                 readError(error) { await loadComments(reset: comments.needsRestart || !comments.hasLoaded, retry: true) }
             } else if comments.availability == .unsupported {
-                Text("Questa istanza non rende disponibili i commenti per questo post.")
+                Text(L10n.text("comments.unsupported"))
                     .foregroundStyle(.secondary)
             } else if comments.hasLoaded && rows.isEmpty {
-                Text("Nessun commento disponibile su questa istanza.").foregroundStyle(.secondary)
+                Text(L10n.text("comments.empty")).foregroundStyle(.secondary)
             }
             if comments.hasLoaded && comments.availability == .available {
-                Text("Le conversazioni remote possono essere incomplete.")
+                Text(L10n.text("comments.remoteHint"))
                     .font(.caption2).foregroundStyle(.secondary).padding(.top, 16)
             }
         }
@@ -170,7 +170,7 @@ struct PostDetailView: View {
     private func readError(_ message: String, retry: @escaping () async -> Void) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(message).foregroundStyle(.secondary)
-            Button("Riprova") { Task { await retry() } }.buttonStyle(.bordered)
+            Button(L10n.text("action.retry")) { Task { await retry() } }.buttonStyle(.bordered)
         }.padding(16)
     }
 
@@ -204,25 +204,31 @@ private struct CommentRowView: View {
             ? comment.commentAuthor.personUsername : comment.commentAuthor.personName
     }
 
+    private var authorBadge: some View {
+        HStack(spacing: 8) {
+            PersonAvatarView(url: comment.commentAuthor.personAvatar, size: 24).accessibilityHidden(true)
+            Text(authorName).font(.caption.weight(.medium))
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if row.parentUnavailable || row.depth > 3 {
-                Text(parent.map { "In risposta a \($0.commentAuthor.personName)" } ?? "Risposta a un commento non disponibile")
+                Text(parent.map { L10n.text("comment.inReplyTo", $0.commentAuthor.personName) } ?? L10n.text("comment.noParent"))
                     .font(.caption2).foregroundStyle(.secondary)
             }
-            Button { onOpenProfile(comment.commentAuthor) } label: {
-                HStack(spacing: 8) {
-                    PersonAvatarView(url: comment.commentAuthor.personAvatar, size: 24).accessibilityHidden(true)
-                    Text(authorName).font(.caption.weight(.medium))
-                }
+            if comment.commentAuthor.isDeleted {
+                authorBadge
+            } else {
+                Button { onOpenProfile(comment.commentAuthor) } label: { authorBadge }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(L10n.text("profile.openNamed", authorName))
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Apri profilo di \(authorName)")
             SocialText(source: comment.commentContent, baseURL: comment.commentUri)
                 .font(.subheadline)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .textSelection(.enabled)
-            if comment.commentEditedAt != nil { Text("Modificato").font(.caption2).foregroundStyle(.secondary) }
+            if comment.commentEditedAt != nil { Text(L10n.text("post.edited")).font(.caption2).foregroundStyle(.secondary) }
             let attachments = comment.commentAttachments ?? []
             let visual = attachments.filter { $0.isImage || $0.isVideo }
             if !visual.isEmpty {
@@ -231,9 +237,9 @@ private struct CommentRowView: View {
             }
             ForEach(attachments.filter { !$0.isImage && !$0.isVideo }) { media in
                 if let url = media.publicURL {
-                    Link(destination: url) { Label(media.mediaAltText ?? "Apri allegato", systemImage: "paperclip") }
+                    Link(destination: url) { Label(media.mediaAltText ?? L10n.text("attachment.open"), systemImage: "paperclip") }
                         .font(.caption)
-                } else { Text("Allegato non disponibile").font(.caption).foregroundStyle(.secondary) }
+                } else { Text(L10n.text("attachment.unavailable")).font(.caption).foregroundStyle(.secondary) }
             }
         }
         .environment(\.openURL, OpenURLAction { url in MarkdownText.allows(url) ? .systemAction(url) : .discarded })
@@ -248,7 +254,7 @@ private struct CommentRowView: View {
             }
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(row.depth > 0 ? "Risposta, livello \(row.depth)" : "Commento")
+        .accessibilityLabel(row.depth > 0 ? L10n.text("comment.depth", row.depth) : L10n.text("comment.label"))
         .accessibilityIdentifier("comment-\(comment.id)")
     }
 }

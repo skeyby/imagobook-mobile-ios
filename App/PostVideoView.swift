@@ -56,7 +56,7 @@ struct PostVideoView: View {
     private var playback: VideoPlaybackCoordinator { store.videos }
     private var ownsPlayer: Bool { playback.owner == id }
     private var description: String {
-        media.mediaAltText.flatMap { $0.isEmpty ? nil : $0 } ?? "Video"
+        media.mediaAltText.flatMap { $0.isEmpty ? nil : $0 } ?? L10n.text("media.video")
     }
 
     var body: some View {
@@ -81,12 +81,12 @@ struct PostVideoView: View {
             }
             if ownsPlayer && playback.failed {
                 VStack(spacing: 12) {
-                    Label("Video non disponibile", systemImage: "video.slash")
+                    Label(L10n.text("video.unavailable"), systemImage: "video.slash")
                     if media.videoURL != nil {
-                        Button("Riprova") { playback.retry(id) }.buttonStyle(.bordered)
+                        Button(L10n.text("action.retry")) { playback.retry(id) }.buttonStyle(.bordered)
                     }
                     if let onHideContent {
-                        Button("Nascondi contenuto", systemImage: "eye.slash", action: onHideContent)
+                        Button(L10n.text("warning.hide"), systemImage: "eye.slash", action: onHideContent)
                             .accessibilityIdentifier("content-warning-hide")
                     }
                 }
@@ -102,13 +102,13 @@ struct PostVideoView: View {
                     case .second: playback.reveal(id)
                     }
                 })
-                .accessibilityLabel("Mostra controlli video: \(description)")
-                .accessibilityValue(ownsPlayer ? (playback.playing ? (playback.muted ? "Riproduzione senza audio" : "Audio attivo") : "Video in pausa o caricamento") : "Video in attesa")
+                .accessibilityLabel(L10n.text("video.showControls", description))
+                .accessibilityValue(ownsPlayer ? (playback.playing ? (playback.muted ? L10n.text("video.muted") : L10n.text("video.soundOn")) : L10n.text("video.paused")) : L10n.text("video.waiting"))
                 .postLikeAction(liked: isLiked, pending: isLikePending, action: onToggleLike)
                 .accessibilityIdentifier("post-video-\(media.id)")
             }
             if ownsPlayer && !playback.ready && !playback.failed {
-                ProgressView("Caricamento video…").tint(.white)
+                ProgressView(L10n.text("video.loading")).tint(.white)
                     .padding().background(.black.opacity(0.7))
                     .allowsHitTesting(false)
             }
@@ -117,13 +117,13 @@ struct PostVideoView: View {
                     // AVKit uses the top corners for fullscreen and volume.
                     // Keep our first-tap controls in the unused center instead.
                     HStack(spacing: onHideContent == nil ? 8 : 0) {
-                        videoButton(playback.muted ? "Attiva audio" : "Disattiva audio",
+                        videoButton(playback.muted ? L10n.text("video.unmute") : L10n.text("video.mute"),
                                     icon: playback.muted ? "speaker.slash.fill" : "speaker.wave.2.fill") {
                             playback.toggleAudio(id)
                         }
-                        videoButton("Nascondi controlli video", icon: "xmark") { playback.hideControls() }
+                        videoButton(L10n.text("video.hideControls"), icon: "xmark") { playback.hideControls() }
                         if let onHideContent {
-                            videoButton("Nascondi contenuto", icon: "eye.slash", action: onHideContent)
+                            videoButton(L10n.text("warning.hide"), icon: "eye.slash", action: onHideContent)
                                 .accessibilityIdentifier("content-warning-hide")
                         }
                     }

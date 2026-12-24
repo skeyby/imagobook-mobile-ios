@@ -26,15 +26,15 @@ struct PhotoContentWarningView: View {
     var body: some View {
         Button(action: onReveal) {
             VStack(spacing: 12) {
-                Label("Avviso sul contenuto", systemImage: "eye.slash")
+                Label(L10n.text("warning.title"), systemImage: "eye.slash")
                     .font(.subheadline.weight(.medium))
                 if let warningText {
                     Text(warningText).font(.headline)
                 }
                 #if os(macOS)
-                Text("Fai clic per mostrare il post").font(.subheadline)
+                Text(L10n.text("warning.click")).font(.subheadline)
                 #else
-                Text("Tocca per mostrare il post").font(.subheadline)
+                Text(L10n.text("warning.tap")).font(.subheadline)
                 #endif
             }
             .multilineTextAlignment(.center)
@@ -75,8 +75,8 @@ struct PhotoContentWarningView: View {
         .buttonStyle(.plain)
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(warningText.map { "Avviso sul contenuto: \($0)" } ?? "Avviso sul contenuto")
-        .accessibilityHint("Mostra immagini e video del post")
+        .accessibilityLabel(warningText.map { L10n.text("warning.description", $0) } ?? L10n.text("warning.title"))
+        .accessibilityHint(L10n.text("warning.showMedia"))
         .accessibilityIdentifier("content-warning-reveal")
     }
 }

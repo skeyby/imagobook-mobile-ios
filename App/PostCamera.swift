@@ -42,7 +42,7 @@ private final class CameraDriver: NSObject, AVCapturePhotoCaptureDelegate, AVCap
         queue.async { [self] in
             guard let camera = Self.preferredCamera(),
                   let input = try? AVCaptureDeviceInput(device: camera), session.canAddInput(input) else {
-                stream.continuation.yield(.unavailable("Fotocamera non disponibile. Puoi scegliere dalla libreria."))
+                stream.continuation.yield(.unavailable(L10n.text("camera.unavailable")))
                 return
             }
             session.beginConfiguration()
@@ -56,7 +56,7 @@ private final class CameraDriver: NSObject, AVCapturePhotoCaptureDelegate, AVCap
             rotation = AVCaptureDevice.RotationCoordinator(device: camera, previewLayer: nil)
             session.startRunning()
             active = session.isRunning
-            stream.continuation.yield(active ? .ready(range) : .unavailable("Impossibile avviare la fotocamera."))
+            stream.continuation.yield(active ? .ready(range) : .unavailable(L10n.text("camera.startFailed")))
         }
     }
 
@@ -120,7 +120,7 @@ private final class CameraDriver: NSObject, AVCapturePhotoCaptureDelegate, AVCap
         queue.async { [self] in
             let output: AVCaptureOutput = video ? movies : photos
             guard active, session.isRunning, let connection = output.connection(with: .video) else {
-                stream.continuation.yield(.failed("Acquisizione non disponibile. Prova con la libreria."))
+                stream.continuation.yield(.failed(L10n.text("camera.captureUnavailable")))
                 return
             }
             if let angle = rotation?.videoRotationAngleForHorizonLevelCapture, connection.isVideoRotationAngleSupported(angle) {
@@ -129,7 +129,7 @@ private final class CameraDriver: NSObject, AVCapturePhotoCaptureDelegate, AVCap
             if video {
                 guard let device = AVCaptureDevice.default(for: .audio),
                       let input = try? AVCaptureDeviceInput(device: device), session.canAddInput(input) else {
-                    stream.continuation.yield(.failed("Microfono non disponibile."))
+                    stream.continuation.yield(.failed(L10n.text("camera.microphoneUnavailable")))
                     return
                 }
                 session.beginConfiguration()
@@ -140,7 +140,7 @@ private final class CameraDriver: NSObject, AVCapturePhotoCaptureDelegate, AVCap
                 movies.startRecording(to: url, recordingDelegate: self)
             } else {
                 guard photos.availablePhotoCodecTypes.contains(.jpeg) else {
-                    stream.continuation.yield(.failed("La fotocamera non supporta foto JPEG."))
+                    stream.continuation.yield(.failed(L10n.text("camera.noJPEG")))
                     return
                 }
                 let settings = AVCapturePhotoSettings(format: [AVVideoCodecKey: AVVideoCodecType.jpeg])
@@ -179,7 +179,7 @@ private final class CameraDriver: NSObject, AVCapturePhotoCaptureDelegate, AVCap
         guard active, pendingPhotoID == id else { return }
         pendingPhotoID = nil
         guard let data else {
-            stream.continuation.yield(.failed("Scatto non riuscito. Riprova."))
+            stream.continuation.yield(.failed(L10n.text("camera.photoFailed")))
             return
         }
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).jpg")
@@ -203,7 +203,7 @@ private final class CameraDriver: NSObject, AVCapturePhotoCaptureDelegate, AVCap
                 self.microphone = nil
             }
             guard active, successful else {
-                stream.continuation.yield(.failed("Registrazione interrotta. Riprova."))
+                stream.continuation.yield(.failed(L10n.text("camera.interrupted")))
                 return
             }
             do { stream.continuation.yield(.captured(try DraftMediaFile(copying: url, mimeType: "video/quicktime"))) }
@@ -328,9 +328,9 @@ struct PostCamera: View {
                         .padding()
                 } else if !ready || (busy && !recording) { ProgressView().tint(.white) }
             }
-            Picker("Modalità", selection: $video) {
-                Text("Foto").tag(false)
-                Text("Video").tag(true)
+            Picker(L10n.text("camera.mode"), selection: $video) {
+                Text(L10n.text("media.photo")).tag(false)
+                Text(L10n.text("media.video")).tag(true)
             }
             .pickerStyle(.segmented).frame(maxWidth: 240)
             .disabled(recording || busy || !ready)
@@ -340,7 +340,7 @@ struct PostCamera: View {
                     Image(systemName: "photo.on.rectangle").font(.title2)
                 }
                 .buttonStyle(FeedCircleButtonStyle.profile)
-                .accessibilityLabel("Scegli dalla libreria")
+                .accessibilityLabel(L10n.text("camera.library"))
                 .accessibilityIdentifier("compose-library")
                 .disabled(recording || busy)
 
@@ -353,7 +353,7 @@ struct PostCamera: View {
                     }.frame(width: 76, height: 76)
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(recording ? "Termina registrazione" : video ? "Registra video" : "Scatta foto")
+                .accessibilityLabel(recording ? L10n.text("camera.stop") : video ? L10n.text("camera.record") : L10n.text("camera.take"))
                 .disabled(!ready || (busy && !recording))
                 .opacity(ready ? 1 : 0.3)
 
@@ -365,11 +365,11 @@ struct PostCamera: View {
         }
         .task {
             guard CameraDriver.preferredCamera() != nil else {
-                message = "Fotocamera non disponibile. Scegli una foto o un video dalla libreria."
+                message = L10n.text("camera.pickInstead")
                 return
             }
             guard await AVCaptureDevice.requestAccess(for: .video) else {
-                message = "Accesso alla fotocamera negato. Puoi abilitarlo nelle impostazioni o utilizzare la libreria."
+                message = L10n.text("camera.denied")
                 return
             }
             guard !Task.isCancelled else { return }
@@ -413,17 +413,17 @@ struct PostCamera: View {
             Button { changeZoom(zoom / 1.25) } label: {
                 Image(systemName: "minus").frame(width: 44, height: 44).contentShape(Rectangle())
             }
-            .accessibilityLabel("Riduci zoom")
+            .accessibilityLabel(L10n.text("camera.zoomOut"))
             .disabled(zoom <= range.lowerBound)
             Button { changeZoom(1) } label: {
                 Text(label).monospacedDigit().frame(minWidth: 54, minHeight: 44).contentShape(Rectangle())
             }
-            .accessibilityLabel("Ripristina zoom")
+            .accessibilityLabel(L10n.text("image.reset"))
             .accessibilityValue(label)
             Button { changeZoom(zoom * 1.25) } label: {
                 Image(systemName: "plus").frame(width: 44, height: 44).contentShape(Rectangle())
             }
-            .accessibilityLabel("Aumenta zoom")
+            .accessibilityLabel(L10n.text("camera.zoomIn"))
             .disabled(zoom >= range.upperBound)
         }
         .font(.subheadline.weight(.semibold))
@@ -441,7 +441,7 @@ struct PostCamera: View {
         Task {
             guard await AVCaptureDevice.requestAccess(for: .audio) else {
                 busy = false
-                message = "Per registrare video consenti l’accesso al microfono nelle impostazioni."
+                message = L10n.text("camera.microphoneDenied")
                 return
             }
             guard phase != .background else { busy = false; return }

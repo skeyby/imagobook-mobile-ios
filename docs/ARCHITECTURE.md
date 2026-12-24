@@ -2,11 +2,21 @@
 
 Un'app SwiftUI per iOS/macOS e un modulo `OpenBookCore` indipendente dall'interfaccia. Il modulo è compilato sia da SwiftPM per i test sia dal target framework Xcode per l'app; non dipende dal checkout della gemella.
 
+## Lingue e accessibilità
+
+La lingua dell’app segue le preferenze di sistema per ImagoBook. I cataloghi in `Localization/` contengono italiano, inglese e finlandese. La lingua di sviluppo e di riserva è l’inglese. `Localizable.xcstrings` raccoglie i testi dell’interfaccia, le etichette VoiceOver e gli errori del client. `InfoPlist.xcstrings` contiene le motivazioni dei permessi di sistema. I contenuti degli utenti restano nella lingua originale.
+
+`L10n` usa il bundle dell’app con Xcode e il bundle del modulo nei test SwiftPM. Il plugin locale `CompileCatalog` compila il medesimo catalogo con lo strumento di Xcode. `python3 Scripts/check_localizations.py` verifica le chiavi usate nel codice, le traduzioni, gli argomenti, i plurali e la corrispondenza dei permessi con Info.plist.
+
+`PersonReference` elimina i dati identificativi di un account cancellato durante la decodifica. Il badge autore e l’intestazione del commento mostrano il nome localizzato e l’avatar generico, senza handle né azione di navigazione. Le istanze precedenti possono omettere lo stato.
+
 ## Identità visiva
 
 Il target dell'app include [Assets.xcassets](../App/Assets.xcassets) e [AppIcon.icon](../App/AppIcon.icon). La schermata di accesso mostra `ImagoBookLogo`. La Home usa `ImagoSignature` a 40 punti nella barra di 54 punti alla dimensione di testo predefinita. Il rapporto fra le altezze resta costante con Dynamic Type. Le etichette accessibili sono rispettivamente «ImagoBook» e «Imago». Il catalogo seleziona il disegno per il tema corrente e mantiene il riempimento rosso del cuore. Xcode compila l'icona della «a» per iPhone, iPad e Mac.
 
 ## Accesso e sessione
+
+Il login accetta un dominio con porta facoltativa e sottintende HTTPS. Rifiuta schemi incompleti e porte fuori dall’intervallo 1–65535. HTTP esplicito è ammesso solo per lo sviluppo in loopback, anche con IPv6 tra parentesi quadre.
 
 `AppStore`, `BrowserAuthentication`, `KeychainStore`, `OAuth`, `Instance` e `CredentialRenewal` derivano dalla gemella, limitati al perimetro del prototipo. Il login registra e riusa un client pubblico per istanza, apre il browser di sistema con PKCE S256 e verifica callback e state prima dello scambio. Identità OAuth, bundle e servizio Keychain sono specifici di ImagoBook. Il rinnovo è serializzato, conserva il refresh token precedente se non ruotato e rifiuta risultati di sessioni invalidate. La disconnessione è locale.
 

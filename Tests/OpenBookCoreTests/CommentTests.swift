@@ -146,7 +146,7 @@ private final class Transport: URLProtocol, @unchecked Sendable {
         composer.text = "**Ciao**\n@a@example.org"
         let sent = await composer.send { auth }
         #expect(!sent && !composer.uncertain && composer.hasDraft && composer.message != nil)
-        if scenario == "verify" { #expect(composer.message?.contains("email") == true) }
+        if scenario == "verify" { #expect(composer.message == OpenBookError.http(403, L10n.text("composer.verifyEmail")).localizedDescription) }
     }
 
     @Test func confirmedCommentRespectsPaginationAndIsShownOnce() async throws {

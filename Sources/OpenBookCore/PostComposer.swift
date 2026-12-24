@@ -6,9 +6,9 @@ public enum PostVisibility: String, CaseIterable, Identifiable, Codable, Sendabl
     public var id: String { rawValue }
     public var title: String {
         switch self {
-        case .public: "Pubblico"
-        case .unlisted: "Non in elenco"
-        case .followers: "Solo follower"
+        case .public: L10n.text("visibility.public")
+        case .unlisted: L10n.text("visibility.unlisted")
+        case .followers: L10n.text("visibility.followers")
         }
     }
 }
@@ -55,7 +55,7 @@ struct NewPost: Encodable, Sendable {
          generator: PostGenerator, location: PostCoordinates? = nil) throws {
         let hasText = !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         guard !attachments.isEmpty, hasText || content.isEmpty else {
-            throw OpenBookError.message("Seleziona un allegato e inserisci una descrizione o lasciala vuota.")
+            throw OpenBookError.message(L10n.text("composer.missingAttachment"))
         }
         postContent = content
         postVisibility = visibility
@@ -76,7 +76,7 @@ public enum PostCreation: Equatable, Sendable {
 
 struct UnconfirmedPublication: LocalizedError {
     var errorDescription: String? {
-        "Invio non confermato. Il post potrebbe essere già stato ricevuto. Un nuovo invio può creare un duplicato."
+        L10n.text("composer.uncertain")
     }
 }
 
@@ -122,7 +122,7 @@ public final class PostComposer {
         case .published: publication = .published
         case .failed:
             publication = nil
-            errorMessage = "Elaborazione del video non riuscita. La bozza è ancora qui, puoi modificarla o riprovare."
+            errorMessage = L10n.text("video.failed")
         }
     }
 
