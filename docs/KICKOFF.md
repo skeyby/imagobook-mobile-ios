@@ -4,6 +4,8 @@ Documento di lavoro del 15 dicembre 2026. Le proposte generali restano da discut
 
 ## Decisioni confermate
 
+- Fase 4. Dal dettaglio di un post, da un profilo o da un hashtag si può scegliere tra invio a una persona su OpenBook con messaggio facoltativo e condivisione di sistema. Solo nel dettaglio, il menu in alto a destra sul media permette anche il rilancio manuale e il suo annullamento, entrambi con conferma. La creazione di citazioni resta esclusa. Non sono inclusi cronologia, chat e ricezione delle condivisioni tramite notifiche.
+
 - Fase 3. La composizione supporta caroselli misti, selezione ordinata dalla libreria, scatti aggiuntivi, anteprima, riordino e rimozione con conferma. Ogni allegato ha una descrizione alternativa distinta. La percentuale indica i byte inviati. Interrompere il trasferimento non garantisce di annullare la pubblicazione sul server.
 
 - Fase 2. Nel dettaglio, tra didascalia e commenti, compaiono data e ora locali, app di origine e località se disponibili. Una scheda apre il post citato con consenso CW indipendente. La timeline mantiene il layout fotografico. Didascalie, biografie e commenti condividono la lettura del Markdown, senza comandi di formattazione nell’editor.
@@ -18,7 +20,7 @@ Documento di lavoro del 15 dicembre 2026. Le proposte generali restano da discut
 
 - Biografie e commenti rendono navigabili gli hashtag e le menzioni complete come nelle didascalie. La pagina hashtag riprende la testata del profilo con un grande # centrale e la condivisione del tag. Il pulsante + segue subito il tag sulla propria istanza. La spunta chiede conferma per smettere di seguirlo. Sulle istanze prive della rotta il pulsante resta disabilitato con una spiegazione, senza bloccare la galleria.
 
-- Nella testata dei profili due comandi circolari affiancano l’avatar. A sinistra si può seguire un profilo o consultare lo stato della richiesta. La spunta permette di smettere di seguire il profilo e l’orologio di ritirare una richiesta in attesa. Entrambe le azioni richiedono conferma. A destra si condivide l’handle completo tramite il sistema operativo. Nel proprio profilo resta solo la condivisione e l’avatar rimane centrato.
+- Nella testata dei profili due comandi circolari affiancano l’avatar. A sinistra si può seguire un profilo o consultare lo stato della richiesta. La spunta permette di smettere di seguire il profilo e l’orologio di ritirare una richiesta in attesa. Entrambe le azioni richiedono conferma. A destra si apre il menu di condivisione. Nel proprio profilo resta solo la condivisione e l’avatar rimane centrato.
 
 - ImagoBook è un'app «Instagram-like» che usa il backend REST di OpenBook.
 - Il fascione usa la firma «Imago» a pennarello dello studio 01 · Inchiostro. Sopra la «a» c'è il cuore dello studio 07 con tratto intermedio e riempimento rosso (`#E83838`). Per «book» sotto la «o», richiamo a OpenBook, è approvata la variante 02 · Compatto dello [studio 08](../analysis/logo_design/book.html). Il fascione completo appare nella schermata di accesso e la firma breve nella Home. Il [catalogo](../App/Assets.xcassets) include le due versioni per i temi chiaro e scuro.
@@ -134,7 +136,7 @@ Fonte verificata: [`openapi.json`](https://github.com/skeyby/openbook/blob/main/
 | Video | Lettura da `postAttachments`, con URL, MIME type e dimensioni opzionali, usata nell'estensione concordata. Se la pubblicazione video è abilitata dall'istanza, l'invio è differito (`202` e monitoraggio), distinto dal successo immediato `201`. |
 | Interazioni | Like dei post, commenti/risposte, follow e richieste di follow, rilanci, collezioni e notifiche sono documentati. I like dei commenti sono leggibili ma non modificabili via API. |
 | Ricerca | Ricerca profili, senza paginazione; il contratto letto non documenta una ricerca generale di foto o didascalie. |
-| Funzioni ulteriori | Non sono documentati endpoint per Stories, Reels dedicati, messaggistica privata o modifica del profilo. Non sono promesse per la prima versione. |
+| Funzioni ulteriori | Non sono documentati endpoint per Stories, Reels dedicati o modifica del profilo. Non sono promesse per la prima versione. |
 
 ## Regole del feed fotografico
 
@@ -163,7 +165,7 @@ La navigazione parte dal canovaccio di OpenBook Mobile. La disposizione dei coma
 2. **Altri media e creazione:** la lettura dei video è concordata sopra. Come rappresentare audio e altri allegati? Come aprire post senza media visivi raggiunti da notifiche o commenti? Queste destinazioni sono distinte dai feed filtrati. Restano da decidere la creazione di caroselli e gli allegati audio.
 3. **Rapporti e ritaglio:** griglia quadrata o rettangolare? Nel feed è confermato il rapporto originale; un limite di altezza rimane un eventuale cambiamento da discutere. L'apertura deve comunque permettere di vedere l'immagine completa. Nessuna trasformazione distruttiva implicita sugli originali.
 4. **Accesso alle istanze:** scelta libera dell'istanza come nella gemella, oppure un'istanza proposta inizialmente con possibilità di cambiarla? Il modello multi-account non è ancora deciso.
-5. **Perimetro iniziale:** i Mi piace sono confermati nelle estensioni sopra. Le risposte annidate e la modifica dei commenti restano da discutere. I salvati, le notifiche e i rilanci possono essere ordinati per priorità. Definire anche quali altre azioni e contatori compaiono nel feed e quali solo nel dettaglio.
+5. **Perimetro iniziale:** i Mi piace sono confermati nelle estensioni sopra. Le risposte annidate e la modifica dei commenti restano da discutere. I salvati e le notifiche possono essere ordinati per priorità. Definire anche quali altre azioni e contatori compaiono nel feed e quali solo nel dettaglio.
 6. **Interfaccia e localizzazioni.** Restano da definire i colori e il tono dell'interfaccia. L'italiano è la lingua iniziale, come nell'app gemella. Altre lingue da valutare.
 
 ## Sequenza proposta per il lavoro

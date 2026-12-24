@@ -22,13 +22,24 @@ struct FeedCircleButtonStyle: ButtonStyle {
     static let navigation = Self(diameter: 44)
     static let profile = Self(diameter: 52)
 
+    static let media = Self(diameter: 44, translucent: true)
+
     let diameter: CGFloat
+    var translucent = false
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .foregroundStyle(.primary)
-            .modifier(FeedCircleFrame(diameter: diameter))
-            .opacity(configuration.isPressed ? 0.65 : 1)
+        Group {
+            if translucent {
+                configuration.label
+                    .frame(width: diameter, height: diameter)
+                    .background(.regularMaterial, in: Circle())
+                    .contentShape(Circle())
+            } else {
+                configuration.label.modifier(FeedCircleFrame(diameter: diameter))
+            }
+        }
+        .foregroundStyle(.primary)
+        .opacity(configuration.isPressed ? 0.65 : 1)
     }
 }
 
@@ -256,11 +267,11 @@ struct PostContentView: View {
                 .id(post.visualMedia.first?.mediaPreviewUrl)
             } else {
                 PhotoCarouselView(photos: post.visualMedia, selectedPageIndex: $selectedPageIndex, author: post.postAuthor,
-                                  isLiked: store.likes.state(for: post).liked,
+                                  isLiked: store.likes.state(for: post).active,
                                   isLikePending: store.likes.pending.contains(post.id),
                                   onToggleLike: toggleLike,
                                   onOpenAuthor: { onOpenProfile(post.postAuthor) },
-                                  onHideContent: hideAction)
+                                  onHideContent: hideAction, sharePost: presentation == .detail ? post : nil)
             }
         }
         .background { shape.fill(Color.primary.opacity(colorScheme == .dark ? 0.055 : 0.032)) }

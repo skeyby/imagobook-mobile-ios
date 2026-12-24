@@ -80,15 +80,40 @@ public struct APIClient: Sendable {
         return person
     }
 
-    public func person(mention: PostMention, credentials: Credentials) async throws -> Person {
+    public func searchProfiles(query: String, credentials: Credentials) async throws -> [PersonReference] {
         struct Search: Decodable { let profiles: [PersonReference] }
         var request = URLRequest(url: credentials.instance.url("/rest/v1/search", query: [
-            .init(name: "q", value: mention.handle), .init(name: "type", value: "profile")
+            .init(name: "q", value: query), .init(name: "type", value: "profile")
         ]))
         request.setValue("Bearer \(credentials.accessToken)", forHTTPHeaderField: "Authorization")
         let (result, response): (Search, HTTPURLResponse) = try await decode(request)
         guard response.statusCode == 200 else { throw OpenBookError.message(L10n.text("profile.searchUnexpected")) }
-        let matches = result.profiles.filter(mention.matches)
+        return result.profiles
+    }
+
+    func sendShare(_ payload: SharePayload, to recipient: UUID, credentials: Credentials) async throws {
+        let path = "/rest/v1/persons/\(recipient.uuidString.lowercased())/messages"
+        var request = URLRequest(url: credentials.instance.url(path))
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(credentials.accessToken)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(payload)
+        try Task.checkCancellation()
+        do {
+            let (_, reply) = try await response(request)
+            guard reply.statusCode == 201 else { throw UnconfirmedShare() }
+        } catch OpenBookError.http(let status, let reason) where (400..<500).contains(status) && status != 408 {
+            switch status {
+            case 404, 405: throw OpenBookError.message(L10n.text("share.unavailable"))
+            case 403: throw OpenBookError.message(reason)
+            case 422: throw OpenBookError.message(L10n.text("share.rejected"))
+            default: throw OpenBookError.http(status, reason)
+            }
+        } catch { throw UnconfirmedShare() }
+    }
+
+    public func person(mention: PostMention, credentials: Credentials) async throws -> Person {
+        let matches = try await searchProfiles(query: mention.handle, credentials: credentials).filter(mention.matches)
         try Task.checkCancellation()
         guard let profile = matches.first else {
             throw OpenBookError.message(L10n.text("profile.notFound", mention.handle))
@@ -245,6 +270,15 @@ public struct APIClient: Sendable {
         }
     }
 
+    public func setAnnounce(postID: String, announced: Bool, credentials: Credentials) async throws {
+        var request = try postRequest(id: postID, suffix: "/announce", credentials: credentials)
+        request.httpMethod = announced ? "PUT" : "DELETE"
+        let (_, reply) = try await response(request)
+        guard reply.statusCode == 204 || (announced && reply.statusCode == 201) else {
+            throw OpenBookError.message(L10n.text("boost.unexpected"))
+        }
+    }
+
     func createComment(postID: String, content: String, credentials: Credentials) async throws -> Comment? {
         var request = try postRequest(id: postID, suffix: "/comments", credentials: credentials)
         request.httpMethod = "POST"
@@ -378,9 +412,12 @@ public struct APIClient: Sendable {
                fields.allSatisfy({ $0 == "postAttributes" || $0 == "postAttributes.postLocation" || $0.hasPrefix("postAttributes.postLocation.") }) {
                 throw OpenBookError.http(422, L10n.text("location.rejected"))
             }
-            if request.httpMethod == "POST", response.statusCode == 403,
-               (try? JSONDecoder().decode(Failure.self, from: data))?.code == "emailVerificationRequired" {
-                throw OpenBookError.http(403, L10n.text("composer.verifyEmail"))
+            if request.httpMethod == "POST", response.statusCode == 403 {
+                let verifyEmail = (try? JSONDecoder().decode(Failure.self, from: data))?.code == "emailVerificationRequired"
+                if request.url?.lastPathComponent == "messages" {
+                    throw OpenBookError.http(403, verifyEmail ? L10n.text("share.verifyEmail") : L10n.text("share.rejected"))
+                }
+                if verifyEmail { throw OpenBookError.http(403, L10n.text("composer.verifyEmail")) }
             }
             if tokenExchange, [400, 401].contains(response.statusCode) {
                 switch problem?.error {
@@ -396,6 +433,7 @@ public struct APIClient: Sendable {
             case 401: fallback = L10n.text("auth.revoked")
             case 403: fallback = L10n.text("server.forbidden")
             case 404: fallback = L10n.text("server.missing")
+            case 422 where request.url?.path == "/rest/v1/search": throw ProfileSearchHint()
             case 422 where request.httpMethod == "POST" && request.url?.lastPathComponent == "comments":
                 fallback = L10n.text("comment.invalid")
             case 422 where uploadFile != nil: fallback = L10n.text("upload.invalid")

@@ -36,13 +36,20 @@ struct PostDetailView: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if let post = detail.post {
                     if contentVisible && post.visualMedia.isEmpty {
-                        AuthorName(author: post.postAuthor, open: account.openAuthor)
-                            .padding(16)
+                        HStack {
+                            AuthorName(author: post.postAuthor, open: account.openAuthor)
+                            Spacer()
+                            ShareMenu(post: post, style: .navigation)
+                        }
+                        .padding(16)
                     }
                     PostContentView(post: post, onOpenProfile: account.openAuthor, presentation: .detail,
                                     initialSelection: selection, consent: consent, onConsentChange: { consent = $0 })
                     if let message = detail.errorMessage { readError(message, retry: refresh) }
                     if contentVisible {
+                        if let error = store.boosts.errors[post.id] {
+                            Text(error).font(.callout).foregroundStyle(.red).padding(.horizontal, 16)
+                        }
                         PostMetadata(post: post)
                         if let original = post.quotedPost {
                             Button { openQuote(original) } label: {
@@ -190,9 +197,11 @@ struct PostDetailView: View {
     private func refresh() async {
         let session = store.sessionRevision
         let revision = store.likes.revision
+        let boostRevision = store.boosts.revision
         let alreadyLoaded = detail.post != nil
         if let fresh = await detail.load(credentials: store.authorizedCredentials), session == store.sessionRevision {
             store.likes.ingest([fresh], ifRevision: revision)
+            store.boosts.ingest([fresh], ifRevision: boostRevision)
             if alreadyLoaded && contentVisible { await loadComments(reset: true) }
         }
         if detail.post == nil { comments.reset() }
@@ -268,17 +277,18 @@ private struct AuthorName: View {
     }
 }
 
-private struct QuoteCard: View {
+struct QuoteCard: View {
     let preview: Post.QuotePreview
+    var title: String? = nil
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Label(L10n.text("post.quoted"), systemImage: "quote.opening")
+                Label(title ?? L10n.text("post.quoted"), systemImage: "quote.opening")
                 Spacer()
-                Image(systemName: "chevron.right").accessibilityHidden(true)
+                if title == nil { Image(systemName: "chevron.right").accessibilityHidden(true) }
             }
             .foregroundStyle(.secondary)
             switch preview {

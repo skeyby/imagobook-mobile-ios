@@ -12,7 +12,8 @@ final class AppStore: ObservableObject {
     let api: APIClient
     let follows: PersonFollows
     let hashtagFollows: HashtagFollows
-    let likes: PostLikes
+    let likes: PostReactions
+    let boosts: PostReactions
     let account: PersonProfile
     let videos = VideoPlaybackCoordinator()
     private var sessionGeneration = 0
@@ -25,7 +26,8 @@ final class AppStore: ObservableObject {
         self.api = api
         follows = PersonFollows(api: api)
         hashtagFollows = HashtagFollows(api: api)
-        likes = PostLikes(api: api)
+        likes = PostReactions(.like, api: api)
+        boosts = PostReactions(.boost, api: api)
         account = PersonProfile(source: .currentAccount, api: api)
         do { credentials = try keychain.load() }
         catch { errorMessage = error.localizedDescription }
@@ -62,6 +64,7 @@ final class AppStore: ObservableObject {
             follows.reset()
             hashtagFollows.reset()
             likes.reset()
+            boosts.reset()
             account.reset()
             videos.reset()
             requiresReauthentication = false
@@ -82,6 +85,7 @@ final class AppStore: ObservableObject {
             follows.reset()
             hashtagFollows.reset()
             likes.reset()
+            boosts.reset()
             account.reset()
             videos.reset()
             requiresReauthentication = false
@@ -92,15 +96,19 @@ final class AppStore: ObservableObject {
 
     func loadPhotos(_ feed: PhotoFeed, reset: Bool) async {
         let revision = likes.revision
+        let boostRevision = boosts.revision
         if let posts = await feed.load(reset: reset, credentials: authorizedCredentials) {
             likes.ingest(posts, ifRevision: revision)
+            boosts.ingest(posts, ifRevision: boostRevision)
         }
     }
 
     func retryPhotos(_ feed: PhotoFeed) async {
         let revision = likes.revision
+        let boostRevision = boosts.revision
         if let posts = await feed.retry(credentials: authorizedCredentials) {
             likes.ingest(posts, ifRevision: revision)
+            boosts.ingest(posts, ifRevision: boostRevision)
         }
     }
 

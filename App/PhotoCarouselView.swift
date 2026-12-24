@@ -2,6 +2,8 @@ import OpenBookCore
 import SwiftUI
 #if os(macOS)
 import AppKit
+#elseif os(iOS)
+import UIKit
 #endif
 
 struct PhotoCarouselView: View {
@@ -14,19 +16,29 @@ struct PhotoCarouselView: View {
     var onToggleLike: (() -> Void)? = nil
     var onOpenAuthor: (() -> Void)? = nil
     var onHideContent: (() -> Void)? = nil
+    var sharePost: Post? = nil
     @Environment(PhotoZoom.self) private var zoom
+    private struct ArrowRequest: Equatable {
+        let index: Int
+        let url: URL
+    }
+
+    @State private var pendingPage: ArrowRequest?
+    @State private var showLoading = false
+    @State private var preparedPage: (url: URL, phase: AsyncImagePhase)?
     @State private var loadedAspectRatios: [String: CGFloat] = [:]
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     #if os(macOS)
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    #endif
     @Environment(\.videoFeedViewport) private var videoViewport
     @Environment(\.videoFeedIsActive) private var videoFeedActive
     @Environment(\.scenePhase) private var scenePhase
-    #endif
 
     private var selectedIndex: Int { min(selectedPageIndex, max(0, photos.count - 1)) }
     private var selection: Binding<Int> {
         Binding(get: { selectedIndex }, set: { index in
             guard photos.indices.contains(index) else { return }
+            pendingPage = nil
             selectedPageIndex = index
         })
     }
@@ -45,23 +57,15 @@ struct PhotoCarouselView: View {
                 if photos.count == 1, let photo = photos.first {
                     page(photo, geometry: geometry)
                 } else if photos.count > 1 {
+                    let videoFrame = photos[selectedIndex].isVideo ? geometry.frame(in: .global) : nil
                     #if os(iOS)
-                    TabView(selection: selection) {
-                        ForEach(photos.indices, id: \.self) { index in
-                            page(photos[index], geometry: geometry)
-                                .tag(index)
-                        }
+                    IOSPhotoPager(count: photos.count, selection: selection, onSwipeStart: { pendingPage = nil }) { index in
+                        hostedPage(index, geometry: geometry, videoFrame: videoFrame)
                     }
-                    .tabViewStyle(.page(indexDisplayMode: .never))
+                    .id(photos.map(\.id))
                     #else
                     MacPhotoPager(count: photos.count, selection: selection) { index in
-                        page(photos[index], geometry: geometry)
-                            // Each NSHostingController is a separate SwiftUI root.
-                            .environmentObject(store)
-                            .environment(zoom)
-                            .environment(\.videoFeedViewport, videoViewport)
-                            .environment(\.videoFeedIsActive, videoFeedActive)
-                            .environment(\.scenePhase, scenePhase)
+                        hostedPage(index, geometry: geometry, videoFrame: videoFrame)
                     }
                     #endif
                 }
@@ -95,6 +99,12 @@ struct PhotoCarouselView: View {
                     .padding(12)
                 }
             }
+            .overlay(alignment: .topTrailing) {
+                if let sharePost, !videoControlsVisible {
+                    ShareMenu(post: sharePost, style: .media)
+                        .padding(12)
+                }
+            }
             .overlay(alignment: .topLeading) {
                 if photos.indices.contains(selectedIndex), !photos[selectedIndex].isVideo, let onHideContent {
                     Button(action: onHideContent) {
@@ -111,6 +121,37 @@ struct PhotoCarouselView: View {
         }
         .aspectRatio(aspectRatio, contentMode: .fit)
         .frame(maxWidth: .infinity)
+        #if os(iOS)
+        .task(id: pendingPage) {
+            showLoading = false
+            guard pendingPage != nil else { return }
+            do {
+                try await Task.sleep(for: .milliseconds(200))
+                showLoading = true
+            } catch { return }
+        }
+        .task(id: pendingPage) {
+            guard let request = pendingPage else { return }
+            let phase = await loadPostImage(request.url)
+            guard !Task.isCancelled, pendingPage == request else { return }
+            preparedPage = (request.url, phase)
+            selectedPageIndex = request.index
+            pendingPage = nil
+        }
+        .onChange(of: photos) { _, _ in
+            pendingPage = nil
+            preparedPage = nil
+        }
+        .onChange(of: selectedIndex) { _, index in
+            if photos.indices.contains(index), photos[index].photoURL != preparedPage?.url {
+                preparedPage = nil
+            }
+        }
+        .onDisappear {
+            pendingPage = nil
+            preparedPage = nil
+        }
+        #endif
         .onChange(of: photos.map(\.id)) { previous, current in
             let selectedID = previous.indices.contains(selectedPageIndex) ? previous[selectedPageIndex] : nil
             selectedPageIndex = selectedID.flatMap { current.firstIndex(of: $0) } ?? 0
@@ -118,18 +159,31 @@ struct PhotoCarouselView: View {
         }
     }
 
-    private func page(_ photo: Media, geometry: GeometryProxy) -> some View {
+    // Each native page is a separate SwiftUI root. Measure video visibility
+    // in the feed's coordinate space, before crossing the hosting boundary.
+    private func hostedPage(_ index: Int, geometry: GeometryProxy, videoFrame: CGRect?) -> some View {
+        page(photos[index], geometry: geometry, videoFrame: videoFrame)
+            .environmentObject(store)
+            .environment(zoom)
+            .environment(\.videoFeedViewport, videoViewport)
+            .environment(\.videoFeedIsActive, videoFeedActive)
+            .environment(\.scenePhase, scenePhase)
+    }
+
+    private func page(_ photo: Media, geometry: GeometryProxy, videoFrame: CGRect? = nil) -> some View {
         let size = geometry.size
         return Group {
             if photo.isVideo {
                 PostVideoView(media: photo, isSelected: photos.indices.contains(selectedIndex) && photos[selectedIndex].id == photo.id,
                               isLiked: isLiked, isLikePending: isLikePending, onToggleLike: onToggleLike,
-                              onHideContent: onHideContent) { ratio in
+                              onHideContent: onHideContent, carouselFrame: videoFrame) { ratio in
                     recordAspectRatio(ratio, for: photo)
                 }
                 .id(photo.id + photo.mediaUrl.absoluteString)
             } else {
-                RemotePhotoView(photo: photo, width: size.width, isLiked: isLiked,
+                RemotePhotoView(photo: photo, width: size.width,
+                                prepared: preparedPage?.url == photo.photoURL ? preparedPage?.phase : nil,
+                                isLiked: isLiked,
                                 isLikePending: isLikePending, onToggleLike: onToggleLike,
                                 frameInWindow: { geometry.frame(in: .global) }) { ratio in
                     recordAspectRatio(ratio, for: photo)
@@ -152,8 +206,9 @@ struct PhotoCarouselView: View {
     }
 
     private var pageControls: some View {
-        HStack(spacing: 16) {
-            Button { move(-1) } label: { Image(systemName: "chevron.left") }
+        let current = selectedIndex
+        return HStack(spacing: 16) {
+            Button { selectPage(current - 1) } label: { Image(systemName: "chevron.left") }
                 .disabled(selectedIndex == 0)
                 .accessibilityLabel(photos.contains(where: \.isVideo) ? L10n.text("carousel.previousMedia") : L10n.text("carousel.previousPhoto"))
             Text(verbatim: "\(selectedIndex + 1) / \(photos.count)")
@@ -161,7 +216,7 @@ struct PhotoCarouselView: View {
                 .accessibilityLabel(photos.contains(where: \.isVideo)
                     ? L10n.text("carousel.attachmentPosition", selectedIndex + 1, photos.count)
                     : L10n.text("carousel.photoPosition", selectedIndex + 1, photos.count))
-            Button { move(1) } label: { Image(systemName: "chevron.right") }
+            Button { selectPage(current + 1) } label: { Image(systemName: "chevron.right") }
                 .disabled(selectedIndex == photos.count - 1)
                 .accessibilityLabel(photos.contains(where: \.isVideo) ? L10n.text("carousel.nextMedia") : L10n.text("carousel.nextPhoto"))
         }
@@ -169,14 +224,29 @@ struct PhotoCarouselView: View {
         .buttonStyle(.plain)
         .padding(.horizontal, 16).padding(.vertical, 10)
         .background(.regularMaterial, in: Capsule())
+        .overlay(alignment: .top) {
+            if showLoading, pendingPage != nil {
+                ProgressView().controlSize(.small).padding(5)
+                    .background(.regularMaterial, in: Circle()).offset(y: -30)
+            }
+        }
     }
 
-    private func move(_ offset: Int) {
-        let index = selectedIndex + offset
+    private func selectPage(_ index: Int) {
         guard photos.indices.contains(index) else { return }
+        #if os(iOS)
+        // Keep the visible page until the destination can draw its first frame.
+        if let url = photos[index].photoURL {
+            pendingPage = ArrowRequest(index: index, url: url)
+        } else {
+            pendingPage = nil
+            selectedPageIndex = index
+        }
+        #else
         withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
             selectedPageIndex = index
         }
+        #endif
     }
 }
 
@@ -219,6 +289,96 @@ private struct PhotoAuthorBadge: View {
         .background(.ultraThinMaterial, in: Capsule())
     }
 }
+
+#if os(iOS)
+/// Only a completed interactive transition changes the binding. While UIKit
+/// is settling a swipe, defer arrow requests until it releases the pages.
+private struct IOSPhotoPager<Page: View>: UIViewControllerRepresentable {
+    let count: Int
+    @Binding var selection: Int
+    let onSwipeStart: () -> Void
+    let page: (Int) -> Page
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    func makeUIViewController(context: Context) -> UIPageViewController {
+        let controller = UIPageViewController(transitionStyle: .scroll, navigationOrientation: .horizontal)
+        controller.dataSource = context.coordinator
+        controller.delegate = context.coordinator
+        context.coordinator.showSelection(in: controller)
+        return controller
+    }
+
+    func updateUIViewController(_ controller: UIPageViewController, context: Context) {
+        let coordinator = context.coordinator
+        coordinator.parent = self
+        coordinator.hosts = coordinator.hosts.filter { $0.value.host != nil }
+        for (index, entry) in coordinator.hosts where index < count {
+            entry.host?.rootView = page(index)
+        }
+        coordinator.showSelection(in: controller)
+    }
+
+    @MainActor final class Coordinator: NSObject, UIPageViewControllerDataSource, UIPageViewControllerDelegate {
+        struct Entry {
+            weak var host: UIHostingController<Page>?
+        }
+        var parent: IOSPhotoPager
+        var hosts: [Int: Entry] = [:]
+        private var swipeOrigin: Int?
+
+        init(_ parent: IOSPhotoPager) { self.parent = parent }
+
+        private func host(at index: Int) -> UIViewController? {
+            guard (0..<parent.count).contains(index) else { return nil }
+            if let cached = hosts[index]?.host { return cached }
+            let host = UIHostingController(rootView: parent.page(index))
+            host.safeAreaRegions = []
+            host.view.backgroundColor = .clear
+            hosts[index] = Entry(host: host)
+            return host
+        }
+
+        private func index(of controller: UIViewController) -> Int? {
+            hosts.first { $0.value.host === controller }?.key
+        }
+
+        func showSelection(in controller: UIPageViewController) {
+            guard swipeOrigin == nil, let target = host(at: parent.selection),
+                  controller.viewControllers?.first !== target else { return }
+            controller.setViewControllers([target], direction: .forward, animated: false)
+        }
+
+        func pageViewController(_ controller: UIPageViewController,
+                                viewControllerBefore current: UIViewController) -> UIViewController? {
+            index(of: current).flatMap { host(at: $0 - 1) }
+        }
+
+        func pageViewController(_ controller: UIPageViewController,
+                                viewControllerAfter current: UIViewController) -> UIViewController? {
+            index(of: current).flatMap { host(at: $0 + 1) }
+        }
+
+        func pageViewController(_ controller: UIPageViewController,
+                                willTransitionTo pendingViewControllers: [UIViewController]) {
+            swipeOrigin = parent.selection
+            parent.onSwipeStart()
+        }
+
+        func pageViewController(_ controller: UIPageViewController, didFinishAnimating finished: Bool,
+                                previousViewControllers: [UIViewController], transitionCompleted completed: Bool) {
+            let origin = swipeOrigin
+            swipeOrigin = nil
+            if completed, parent.selection == origin,
+               let current = controller.viewControllers?.first, let index = index(of: current) {
+                parent.selection = index
+            } else {
+                showSelection(in: controller)
+            }
+        }
+    }
+}
+#endif
 
 #if os(macOS)
 /// Native paging owns trackpad transitions and reports the committed page back
@@ -296,27 +456,32 @@ struct PostImage<Content: View>: View {
         content(phase)
             .task {
                 guard case .empty = phase else { return }
-                do {
-                    let (data, response) = try await photoSession.data(from: url)
-                    try Task.checkCancellation()
-                    guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
-                        throw URLError(.badServerResponse)
-                    }
-                    var configuration = UIImageReader.Configuration()
-                    configuration.prefersHighDynamicRange = true
-                    let reader = UIImageReader(configuration: configuration)
-                    guard let image = await reader.image(data: data) else {
-                        throw URLError(.cannotDecodeContentData)
-                    }
-                    try Task.checkCancellation()
-                    phase = .success(Image(uiImage: image))
-                } catch {
-                    if !Task.isCancelled { phase = .failure(error) }
-                }
+                let result = await loadPostImage(url)
+                if !Task.isCancelled { phase = result }
             }
             .onDisappear {
                 if case .success = phase { phase = .empty }
             }
+    }
+}
+
+private func loadPostImage(_ url: URL) async -> AsyncImagePhase {
+    do {
+        let (data, response) = try await photoSession.data(from: url)
+        try Task.checkCancellation()
+        guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
+            throw URLError(.badServerResponse)
+        }
+        var configuration = UIImageReader.Configuration()
+        configuration.prefersHighDynamicRange = true
+        let reader = UIImageReader(configuration: configuration)
+        guard let image = await reader.image(data: data) else {
+            throw URLError(.cannotDecodeContentData)
+        }
+        try Task.checkCancellation()
+        return .success(Image(uiImage: image))
+    } catch {
+        return .failure(error)
     }
 }
 
@@ -334,6 +499,7 @@ typealias PostImage = AsyncImage
 private struct RemotePhotoView: View {
     let photo: Media
     let width: CGFloat
+    let prepared: AsyncImagePhase?
     let isLiked: Bool
     let isLikePending: Bool
     let onToggleLike: (() -> Void)?
@@ -344,27 +510,11 @@ private struct RemotePhotoView: View {
     var body: some View {
         Group {
             if let url = photo.photoURL {
-                PostImage(url: url) { phase in
-                    switch phase {
-                    case .success(let image):
-                        FullWidthPhoto(image: image, width: width, onAspectRatio: onAspectRatio)
-                            .photoZoom(image: image, frame: frameInWindow)
-                            .contentShape(Rectangle())
-                            .simultaneousGesture(TapGesture(count: 2).onEnded {
-                                if !isLikePending { onToggleLike?() }
-                            })
-                            .accessibilityLabel(photo.mediaAltText.flatMap { $0.isEmpty ? nil : $0 } ?? L10n.text("photo.label"))
-                            .accessibilityIdentifier("post-photo-\(photo.id)")
-                            .accessibilityValue(onToggleLike == nil ? "" : (isLikePending ? L10n.text("like.updating") : (isLiked ? L10n.text("like.active") : L10n.text("like.none"))))
-                            .postLikeAction(liked: isLiked, pending: isLikePending, action: onToggleLike)
-                    case .failure:
-                        VStack(spacing: 12) {
-                            Label(L10n.text("photo.unavailable"), systemImage: "photo")
-                            Button(L10n.text("action.retry")) { retry += 1 }.buttonStyle(.bordered)
-                        }
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    default:
-                        ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                Group {
+                    if let prepared, retry == 0 {
+                        display(prepared)
+                    } else {
+                        PostImage(url: url) { phase in display(phase) }
                     }
                 }
                 .id(url)
@@ -376,6 +526,30 @@ private struct RemotePhotoView: View {
         .id(retry)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(.quaternary)
+    }
+
+    @ViewBuilder private func display(_ phase: AsyncImagePhase) -> some View {
+        switch phase {
+        case .success(let image):
+            FullWidthPhoto(image: image, width: width, onAspectRatio: onAspectRatio)
+                .photoZoom(image: image, frame: frameInWindow)
+                .contentShape(Rectangle())
+                .simultaneousGesture(TapGesture(count: 2).onEnded {
+                    if !isLikePending { onToggleLike?() }
+                })
+                .accessibilityLabel(photo.mediaAltText.flatMap { $0.isEmpty ? nil : $0 } ?? L10n.text("photo.label"))
+                .accessibilityIdentifier("post-photo-\(photo.id)")
+                .accessibilityValue(onToggleLike == nil ? "" : (isLikePending ? L10n.text("like.updating") : (isLiked ? L10n.text("like.active") : L10n.text("like.none"))))
+                .postLikeAction(liked: isLiked, pending: isLikePending, action: onToggleLike)
+        case .failure:
+            VStack(spacing: 12) {
+                Label(L10n.text("photo.unavailable"), systemImage: "photo")
+                Button(L10n.text("action.retry")) { retry += 1 }.buttonStyle(.bordered)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        default:
+            ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
     }
 }
 

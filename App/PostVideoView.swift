@@ -44,6 +44,7 @@ struct PostVideoView: View {
     let isLikePending: Bool
     let onToggleLike: (() -> Void)?
     var onHideContent: (() -> Void)? = nil
+    var carouselFrame: CGRect? = nil
     let onAspectRatio: (CGFloat) -> Void
     @EnvironmentObject private var store: AppStore
     @Environment(\.videoFeedViewport) private var viewport
@@ -134,7 +135,7 @@ struct PostVideoView: View {
             }
         }
         .foregroundStyle(.white)
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+        .onGeometryChange(for: CGRect.self) { carouselFrame ?? $0.frame(in: .global) } action: {
             frame = $0
             updateCandidate()
         }

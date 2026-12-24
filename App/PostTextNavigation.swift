@@ -60,7 +60,7 @@ struct HashtagPostView: View {
         PhotoPostList(feed: feed, emptyTitle: L10n.text("tags.noMedia", tag.title),
                       onOpenProfile: account.openAuthor, onOpenPost: onOpenPost) {
             VStack(spacing: 12) {
-                ProfileActionRow(shareItem: tag.title, shareLabel: L10n.text("tags.share"), shareID: "hashtag-share") {
+                ProfileActionRow(shareTarget: .hashtag(tag), shareLabel: L10n.text("tags.share"), shareID: "hashtag-share") {
                     followButton
                 } portrait: { _ in
                     Image(systemName: "number")

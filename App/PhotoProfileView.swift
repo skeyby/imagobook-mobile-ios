@@ -119,7 +119,7 @@ private struct PhotoProfileHeader: View {
 }
 
 struct ProfileActionRow<Follow: View, Portrait: View>: View {
-    let shareItem: String
+    let shareTarget: ShareTarget
     let shareLabel: String
     let shareID: String
     @ViewBuilder let follow: () -> Follow
@@ -135,15 +135,7 @@ struct ProfileActionRow<Follow: View, Portrait: View>: View {
             portrait(diameter)
                 .modifier(FeedCircleFrame(diameter: diameter))
 
-            ShareLink(item: shareItem) {
-                Image(systemName: "square.and.arrow.up")
-                    .symbolRenderingMode(.monochrome)
-                    .font(.system(size: 21, weight: .medium))
-            }
-            .buttonStyle(FeedCircleButtonStyle.profile)
-            .accessibilityLabel(shareLabel)
-            .accessibilityIdentifier(shareID)
-            .help(L10n.text("share.item", shareItem))
+            ShareMenu(target: shareTarget, label: shareLabel, identifier: shareID)
         }
         .textSelection(.disabled)
     }
@@ -184,7 +176,7 @@ private struct ProfilePortrait: View {
     }
 
     var body: some View {
-        ProfileActionRow(shareItem: person.handle, shareLabel: L10n.text("profile.share"), shareID: "profile-share") {
+        ProfileActionRow(shareTarget: .person(person), shareLabel: L10n.text("profile.share"), shareID: "profile-share") {
             if let accountID, accountID != id { followButton }
         } portrait: { diameter in
             PersonAvatarView(url: person.personProfile.personAvatar, size: diameter)

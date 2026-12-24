@@ -5,6 +5,8 @@ import Testing
 private final class LikeBackend: @unchecked Sendable {
     static let shared = LikeBackend()
     struct State {
+        var boost = false
+        var visibility = "public"
         var liked = false
         var count = 3
         var writes = 0
@@ -34,7 +36,7 @@ private final class LikeBackend: @unchecked Sendable {
         update(key) { state in
             let base = "/rest/v1/posts/01900000-0000-7000-8000-000000000002"
             state.validRequest = state.validRequest && request.value(forHTTPHeaderField: "Authorization") == "Bearer test-token"
-            if request.url?.path == base + "/like" {
+            if request.url?.path == base + (state.boost ? "/announce" : "/like") {
                 state.writes += 1
                 state.validRequest = state.validRequest && request.httpBody == nil && request.httpBodyStream == nil
                 if let failure = state.writeFailure { status = failure; body = Data(#"{"detail":"Operazione non consentita."}"#.utf8); return }
@@ -51,9 +53,17 @@ private final class LikeBackend: @unchecked Sendable {
                 let fixture = Bundle.module.url(forResource: "posts-timeline", withExtension: "json", subdirectory: "Fixtures")!
                 var post = (try! JSONSerialization.jsonObject(with: Data(contentsOf: fixture)) as! [[String: Any]])[0]
                 var counters = post["postCounters"] as! [String: Any]
-                counters["postLikesCount"] = state.count; post["postCounters"] = counters
+                counters[state.boost ? "postAnnouncesCount" : "postLikesCount"] = state.count; post["postCounters"] = counters
                 var interactions = post["postMyInteractions"] as! [String: Any]
-                interactions["postLiked"] = state.liked; post["postMyInteractions"] = interactions
+                post["postVisibility"] = state.visibility
+                if state.boost {
+                    // A quote can keep the implicit share active after a manual undo.
+                    interactions["postAnnounced"] = true
+                    interactions["postDirectAnnounced"] = state.liked
+                } else {
+                    interactions["postLiked"] = state.liked
+                }
+                post["postMyInteractions"] = interactions
                 if state.wrongPostID { post["postId"] = "01900000-0000-7000-8000-000000000999" }
                 body = try! JSONSerialization.data(withJSONObject: post)
             } else { state.validRequest = false; status = 404 }
@@ -89,6 +99,52 @@ private final class LikeProtocol: URLProtocol, @unchecked Sendable {
         return (key, api, credentials, post)
     }
 
+    @Test func manualBoostIsIndependentOfQuotesAndCanBeRemovedAfterRestriction() async throws {
+        let (key, api, credentials, source) = try setup()
+        LikeBackend.shared.update(key) { $0.boost = true; $0.visibility = "unlisted" }
+        let post = try await api.post(id: source.id, credentials: credentials)
+        let boosts = PostReactions(.boost, api: api)
+        #expect(post.postMyInteractions.postAnnounced)
+        #expect(!boosts.state(for: post).active)
+        let prior = boosts.revision
+        await boosts.toggle(post: post) { credentials }
+        boosts.ingest([post], ifRevision: prior)
+        #expect(boosts.state(for: post).active)
+        LikeBackend.shared.update(key) { $0.visibility = "followers" }
+        let restricted = try await api.post(id: post.id, credentials: credentials)
+        await boosts.toggle(post: restricted) { credentials }
+        #expect(!boosts.state(for: restricted).active)
+        await boosts.toggle(post: restricted) { credentials }
+        #expect(LikeBackend.shared.snapshot(key).writes == 2)
+        #expect(LikeBackend.shared.snapshot(key).validRequest)
+    }
+
+    @Test func missingPostDoesNotConfirmBoostRemoval() async throws {
+        let (key, api, credentials, source) = try setup()
+        LikeBackend.shared.update(key) { $0.boost = true; $0.liked = true; $0.writeFailure = 404 }
+        let post = try await api.post(id: source.id, credentials: credentials)
+        let boosts = PostReactions(.boost, api: api)
+        await boosts.toggle(post: post) { credentials }
+        #expect(boosts.state(for: post).active)
+        #expect(boosts.errors[post.id] != nil)
+        #expect(!boosts.needsRefresh.contains(post.id))
+        #expect(LikeBackend.shared.snapshot(key).writes == 1)
+    }
+
+    @Test func uncertainBoostNeedsAReadBeforeAnotherWrite() async throws {
+        let (key, api, credentials, post) = try setup()
+        LikeBackend.shared.update(key) { $0.boost = true; $0.writeFailure = 503 }
+        let boosts = PostReactions(.boost, api: api)
+        await boosts.toggle(post: post) { credentials }
+        await boosts.toggle(post: post) { credentials }
+        #expect(boosts.needsRefresh.contains(post.id))
+        LikeBackend.shared.update(key) { $0.liked = true }
+        await boosts.refresh(post: post) { credentials }
+        #expect(boosts.state(for: post).active)
+        #expect(LikeBackend.shared.snapshot(key).writes == 1)
+        #expect(LikeBackend.shared.snapshot(key).validRequest)
+    }
+
     @Test func put201And204AndDelete204HaveNoJSONBody() async throws {
         let (key, api, credentials, post) = try setup()
         try await api.setLike(postID: post.id, liked: true, credentials: credentials)
@@ -102,15 +158,15 @@ private final class LikeProtocol: URLProtocol, @unchecked Sendable {
 
     @Test func toggleUsesServerStateAndDoesNotAcceptAnOlderFeedRead() async throws {
         let (key, api, credentials, post) = try setup()
-        let likes = PostLikes(api: api)
+        let likes = PostReactions(.like, api: api)
         let earlierRead = likes.revision
         await likes.toggle(post: post) { credentials }
-        #expect(likes.state(for: post).liked)
+        #expect(likes.state(for: post).active)
         #expect(likes.state(for: post).count == 4)
         likes.ingest([post], ifRevision: earlierRead)
         #expect(likes.state(for: post).count == 4)
         await likes.toggle(post: post) { credentials }
-        #expect(!likes.state(for: post).liked)
+        #expect(!likes.state(for: post).active)
         #expect(likes.state(for: post).count == 3)
         #expect(LikeBackend.shared.snapshot(key).reads == 2)
         #expect(likes.pending.isEmpty)
@@ -120,19 +176,19 @@ private final class LikeProtocol: URLProtocol, @unchecked Sendable {
         let (key, api, credentials, post) = try setup()
         LikeBackend.shared.update(key) { $0.liked = true; $0.count = 4 }
         let likedPost = try await api.post(id: post.id, credentials: credentials)
-        let likes = PostLikes(api: api)
-        #expect(likes.state(for: likedPost).liked)
+        let likes = PostReactions(.like, api: api)
+        #expect(likes.state(for: likedPost).active)
         await likes.toggle(post: likedPost) { credentials }
-        #expect(!likes.state(for: likedPost).liked)
+        #expect(!likes.state(for: likedPost).active)
         #expect(LikeBackend.shared.snapshot(key).writes == 1)
     }
 
     @Test(arguments: [403, 404, 429]) func failedWritePreservesState(status: Int) async throws {
         let (key, api, credentials, post) = try setup()
         LikeBackend.shared.update(key) { $0.writeFailure = status }
-        let likes = PostLikes(api: api)
+        let likes = PostReactions(.like, api: api)
         await likes.toggle(post: post) { credentials }
-        #expect(!likes.state(for: post).liked)
+        #expect(!likes.state(for: post).active)
         #expect(likes.state(for: post).count == 3)
         #expect(likes.errors[post.id] != nil)
         #expect(likes.pending.isEmpty)
@@ -143,7 +199,7 @@ private final class LikeProtocol: URLProtocol, @unchecked Sendable {
     @Test func successfulWriteWithFailedReadRecoversWithoutAnotherWrite() async throws {
         let (key, api, credentials, post) = try setup()
         LikeBackend.shared.update(key) { $0.failRead = true }
-        let likes = PostLikes(api: api)
+        let likes = PostReactions(.like, api: api)
         var release: CheckedContinuation<Credentials, Never>?
         let task = Task { await likes.toggle(post: post) { await withCheckedContinuation { release = $0 } } }
         while release == nil { await Task.yield() }
@@ -151,7 +207,7 @@ private final class LikeProtocol: URLProtocol, @unchecked Sendable {
         release?.resume(returning: credentials)
         await task.value
         likes.ingest([post], ifRevision: readStartedBeforeWriteConfirmation)
-        #expect(likes.state(for: post).liked)
+        #expect(likes.state(for: post).active)
         #expect(likes.state(for: post).count == nil)
         #expect(likes.needsRefresh.contains(post.id))
         #expect(likes.errors[post.id] != nil)
@@ -166,7 +222,7 @@ private final class LikeProtocol: URLProtocol, @unchecked Sendable {
     @Test func uncertainWriteRequiresReadBeforeAnotherToggle() async throws {
         let (key, api, credentials, post) = try setup()
         LikeBackend.shared.update(key) { $0.writeFailure = 500 }
-        let likes = PostLikes(api: api)
+        let likes = PostReactions(.like, api: api)
         var release: CheckedContinuation<Credentials, Never>?
         let task = Task { await likes.toggle(post: post) { await withCheckedContinuation { release = $0 } } }
         while release == nil { await Task.yield() }
@@ -174,7 +230,7 @@ private final class LikeProtocol: URLProtocol, @unchecked Sendable {
         release?.resume(returning: credentials)
         await task.value
         likes.ingest([post], ifRevision: staleRead)
-        #expect(!likes.state(for: post).liked)
+        #expect(!likes.state(for: post).active)
         #expect(likes.state(for: post).count == nil)
         #expect(likes.needsRefresh.contains(post.id))
         await likes.toggle(post: post) { credentials }
@@ -184,16 +240,16 @@ private final class LikeProtocol: URLProtocol, @unchecked Sendable {
         #expect(LikeBackend.shared.snapshot(key).writes == 1)
         LikeBackend.shared.update(key) { $0.writeFailure = nil }
         await likes.toggle(post: post) { credentials }
-        #expect(likes.state(for: post).liked)
+        #expect(likes.state(for: post).active)
         #expect(LikeBackend.shared.snapshot(key).writes == 2)
     }
 
     @Test func aDifferentPostCannotReplaceConfirmedLikeState() async throws {
         let (key, api, credentials, post) = try setup()
         LikeBackend.shared.update(key) { $0.wrongPostID = true }
-        let likes = PostLikes(api: api)
+        let likes = PostReactions(.like, api: api)
         await likes.toggle(post: post) { credentials }
-        #expect(likes.state(for: post).liked)
+        #expect(likes.state(for: post).active)
         #expect(likes.state(for: post).count == nil)
         #expect(likes.needsRefresh.contains(post.id))
         #expect(likes.states.count == 1)
@@ -201,7 +257,7 @@ private final class LikeProtocol: URLProtocol, @unchecked Sendable {
 
     @Test func duplicateTapWhileCredentialsArePendingDoesNotSendTwice() async throws {
         let (key, api, credentials, post) = try setup()
-        let likes = PostLikes(api: api)
+        let likes = PostReactions(.like, api: api)
         var release: CheckedContinuation<Credentials, Never>?
         let first = Task { await likes.toggle(post: post) { await withCheckedContinuation { release = $0 } } }
         while release == nil { await Task.yield() }
@@ -213,7 +269,7 @@ private final class LikeProtocol: URLProtocol, @unchecked Sendable {
 
     @Test func disconnectDiscardsPendingWorkAndClearsSessionState() async throws {
         let (key, api, credentials, post) = try setup()
-        let likes = PostLikes(api: api)
+        let likes = PostReactions(.like, api: api)
         var release: CheckedContinuation<Credentials, Never>?
         let task = Task { await likes.toggle(post: post) { await withCheckedContinuation { release = $0 } } }
         while release == nil { await Task.yield() }
