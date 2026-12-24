@@ -292,7 +292,10 @@ private final class MediaProtocol: URLProtocol, @unchecked Sendable {
         #expect(metadata[0]["mediaAltText"] as? String == "Foto 👋\nSeconda riga")
         body = nil
         #expect(!FileManager.default.fileExists(atPath: url.path))
-        #expect(FileManager.default.fileExists(atPath: files[0].file.url.path))
+        // DraftMediaFile removes its temporary copy on deinit, even in optimized builds.
+        withExtendedLifetime(files) {
+            #expect(FileManager.default.fileExists(atPath: files[0].file.url.path))
+        }
     }
 
     @Test func videoMultipartIncludesCoordinatesInPostMetadataAndSize() throws {
