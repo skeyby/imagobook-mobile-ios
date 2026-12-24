@@ -28,18 +28,20 @@ private final class MediaProtocol: URLProtocol, @unchecked Sendable {
         var body = ""
         switch (request.httpMethod, url.path) {
         case ("GET", "/rest/v1/instance"):
+            let slots = scenario == "mixed" ? 3 : 1
+            let video = scenario == "mixed" ? "2000" : "null"
             let limit = scenario == "small" ? 30 : 10000
             body = scenario == "missing" ? "{}" : """
-            {"instanceUploadLimits":{"maxAttachmentsPerPost":1,"maxAttachmentBytes":1000,"maxVideoAttachmentBytes":null,"maxRequestBytes":\(limit)}}
+            {"instanceUploadLimits":{"maxAttachmentsPerPost":\(slots),"maxAttachmentBytes":1000,"maxVideoAttachmentBytes":\(video),"maxRequestBytes":\(limit)}}
             """
         case ("POST", "/rest/v1/posts"):
-            if ["small", "missing", "no-video"].contains(scenario) { Issue.record("Upload without valid limits") }
+            if ["small", "missing", "no-video", "reduced"].contains(scenario) { Issue.record("Upload without valid limits") }
             if request.value(forHTTPHeaderField: "Content-Type")?.hasPrefix("multipart/form-data; boundary=") != true {
                 Issue.record("Missing multipart body")
             }
             code = Int(scenario) ?? 202
-            if scenario == "timeout" {
-                client?.urlProtocol(self, didFailWithError: URLError(.timedOut))
+            if scenario == "timeout" || scenario == "cancelled" {
+                client?.urlProtocol(self, didFailWithError: URLError(scenario == "timeout" ? .timedOut : .cancelled))
                 return
             }
             if code == 202 {
@@ -78,11 +80,104 @@ private final class MediaProtocol: URLProtocol, @unchecked Sendable {
         return (PostComposer(file: file, api: api, generator: .init(platform: .iOS, version: "0.1.0")), auth, api)
     }
 
+    @Test func editingPreservesAttachmentIdentityAndAltText() throws {
+        let (draft, _, _) = try setup("mixed")
+        let first = draft.selected.id
+        let second = try attachment("middle").file
+        let third = try attachment("last").file
+        draft.setAltText("one", for: first)
+        draft.append([second, third])
+        draft.setAltText("two", for: second.id)
+        draft.setAltText("three", for: third.id)
+        draft.moveSelected(by: -1)
+        #expect(draft.selected.id == second.id && draft.selectedIndex == 0)
+        draft.select(1)
+        draft.remove(id: draft.selected.id)
+        draft.setAltText("late edit", for: first)
+        #expect(draft.selected.id == third.id)
+        draft.append([third])
+        let metadata = try draft.makePost().postAttachments
+        #expect(metadata.map(\.filePart) == ["attachment1", "attachment2"])
+        #expect(metadata.map(\.mediaAltText) == ["two", "three"])
+        #expect(draft.attachments.map(\.id) == [second.id, third.id])
+        draft.setAltText(String(repeating: "x", count: 1001), for: second.id)
+        #expect(!draft.canSubmit && draft.firstInvalidAltIndex == 0)
+        draft.select(0)
+        draft.remove(id: draft.selected.id)
+        draft.remove(id: draft.selected.id)
+        #expect(draft.canSubmit && draft.attachments.count == 1 && draft.selected.id == third.id)
+    }
+
+    @Test func confirmationRemovesTheRequestedItemEvenAfterSelectionChanges() throws {
+        let (draft, _, _) = try setup("mixed")
+        let requested = draft.selected.id
+        let last = try attachment().file
+        draft.append([try attachment().file, last])
+        draft.select(2)
+        draft.remove(id: requested)
+        draft.remove(id: requested)
+        #expect(draft.selected.id == last.id && draft.selectedIndex == 1 && draft.attachments.count == 2)
+    }
+
+    @Test func mixedCarouselIsDeferredAndFrozenWhileSending() async throws {
+        let (draft, auth, api) = try setup("mixed")
+        let limits = try await api.uploadLimits(credentials: auth)
+        #expect(limits.maxAttachmentsPerPost == 3)
+        let movie = try attachment(mime: "video/mp4").file
+        try limits.validate(movie, position: 2)
+        #expect(throws: OpenBookError.self) { try limits.validate(movie, position: 4) }
+        draft.append([movie])
+        await draft.submit {
+            draft.remove(id: draft.selected.id)
+            draft.moveSelected(by: -1)
+            #expect(draft.selected.id == movie.id && draft.selectedIndex == 1)
+            #expect(draft.uploadProgress != nil)
+            return auth
+        }
+        #expect(draft.uploadProgress == nil && draft.attachments.count == 2)
+        #expect(draft.publication == .deferred(monitorID: publicationID))
+    }
+
+    @Test func reducedCapacityRejectsWholeCarouselBeforeUpload() async throws {
+        let (draft, auth, _) = try setup("reduced")
+        draft.append([try attachment().file])
+        await draft.submit { auth }
+        #expect(draft.publication == nil && draft.canSubmit && draft.attachments.count == 2)
+        #expect(draft.errorMessage == L10n.count("attachments.max", 1))
+    }
+
+    @Test func progressIsMonotonicAndOnlyCompleteAtExactByteCount() {
+        let progress = PostUploadProgress()
+        progress.record(sent: 1, total: 0)
+        #expect(progress.percent == nil)
+        progress.record(sent: 103, total: 200)
+        progress.record(sent: 1, total: 200)
+        #expect(progress.percent == 51)
+        progress.record(sent: 199, total: 200)
+        #expect(progress.percent == 99)
+        progress.record(sent: 200, total: 200)
+        #expect(progress.percent == 100)
+    }
+
+    @Test func cancellationBeforeUploadKeepsDraftAndAllowsRetry() async throws {
+        let (draft, auth, _) = try setup("mixed")
+        draft.append([try attachment().file])
+        let task = Task {
+            await draft.submit {
+                withUnsafeCurrentTask { $0?.cancel() }
+                return auth
+            }
+        }
+        await task.value
+        #expect(draft.attachments.count == 2 && draft.canSubmit && draft.errorMessage == nil)
+        #expect(draft.uploadProgress == nil && !draft.uncertain)
+    }
+
     @Test func confirmedEvenWithoutDecodablePost() async throws {
         let (draft, auth, _) = try setup("201")
-        draft.altText = String(repeating: "a", count: 1001)
+        draft.setAltText(String(repeating: "a", count: 1001), for: draft.selected.id)
         #expect(!draft.canSubmit)
-        draft.altText = "Un tramonto"
+        draft.setAltText("Un tramonto", for: draft.selected.id)
         await draft.submit {
             await draft.submit { Issue.record("Concurrent submission"); return auth }
             return auth
@@ -91,7 +186,7 @@ private final class MediaProtocol: URLProtocol, @unchecked Sendable {
         await draft.submit { Issue.record("Duplicate submission"); return auth }
     }
 
-    @Test(arguments: ["timeout", "503", "200"])
+    @Test(arguments: ["timeout", "cancelled", "503", "200"])
     func uncertainOutcomeRequiresExplicitConfirmation(_ mode: String) async throws {
         let (draft, auth, _) = try setup(mode)
         draft.content = "Testo"
@@ -129,7 +224,7 @@ private final class MediaProtocol: URLProtocol, @unchecked Sendable {
     func onlyConfirmedFailureRestoresDraft(_ mode: String) async throws {
         let (draft, auth, _) = try setup(mode)
         draft.content = "Testo"
-        draft.altText = "Descrizione"
+        draft.setAltText("Descrizione", for: draft.selected.id)
         draft.visibility = .followers
         draft.location = PostCoordinates(latitude: 45, longitude: 10)
         await draft.submit { auth }
@@ -141,9 +236,9 @@ private final class MediaProtocol: URLProtocol, @unchecked Sendable {
         }
         if mode == "failed" {
             #expect(draft.canSubmit && draft.publication == nil && draft.errorMessage != nil)
-            #expect(draft.content == "Testo" && draft.altText == "Descrizione")
+            #expect(draft.content == "Testo" && draft.selected.altText == "Descrizione")
             #expect(draft.visibility == .followers && draft.location != nil)
-            #expect(FileManager.default.fileExists(atPath: draft.file.url.path))
+            #expect(FileManager.default.fileExists(atPath: draft.selected.file.url.path))
         } else {
             #expect(!draft.canSubmit && draft.publication == .deferred(monitorID: publicationID))
         }

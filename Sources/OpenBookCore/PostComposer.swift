@@ -80,11 +80,26 @@ struct UnconfirmedPublication: LocalizedError {
     }
 }
 
+/// One instance per submission so late delegate callbacks cannot affect a retry.
+@MainActor @Observable
+public final class PostUploadProgress {
+    /// nil while preparing, 100 while waiting for server confirmation.
+    public private(set) var percent: Int?
+
+    func record(sent: Int64, total: Int64) {
+        guard total > 0, sent >= 0 else { return }
+        let value = sent >= total ? 100 : min(99, Int(Double(sent) * 100 / Double(total)))
+        if value > (percent ?? -1) { percent = value }
+    }
+}
+
 @MainActor @Observable
 public final class PostComposer {
-    public let file: DraftMediaFile
+    public private(set) var attachments: [DraftAttachment]
+    public private(set) var selectedIndex = 0
+    public var selected: DraftAttachment { attachments[selectedIndex] }
+    public private(set) var uploadProgress: PostUploadProgress?
     public var content = ""
-    public var altText = ""
     public var visibility: PostVisibility = .public
     public var location: PostCoordinates?
     public private(set) var isSubmitting = false
@@ -96,12 +111,60 @@ public final class PostComposer {
 
     public init(file: DraftMediaFile, api: APIClient, generator: PostGenerator) {
         self.generator = generator
-        self.file = file
+        attachments = [DraftAttachment(file: file)]
         self.api = api
     }
 
-    public var canSubmit: Bool {
-        !isSubmitting && !uncertain && publication == nil && altText.unicodeScalars.count <= 1000
+    private var editable: Bool { !isSubmitting && !uncertain && publication == nil }
+
+    public var firstInvalidAltIndex: Int? {
+        attachments.firstIndex { $0.altText.unicodeScalars.count > 1000 }
+    }
+
+    public var canSubmit: Bool { editable && firstInvalidAltIndex == nil }
+
+    public func select(_ index: Int) {
+        guard editable, attachments.indices.contains(index) else { return }
+        selectedIndex = index
+    }
+
+    public func append(_ files: [DraftMediaFile]) {
+        guard editable, !files.isEmpty else { return }
+        var ids = Set(attachments.map(\.id))
+        guard files.allSatisfy({ ids.insert($0.id).inserted }) else { return }
+        let first = attachments.count
+        attachments.append(contentsOf: files.map { DraftAttachment(file: $0) })
+        selectedIndex = first
+        errorMessage = nil
+    }
+
+    public func setAltText(_ value: String, for id: UUID) {
+        guard editable, let index = attachments.firstIndex(where: { $0.id == id }) else { return }
+        attachments[index].altText = value
+    }
+
+    public func moveSelected(by offset: Int) {
+        guard editable, offset == -1 || offset == 1, attachments.indices.contains(selectedIndex + offset) else { return }
+        attachments.swapAt(selectedIndex, selectedIndex + offset)
+        selectedIndex += offset
+    }
+
+    public func remove(id: UUID) {
+        guard editable, attachments.count > 1,
+              let index = attachments.firstIndex(where: { $0.id == id }) else { return }
+        if index < selectedIndex { selectedIndex -= 1 }
+        else { selectedIndex = min(selectedIndex, attachments.count - 2) }
+        attachments.remove(at: index)
+        errorMessage = nil
+    }
+
+    func makePost() throws -> NewPost {
+        let metadata = try attachments.enumerated().map { index, item in
+            try NewPostAttachment(filePart: "attachment\(index + 1)", altText: item.altText.isEmpty ? nil : item.altText)
+        }
+        let empty = content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        return try NewPost(content: empty ? "" : content, visibility: visibility, attachments: metadata,
+                           generator: generator, location: location)
     }
 
     public func allowAnotherAttempt() {
@@ -130,19 +193,17 @@ public final class PostComposer {
         guard canSubmit else { return }
         errorMessage = nil
         isSubmitting = true
-        defer { isSubmitting = false }
+        let progress = PostUploadProgress()
+        uploadProgress = progress
+        defer { isSubmitting = false; uploadProgress = nil }
         do {
-            let metadata = try NewPostAttachment(filePart: "attachment1", altText: altText.isEmpty ? nil : altText)
-            let empty = content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            let draft = try NewPost(content: empty ? "" : content,
-                                    visibility: visibility, attachments: [metadata],
-                                    generator: generator, location: location)
+            let draft = try makePost()
             let auth = try await credentials()
             try Task.checkCancellation()
-            publication = try await api.createPost(draft, file: file, credentials: auth)
+            publication = try await api.createPost(draft, files: attachments, credentials: auth, progress: progress)
         } catch {
             uncertain = error is UnconfirmedPublication
-            errorMessage = error.localizedDescription
+            errorMessage = !uncertain && Task.isCancelled ? nil : error.localizedDescription
         }
     }
 }

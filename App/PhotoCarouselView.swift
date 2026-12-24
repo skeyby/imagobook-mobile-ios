@@ -223,7 +223,7 @@ private struct PhotoAuthorBadge: View {
 #if os(macOS)
 /// Native paging owns trackpad transitions and reports the committed page back
 /// to the same selection used by the arrows and counter.
-private struct MacPhotoPager<Page: View>: NSViewControllerRepresentable {
+struct MacPhotoPager<Page: View>: NSViewControllerRepresentable {
     let count: Int
     @Binding var selection: Int
     let page: (Int) -> Page

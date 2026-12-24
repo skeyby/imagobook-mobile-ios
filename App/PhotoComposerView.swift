@@ -47,6 +47,16 @@ private func jpegCopy(of file: DraftMediaFile) throws -> DraftMediaFile {
     return try DraftMediaFile(copying: url, mimeType: "image/jpeg")
 }
 
+private extension PostVisibility {
+    var icon: String {
+        switch self {
+        case .public: "globe"
+        case .unlisted: "link"
+        case .followers: "person.2"
+        }
+    }
+}
+
 struct PhotoComposerView: View {
     let session: Int
     let published: () -> Void
@@ -55,7 +65,14 @@ struct PhotoComposerView: View {
     @Environment(\.colorScheme) private var scheme
     @State private var draft: PostComposer?
     @State private var library = false
-    @State private var selection: PhotosPickerItem?
+    private enum Source { case camera, library }
+    @State private var requestedSource: Source?
+    @State private var addingCapture = false
+    @State private var pickerLimits: InstanceUploadLimits?
+    @State private var pickerLimit = 1
+    @State private var selection: [PhotosPickerItem] = []
+    @State private var removalID: UUID?
+    @State private var confirmStop = false
     @State private var cameraBusy = false
     @State private var importError: String?
     @State private var confirmDiscard = false
@@ -65,10 +82,20 @@ struct PhotoComposerView: View {
     @State private var checkRevision = 0
     @State private var checkError: String?
 
+    private var importing: Bool { requestedSource != nil || !selection.isEmpty }
+
+    private var cancelLabel: String {
+        if importing { return L10n.text("action.cancel") }
+        if addingCapture { return L10n.text("action.back") }
+        return draft == nil || draft?.publication != nil ? L10n.text("action.close") : L10n.text("action.cancel")
+    }
+
     var body: some View {
         NavigationStack {
             Group {
-                if let draft {
+                if importing {
+                    ProgressView(L10n.text("import.busy")).frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else if let draft, !addingCapture {
                     if let result = draft.publication {
                         receipt(result, draft: draft)
                     } else {
@@ -76,35 +103,37 @@ struct PhotoComposerView: View {
                             editor(draft, availableSize: area.size)
                         }
                     }
-                } else if selection != nil {
-                    ProgressView(L10n.text("import.busy")).frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else if library {
                     Color.clear
                 } else {
-                    PostCamera(busy: $cameraBusy, onLibrary: { library = true }, onCapture: prepare)
+                    PostCamera(busy: $cameraBusy, onLibrary: { requestedSource = .library }, onCapture: { prepare([$0]) })
                 }
             }
             .background { FeedAppearance.background(for: scheme).ignoresSafeArea() }
-            .navigationTitle(draft == nil ? L10n.text("camera.title") : L10n.text("composer.new"))
+            .navigationTitle(draft == nil || addingCapture ? L10n.text("camera.title") : L10n.text("composer.new"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    let label = draft == nil || draft?.publication != nil ? L10n.text("action.close") : L10n.text("action.cancel")
                     Button {
-                        if draft != nil && draft?.publication == nil { confirmDiscard = true }
+                        if importing {
+                            requestedSource = nil
+                            selection = []
+                            pickerLimits = nil
+                        } else if addingCapture { addingCapture = false }
+                        else if draft != nil && draft?.publication == nil { confirmDiscard = true }
                         else { dismiss() }
                     } label: {
-                        Image(systemName: "xmark").font(.system(size: 17, weight: .semibold))
+                        Image(systemName: addingCapture && !importing ? "chevron.left" : "xmark").font(.system(size: 17, weight: .semibold))
                     }
                     .buttonStyle(FeedCircleButtonStyle.navigation)
-                    .accessibilityLabel(label)
-                    .help(label)
+                    .accessibilityLabel(cancelLabel)
+                    .help(cancelLabel)
                     .disabled(submission != nil || cameraBusy)
                 }
                 .flatBackground()
-                if let draft, draft.publication == nil {
+                if let draft, draft.publication == nil, !addingCapture, !importing {
                     ToolbarItem(placement: .confirmationAction) {
                         let enabled = draft.canSubmit && !location.isPending && submission == nil
                         Button { submit(draft) } label: {
@@ -126,27 +155,71 @@ struct PhotoComposerView: View {
             published()
             dismiss()
         }
-        .interactiveDismissDisabled(cameraBusy || (draft != nil && draft?.publication == nil))
-        .photosPicker(isPresented: $library, selection: $selection, matching: .any(of: [.images, .videos]),
-                      preferredItemEncoding: .current)
-        .task(id: selection) {
-            guard let selection else { return }
-            defer { self.selection = nil }
+        .interactiveDismissDisabled(cameraBusy || !selection.isEmpty || (draft != nil && draft?.publication == nil))
+        .task(id: requestedSource) {
+            guard let source = requestedSource else { return }
+            defer { if !Task.isCancelled { requestedSource = nil } }
             do {
-                guard let item = try await selection.loadTransferable(type: PickedMedia.self) else {
-                    throw OpenBookError.message(L10n.text("import.fileFailed"))
+                let auth = try await credentials()
+                let limits = try await store.api.uploadLimits(credentials: auth)
+                let capacity = limits.maxAttachmentsPerPost
+                guard !Task.isCancelled, requestedSource == source, session == store.sessionRevision else { return }
+                let remaining = capacity - (draft?.attachments.count ?? 0)
+                guard remaining > 0 else {
+                    throw OpenBookError.message(L10n.count("attachments.max", capacity))
                 }
-                try Task.checkCancellation()
-                if ["image/heic", "image/heif"].contains(item.file.mimeType) {
-                    let copy = try await Task.detached(priority: .userInitiated) {
-                        try jpegCopy(of: item.file)
-                    }.value
-                    try Task.checkCancellation()
-                    prepare(copy)
-                } else {
-                    prepare(item.file)
+                if source == .camera { addingCapture = true }
+                else {
+                    pickerLimits = limits
+                    pickerLimit = remaining
+                    library = true
                 }
             } catch { if !Task.isCancelled { importError = error.localizedDescription } }
+        }
+        .photosPicker(isPresented: $library, selection: $selection, maxSelectionCount: pickerLimit,
+                      selectionBehavior: .ordered, matching: .any(of: [.images, .videos]), preferredItemEncoding: .current)
+        .task(id: selection) {
+            guard !selection.isEmpty else { return }
+            let batch = selection
+            defer {
+                if !Task.isCancelled && batch == selection {
+                    selection = []
+                    pickerLimits = nil
+                }
+            }
+            do {
+                // Commit the ordered batch only when every file is ready.
+                guard let pickerLimits else { throw OpenBookError.message(L10n.text("attachments.noLimits")) }
+                var files: [DraftMediaFile] = []
+                let existing = draft?.attachments.count ?? 0
+                for item in batch {
+                    try Task.checkCancellation()
+                    guard let media = try await item.loadTransferable(type: PickedMedia.self) else {
+                        throw OpenBookError.message(L10n.text("import.fileFailed"))
+                    }
+                    try Task.checkCancellation()
+                    let file: DraftMediaFile
+                    if ["image/heic", "image/heif"].contains(media.file.mimeType) {
+                        file = try await Task.detached(priority: .userInitiated) {
+                            try jpegCopy(of: media.file)
+                        }.value
+                    } else { file = media.file }
+                    try pickerLimits.validate(file, position: existing + files.count + 1)
+                    files.append(file)
+                }
+                try Task.checkCancellation()
+                if batch == selection { prepare(files) }
+            } catch { if !Task.isCancelled { importError = error.localizedDescription } }
+        }
+        .alert(L10n.text("composer.removePrompt"), isPresented: Binding(
+            get: { removalID != nil }, set: { if !$0 { removalID = nil } }
+        ), presenting: removalID) { id in
+            Button(L10n.text("composer.remove"), role: .destructive) { draft?.remove(id: id) }
+            Button(L10n.text("action.cancel"), role: .cancel) {}
+        }
+        .alert(L10n.text("composer.stopPrompt"), isPresented: $confirmStop) {
+            Button(L10n.text("composer.stop"), role: .destructive) { submission?.cancel() }
+            Button(L10n.text("action.cancel"), role: .cancel) {}
         }
         .alert(L10n.text("import.failed"), isPresented: Binding(get: { importError != nil }, set: { if !$0 { importError = nil } })) {
             Button(L10n.text("action.ok"), role: .cancel) {}
@@ -169,8 +242,13 @@ struct PhotoComposerView: View {
         }
     }
 
-    private func prepare(_ file: DraftMediaFile) {
-        guard session == store.sessionRevision else { return }
+    private func prepare(_ files: [DraftMediaFile]) {
+        guard session == store.sessionRevision, let file = files.first else { return }
+        addingCapture = false
+        if let draft {
+            draft.append(files)
+            return
+        }
         let platform: PostGenerator.Platform
         #if os(macOS)
         platform = .macOS
@@ -179,31 +257,46 @@ struct PhotoComposerView: View {
             (UIDevice.current.userInterfaceIdiom == .pad ? .iPadOS : .iOS)
         #endif
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-        draft = PostComposer(file: file, api: store.api, generator: .init(platform: platform, version: version))
+        let composer = PostComposer(file: file, api: store.api, generator: .init(platform: platform, version: version))
+        composer.append(Array(files.dropFirst()))
+        composer.select(0)
+        draft = composer
     }
 
     private func editor(_ draft: PostComposer, availableSize: CGSize) -> some View {
-        @Bindable var draft = draft
+        let currentID = draft.selected.id
+        let alt = Binding(get: { draft.attachments.first { $0.id == currentID }?.altText ?? "" },
+                          set: { draft.setAltText($0, for: currentID) })
         return ScrollView {
             VStack(spacing: 0) {
-                ComposerPreview(file: draft.file, availableSize: availableSize)
+                carousel(draft, availableSize: availableSize)
                     .clipShape(RoundedRectangle(cornerRadius: 4))
                     .overlay { FeedOutline(shape: RoundedRectangle(cornerRadius: 4)) }
                 VStack(alignment: .leading, spacing: 12) {
-                    TextField(L10n.text("composer.caption"), text: $draft.content, axis: .vertical)
-                        .lineLimit(2...8)
-                        .font(.body)
-                        .accessibilityIdentifier("compose-caption")
+                    attachmentControls(draft)
                     Divider()
                     HStack(alignment: .firstTextBaseline, spacing: 10) {
                         rowIcon("accessibility")
                         VStack(alignment: .leading, spacing: 5) {
                             Text(L10n.text("composer.alt")).fontWeight(.medium)
-                            TextField(L10n.text("composer.altHint"), text: $draft.altText, axis: .vertical)
+                            TextField(L10n.text("composer.altHint"), text: alt, axis: .vertical)
+                                .id(currentID)
                                 .lineLimit(1...5)
                                 .accessibilityIdentifier("compose-alt")
-                            if draft.altText.unicodeScalars.count > 1000 {
-                                Text(L10n.text("composer.altLimit")).foregroundStyle(.red)
+                            if let invalid = draft.firstInvalidAltIndex {
+                                if invalid == draft.selectedIndex {
+                                    Text(L10n.text("composer.altLimit")).foregroundStyle(.red)
+                                } else {
+                                    Button {
+                                        draft.select(invalid)
+                                    } label: {
+                                        VStack(alignment: .leading) {
+                                            Text(L10n.text("carousel.attachmentPosition", invalid + 1, draft.attachments.count))
+                                            Text(L10n.text("composer.altLimit"))
+                                        }
+                                    }
+                                    .foregroundStyle(.red)
+                                }
                             }
                         }
                     }
@@ -225,8 +318,19 @@ struct PhotoComposerView: View {
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom) {
             if submission != nil {
-                ProgressView(L10n.text("composer.sending")).padding().frame(maxWidth: .infinity)
-                    .background(FeedAppearance.caption(for: scheme))
+                VStack(spacing: 8) {
+                    if let percent = draft.uploadProgress?.percent {
+                        HStack {
+                            Text(percent == 100 ? L10n.text("composer.waiting") : L10n.text("composer.sending"))
+                            Spacer()
+                            Text(Double(percent) / 100, format: .percent).monospacedDigit()
+                        }
+                        ProgressView(value: Double(percent), total: 100).accessibilityHidden(true)
+                    } else { ProgressView(L10n.text("composer.preparing")) }
+                    Button(L10n.text("composer.stop"), role: .destructive) { confirmStop = true }
+                }
+                .padding().frame(maxWidth: .infinity)
+                .background(FeedAppearance.caption(for: scheme))
             } else if let error = draft.errorMessage {
                 VStack(spacing: 8) {
                     Text(error).font(.callout).foregroundStyle(.red)
@@ -236,6 +340,79 @@ struct PhotoComposerView: View {
                 .background(FeedAppearance.caption(for: scheme))
             }
         }
+    }
+
+    @ViewBuilder private func carousel(_ draft: PostComposer, availableSize: CGSize) -> some View {
+        let items = draft.attachments
+        if items.count == 1 {
+            ComposerPreview(file: draft.selected.file, availableSize: availableSize)
+                .id(draft.selected.id)
+        } else {
+            let page = Binding(get: { draft.selectedIndex }, set: { draft.select($0) })
+            Group {
+                #if os(iOS)
+                TabView(selection: page) {
+                    ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
+                        ComposerPreview(file: item.file, availableSize: availableSize, active: index == draft.selectedIndex)
+                            .tag(index)
+                    }
+                }
+                .tabViewStyle(.page(indexDisplayMode: .never))
+                #else
+                MacPhotoPager(count: items.count, selection: page) { index in
+                    ComposerPreview(file: items[index].file, availableSize: availableSize, active: index == draft.selectedIndex)
+                        .id(items[index].id)
+                }
+                #endif
+            }
+            .id(items.map(\.id))
+            .frame(height: min(availableSize.width, availableSize.height * 0.62))
+            .clipped()
+        }
+    }
+
+    private func attachmentControls(_ draft: PostComposer) -> some View {
+        let index = draft.selectedIndex
+        let count = draft.attachments.count
+        return HStack(spacing: 8) {
+            Menu {
+                Button(L10n.text("camera.library"), systemImage: "photo.on.rectangle") { requestedSource = .library }
+                Button(L10n.text("camera.title"), systemImage: "camera") { requestedSource = .camera }
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "plus").modifier(FeedCircleFrame(diameter: 44))
+                    if count == 1 { Text(L10n.text("composer.add")).font(.subheadline) }
+                }
+                .contentShape(Rectangle())
+            }
+            .menuStyle(.button).menuIndicator(.hidden).buttonStyle(.plain)
+            .accessibilityLabel(L10n.text("composer.add"))
+            .help(L10n.text("composer.add"))
+            Spacer(minLength: 0)
+            if count > 1 {
+                Button { draft.select(index - 1) } label: { Image(systemName: "chevron.left") }
+                    .disabled(index == 0).opacity(index == 0 ? 0.4 : 1)
+                    .accessibilityLabel(L10n.text("carousel.previousMedia"))
+                Text(verbatim: "\(index + 1) / \(count)").monospacedDigit()
+                    .lineLimit(1).minimumScaleFactor(0.6)
+                    .accessibilityLabel(L10n.text("carousel.attachmentPosition", index + 1, count))
+                Button { draft.select(index + 1) } label: { Image(systemName: "chevron.right") }
+                    .disabled(index == count - 1).opacity(index == count - 1 ? 0.4 : 1)
+                    .accessibilityLabel(L10n.text("carousel.nextMedia"))
+                Spacer(minLength: 0)
+                Menu {
+                    Button(L10n.text("composer.earlier"), systemImage: "arrow.left") { draft.moveSelected(by: -1) }
+                        .disabled(index == 0)
+                    Button(L10n.text("composer.later"), systemImage: "arrow.right") { draft.moveSelected(by: 1) }
+                        .disabled(index == count - 1)
+                    Button(L10n.text("composer.remove"), systemImage: "trash", role: .destructive) { removalID = draft.selected.id }
+                } label: { Image(systemName: "ellipsis") }
+                .menuStyle(.button).menuIndicator(.hidden)
+                .accessibilityLabel(L10n.text("composer.manage"))
+                .help(L10n.text("composer.manage"))
+            }
+        }
+        .buttonStyle(FeedCircleButtonStyle.navigation)
     }
 
     private func rowIcon(_ symbol: String) -> some View {
@@ -250,16 +427,39 @@ struct PhotoComposerView: View {
         let card = RoundedRectangle(cornerRadius: 12, style: .continuous)
         return VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    rowIcon("text.alignleft")
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text(L10n.text("post.title")).fontWeight(.medium)
+                        TextField(L10n.text("composer.caption"), text: $draft.content, axis: .vertical)
+                            .textFieldStyle(.plain)
+                            .lineLimit(2...8)
+                            .accessibilityLabel(L10n.text("post.title"))
+                            .accessibilityIdentifier("compose-caption")
+                    }
+                }
+                .padding(.vertical, 14)
+                Divider().padding(.leading, 32)
                 Menu {
                     Picker(L10n.text("field.visibility"), selection: $draft.visibility) {
                         ForEach(PostVisibility.allCases) { Text($0.title).tag($0) }
                     }
                 } label: {
                     HStack(spacing: 10) {
-                        rowIcon("globe")
-                        Text(L10n.text("field.visibility")).fontWeight(.medium)
-                        Spacer(minLength: 4)
-                        Text(draft.visibility.title).foregroundStyle(.secondary)
+                        rowIcon(draft.visibility.icon)
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 4) {
+                                Text(L10n.text("field.visibility")).fontWeight(.medium)
+                                Spacer(minLength: 0)
+                                Text(draft.visibility.title).foregroundStyle(.secondary)
+                            }
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(L10n.text("field.visibility")).fontWeight(.medium)
+                                Text(draft.visibility.title).foregroundStyle(.secondary)
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.vertical, 10)
+                        }
                         Image(systemName: "chevron.up.chevron.down")
                             .font(.caption.weight(.medium)).foregroundStyle(.secondary)
                     }
@@ -322,7 +522,7 @@ struct PhotoComposerView: View {
     private func submit(_ draft: PostComposer) {
         guard submission == nil, !location.isPending, draft.canSubmit else { return }
         submission = Task {
-            defer { submission = nil }
+            defer { submission = nil; confirmStop = false }
             await draft.submit(credentials: credentials)
         }
     }
@@ -358,6 +558,7 @@ struct PhotoComposerView: View {
 private struct ComposerPreview: View {
     let file: DraftMediaFile
     let availableSize: CGSize
+    var active = true
     @State private var image: CGImage?
     @State private var player: AVPlayer?
     @State private var videoAspect: CGFloat = 16.0 / 9.0
@@ -369,9 +570,10 @@ private struct ComposerPreview: View {
                 let height = availableSize.width * CGFloat(image.height) / CGFloat(image.width)
                 Image(decorative: image, scale: 1)
                     .resizable().scaledToFit()
-                    .frame(height: min(height, availableSize.height * 0.75))
+                    .frame(maxHeight: min(height, availableSize.height * 0.75))
             } else if let player {
                 Color.black.aspectRatio(videoAspect, contentMode: .fit)
+                    .frame(maxHeight: availableSize.height * 0.75)
                     .overlay { VideoPlayer(player: player) }
             }
             else if failed { Text(L10n.text("preview.unavailable")).padding() }
@@ -405,6 +607,7 @@ private struct ComposerPreview: View {
                 failed = image == nil
             }
         }
+        .onChange(of: active) { _, visible in if !visible { player?.pause() } }
         .onDisappear { player?.pause() }
     }
 }

@@ -1,8 +1,8 @@
 import Foundation
 
 /// Effective server/runtime policy. A missing policy must not be treated as unlimited.
-struct InstanceUploadLimits: Decodable, Equatable, Sendable {
-    let maxAttachmentsPerPost: Int
+public struct InstanceUploadLimits: Decodable, Equatable, Sendable {
+    public let maxAttachmentsPerPost: Int
     let maxAttachmentBytes: Int64
     let maxVideoAttachmentBytes: Int64?
     let maxRequestBytes: Int64?
@@ -18,7 +18,7 @@ struct InstanceUploadLimits: Decodable, Equatable, Sendable {
     private enum CodingKeys: String, CodingKey, CaseIterable {
         case maxAttachmentsPerPost, maxAttachmentBytes, maxVideoAttachmentBytes, maxRequestBytes
     }
-    init(from decoder: Decoder) throws {
+    public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         guard CodingKeys.allCases.allSatisfy({ values.contains($0) }) else {
             throw OpenBookError.message(L10n.text("upload.incompleteLimits"))
@@ -28,12 +28,19 @@ struct InstanceUploadLimits: Decodable, Equatable, Sendable {
                       maxVideoAttachmentBytes: values.decodeIfPresent(Int64.self, forKey: .maxVideoAttachmentBytes),
                       maxRequestBytes: values.decodeIfPresent(Int64.self, forKey: .maxRequestBytes))
     }
+    public func validate(_ file: DraftMediaFile, position: Int) throws {
+        guard position > 0, position <= maxAttachmentsPerPost else {
+            throw OpenBookError.message(L10n.count("attachments.max", maxAttachmentsPerPost))
+        }
+        try validateFile(mimeType: file.mimeType, byteCount: Int64(file.byteCount), position: position)
+    }
+
     func validate(files: [DraftAttachment]) throws {
         guard files.count <= maxAttachmentsPerPost else {
             throw OpenBookError.message(L10n.count("attachments.max", maxAttachmentsPerPost))
         }
         for (index, attachment) in files.enumerated() {
-            try validateFile(mimeType: attachment.file.mimeType, byteCount: Int64(attachment.file.byteCount), position: index + 1)
+            try validate(attachment.file, position: index + 1)
         }
     }
     func validateFile(mimeType: String, byteCount: Int64, position: Int) throws {
@@ -95,9 +102,10 @@ public final class DraftMediaFile: Identifiable, Sendable {
     deinit { try? FileManager.default.removeItem(at: directory) }
 }
 
-struct DraftAttachment: Sendable {
-    let file: DraftMediaFile
-    var altText: String
+public struct DraftAttachment: Identifiable, Sendable {
+    public var id: UUID { file.id }
+    public let file: DraftMediaFile
+    public internal(set) var altText: String
     init(file: DraftMediaFile, altText: String = "") { self.file = file; self.altText = altText }
 }
 

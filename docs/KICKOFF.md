@@ -4,13 +4,15 @@ Documento di lavoro del 15 dicembre 2026. Le proposte generali restano da discut
 
 ## Decisioni confermate
 
+- Fase 3. La composizione supporta caroselli misti, selezione ordinata dalla libreria, scatti aggiuntivi, anteprima, riordino e rimozione con conferma. Ogni allegato ha una descrizione alternativa distinta. La percentuale indica i byte inviati. Interrompere il trasferimento non garantisce di annullare la pubblicazione sul server.
+
 - Fase 2. Nel dettaglio, tra didascalia e commenti, compaiono data e ora locali, app di origine e località se disponibili. Una scheda apre il post citato con consenso CW indipendente. La timeline mantiene il layout fotografico. Didascalie, biografie e commenti condividono la lettura del Markdown, senza comandi di formattazione nell’editor.
 
 - Fase 1. Interfaccia e permessi in italiano, inglese e finlandese, lingua scelta dal sistema e inglese di riserva. Le richieste API comunicano la lingua dell’app. I riferimenti agli account eliminati nascondono avatar, handle e collegamenti. Il login mantiene HTTPS implicito e verifica schemi e porte.
 
 - Le foto visibili usano la massima risoluzione disponibile via REST anche in Home, sui profili e negli hashtag. Il pinch ingrandisce temporaneamente la foto fino a 6× senza aprire il dettaglio. Al rilascio si torna alla posizione originale. Il doppio tocco resta dedicato al Mi piace.
 
-- Primo compositore dalla Home con un pulsante centrale in basso delle dimensioni dell’avatar profilo. La fotocamera parte in modalità foto e offre la scelta dalla libreria e la modalità video. La pagina successiva dà priorità al media e permette di aggiungere descrizione, testo alternativo e posizione. Primo giro con un solo allegato.
+- Primo compositore dalla Home con un pulsante centrale in basso delle dimensioni dell’avatar profilo. La fotocamera parte in modalità foto e offre la scelta dalla libreria e la modalità video. La pagina successiva dà priorità al media e permette di aggiungere descrizione, testo alternativo e posizione. Il primo giro con un solo allegato è stato esteso nella fase 3.
 - Quando si sceglie una foto HEIC/HEIF dalla libreria, l’app crea automaticamente una copia JPEG per il post. L’originale resta intatto e l’utente riceve un avviso solo in caso di errore.
 
 
