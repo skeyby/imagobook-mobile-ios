@@ -10,7 +10,7 @@ struct AccountMenuView: View {
     let availableWidth: CGFloat
     let onOpenProfile: (String) -> Void
     let onRefresh: () -> Void
-    let onDisconnect: () -> Void
+    let onSettings: () -> Void
     @ScaledMetric(relativeTo: .body) private var avatarSize = 28
 
     var body: some View {
@@ -60,9 +60,9 @@ struct AccountMenuView: View {
             Button(action: onRefresh) { row(L10n.text("action.refresh"), systemImage: "arrow.clockwise") }
                 .disabled(isLoading)
 
-            Button(role: .destructive, action: onDisconnect) {
-                row(L10n.text("account.disconnectInstance"), systemImage: "rectangle.portrait.and.arrow.right")
-                    .foregroundStyle(.red)
+            Divider()
+            Button(action: onSettings) {
+                row(L10n.text("settings.title"), systemImage: "gearshape")
             }
         }
         .buttonStyle(.plain)

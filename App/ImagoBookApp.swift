@@ -15,6 +15,9 @@ struct ImagoBookApp: App {
                 .frame(minWidth: 360, minHeight: 540)
                 #endif
         }
+        #if os(macOS)
+        .commands { SettingsCommands() }
+        #endif
         .onChange(of: scenePhase, initial: true) { _, phase in
             store.videos.setSceneActive(phase == .active)
         }
@@ -83,6 +86,11 @@ private struct ConnectView: View {
                     }
                     Label(L10n.text("login.privacy"), systemImage: "lock.shield")
                         .font(.footnote).foregroundStyle(.secondary)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 24) { appLinks }.fixedSize(horizontal: true, vertical: false)
+                        VStack(alignment: .leading, spacing: 4) { appLinks }
+                    }
+                    .font(.footnote.weight(.medium))
                 }
                 .padding(28)
                 .frame(maxWidth: 560, alignment: .leading)
@@ -92,6 +100,15 @@ private struct ConnectView: View {
             #if os(iOS)
             .toolbar(.hidden, for: .navigationBar)
             #endif
+        }
+    }
+
+    @ViewBuilder private var appLinks: some View {
+        Link(destination: AppPage.privacy.url) {
+            Text(L10n.text("app.privacy")).frame(minHeight: 44).contentShape(Rectangle())
+        }
+        Link(destination: AppPage.support.url) {
+            Text(L10n.text("app.support")).frame(minHeight: 44).contentShape(Rectangle())
         }
     }
 

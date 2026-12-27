@@ -1,5 +1,70 @@
 import Foundation
 
+/// Instance metadata and upload policy. Its URLs never replace the authenticated API origin.
+public struct InstanceMetadata: Decodable, Sendable {
+    public let instanceName: String
+    public let instanceDomain: String
+    public let instanceUrl: URL
+    public let instanceDescription: String
+    public let instanceIcon: URL?
+    public let instanceContactPerson: PersonReference?
+    public let instanceContactEmail: String?
+    public let instanceRulesUrl: URL?
+    public let instancePrivacyPolicyUrl: URL?
+    public let instanceUploadLimits: InstanceUploadLimits?
+
+    private enum CodingKeys: String, CodingKey {
+        case instanceContactPerson, instanceContactEmail, instanceRulesUrl, instancePrivacyPolicyUrl
+        case instanceName, instanceDomain, instanceUrl, instanceDescription, instanceIcon, instanceUploadLimits
+    }
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        instanceName = try values.decode(String.self, forKey: .instanceName)
+        instanceDomain = try values.decode(String.self, forKey: .instanceDomain)
+        instanceUrl = try values.decode(URL.self, forKey: .instanceUrl)
+        instanceDescription = try values.decode(String.self, forKey: .instanceDescription)
+        // Optional branding and contact data must never invalidate the upload policy.
+        func webLink(_ key: CodingKeys) -> URL? {
+            guard let url = try? values.decode(URL.self, forKey: key),
+                  var origin = URLComponents(url: url, resolvingAgainstBaseURL: false),
+                  origin.scheme != nil, origin.host != nil else { return nil }
+            origin.path = ""
+            origin.query = nil
+            origin.fragment = nil
+            guard let address = origin.string, (try? Instance(address)) != nil else { return nil }
+            return url
+        }
+        instanceIcon = webLink(.instanceIcon)
+        instanceRulesUrl = webLink(.instanceRulesUrl)
+        instancePrivacyPolicyUrl = webLink(.instancePrivacyPolicyUrl)
+        if let contact = try? values.decode(PersonReference.self, forKey: .instanceContactPerson),
+           !contact.isDeleted, UUID(uuidString: contact.id) != nil {
+            instanceContactPerson = contact
+        } else {
+            instanceContactPerson = nil
+        }
+        // Only a single plain recipient, never mailto headers or multiple addresses.
+        if let email = try? values.decode(String.self, forKey: .instanceContactEmail),
+           email.utf8.count <= 254,
+           let parts = email.wholeMatch(of: #/([a-zA-Z0-9_'+-]+(?:\.[a-zA-Z0-9_'+-]+)*)@([a-zA-Z0-9.-]+)/#),
+           parts.1.count <= 64,
+           parts.2.split(separator: ".", omittingEmptySubsequences: false).allSatisfy({
+               (1...63).contains($0.count) && $0.first != "-" && $0.last != "-"
+           }) {
+            instanceContactEmail = email
+        } else {
+            instanceContactEmail = nil
+        }
+        // Legacy/incomplete policy means no uploads; branding remains usable.
+        instanceUploadLimits = try? values.decode(InstanceUploadLimits.self, forKey: .instanceUploadLimits)
+    }
+
+    public var displayName: String? {
+        let name = instanceName.trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? nil : name
+    }
+}
+
 public struct Person: Decodable, Identifiable, Sendable {
     public var id: String { personId }
     public let personId: String

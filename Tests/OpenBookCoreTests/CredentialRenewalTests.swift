@@ -10,6 +10,20 @@ import Testing
                                token: JSONDecoder().decode(TokenResponse.self, from: JSONSerialization.data(withJSONObject: json)))
     }
 
+    @Test(arguments: [true, false]) func tokenBoundOperationRenewsEarlyOnlyWhenPossible(refreshable: Bool) async throws {
+        let renewal = CredentialRenewal()
+        let current = try credentials(refresh: refreshable)
+        let now = current.expiresAt.addingTimeInterval(-300)
+        var calls = 0
+        let result = try await renewal.authorized(current: current, now: now, minimumValidity: AccountDeletion.lifetime,
+            refresh: { _ in
+                calls += 1
+                return try credentials("renewed")
+            }, save: { _ in }, invalidate: { _ in Issue.record("Usable session invalidated") })
+        #expect(calls == (refreshable ? 1 : 0))
+        #expect(result.accessToken == (refreshable ? "renewed" : "old"))
+    }
+
     @Test func tokenEndpointReturnsOnlyControlledTerminalErrors() async throws {
         for (status, code, terminal) in [(400, "invalid_grant", true), (400, "invalid_client", true),
                                          (400, "unauthorized_client", true), (401, "unknown", true),
@@ -107,6 +121,26 @@ import Testing
         #expect(refreshTokens == (expired ? ["rotated-refresh"] : []))
         #expect(saved == (expired ? ["renewed", "renewed-again"] : ["renewed"]))
         #expect(result.accessToken == saved.last)
+    }
+
+    @Test func deletionChecksRemainingTimeAfterKeychainRecovery() async throws {
+        let renewal = CredentialRenewal()
+        let old = try credentials()
+        let rotated = try credentials("recovered", refreshToken: "rotated-refresh")
+        do {
+            _ = try await renewal.authorized(current: old, refresh: { _ in rotated },
+                save: { _ in throw OpenBookError.message("Storage unavailable") }, invalidate: { _ in })
+            Issue.record("Expected a storage failure")
+        } catch OpenBookError.message { }
+
+        var saved: [String] = []
+        let result = try await renewal.authorized(current: old, now: rotated.expiresAt.addingTimeInterval(-300),
+            minimumValidity: AccountDeletion.lifetime, refresh: { current in
+                #expect(current.refreshToken == "rotated-refresh")
+                return try credentials("fresh")
+            }, save: { saved.append($0.accessToken) }, invalidate: { _ in Issue.record("Unexpected logout") })
+        #expect(saved == ["recovered", "fresh"])
+        #expect(result.accessToken == "fresh")
     }
 
     @Test func concurrentCallersShareOneRefreshAndSave() async throws {

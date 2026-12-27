@@ -1,0 +1,12 @@
+{
+  "instanceName": "Example Social",
+  "instanceDomain": "social.example",
+  "instanceUrl": "https://social.example",
+  "instanceDescription": "",
+  "instanceUploadLimits": {
+    "maxAttachmentsPerPost": 4,
+    "maxAttachmentBytes": 8388608,
+    "maxVideoAttachmentBytes": null,
+    "maxRequestBytes": 67108864
+  }
+}

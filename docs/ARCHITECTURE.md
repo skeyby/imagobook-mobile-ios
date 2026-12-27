@@ -24,6 +24,14 @@ Le API usano una sessione effimera senza cookie/cache privata persistente e senz
 
 Se il login riceve `invalid_client` nello scambio token o in una callback con state valido, elimina solo il client ID pubblico dell'istanza rifiutata. Un nuovo tentativo esplicito registra nuovamente l'app; non ci sono retry automatici. Callback con state errato o errori duplicati non provocano questa invalidazione. L'inizio di un nuovo accesso azzera il precedente messaggio d'errore.
 
+## Impostazioni e cancellazione
+
+Le impostazioni usano la navigazione della finestra corrente, anche con ⌘, su Mac. Il profilo personale e il contatto dell’istanza aprono la stessa galleria dei profili del feed. I dati facoltativi dell’istanza sono validati prima di mostrare i collegamenti. Le pagine pubbliche dell’app usano la lingua risolta da `L10n` e sono indipendenti dall’istanza.
+
+`AppStore` condivide un solo `AccountDeletion` tra le finestre della sessione. Prima della richiesta del codice tenta il rinnovo anticipato se necessario e possibile. Il codice resta nello stato locale della vista. La conferma richiede la stessa origine, token, sessione e richiesta attiva. Un nuovo codice confermato sostituisce il precedente. Il timer tiene conto del margine di rinnovo del token. Le scritture non vengono ripetute automaticamente.
+
+Scollega istanza rimuove la sessione locale dopo conferma. Solo la cancellazione confermata dal server azzera anche la cache delle risposte e registra la pulizia del portachiavi come pendente finché riesce. Un avvio o accesso successivo ritenta la pulizia prima di leggere o salvare credenziali.
+
 ## Timeline, fotografie e video
 
 Le foto dei post e le immagini di anteprima dei video usano `FeedAppearance.mediaDynamicRange` impostato a `.high` anche nel feed. SwiftUI può utilizzare tutta la gamma disponibile per i contenuti HDR su schermi compatibili. Su iPhone e iPad, anche nel simulatore, le foto usano `UIImageReader` con `prefersHighDynamicRange` attivo per richiedere la variante HDR anche nei JPEG con mappa di guadagno. Il download usa una sessione separata senza credenziali né cookie. Su macOS resta `AsyncImage`. Home, profili, hashtag, dettaglio e commenti caricano le foto visibili da `mediaUrl`, inclusa la variante AVIF HDR quando disponibile. Le copertine degli avvisi mantengono la sfocatura e le stesse restrizioni di caricamento.
@@ -74,7 +82,7 @@ L'overlay avatar/nome è un pulsante che apre il profilo dell'autore originale i
 
 Lo stesso `PersonProfile` gestisce la sorgente `.currentAccount` per `GET /me`, leggendo il contenitore `myPerson`. `AppStore.account` conserva in memoria questi metadati e li azzera a ogni cambio sessione. Una generazione protegge sia i risultati sia la conclusione dei caricamenti: un task vecchio non può sostituire l'account nuovo o spegnerne l'indicatore di caricamento. Il menu mostra avatar e nome visualizzato; il collegamento apre `PhotoProfileView` con l'identificativo ottenuto da `/me`. Errori di questa lettura non bloccano la timeline e hanno un retry esplicito nel menu. Il comando Aggiorna rilegge anche l'account. Il componente `PersonAvatarView` è condiviso tra menu, overlay autore e testata del profilo.
 
-`AccountMenuView` usa un popover nativo ancorato al pulsante dell'account, anche su iPhone. Il contenuto SwiftUI permette di mostrare l'avatar reale nella voce del profilo. La larghezza si adatta al contenuto entro quella disponibile nella finestra; il nome resta su una riga, con troncamento solo oltre quel limite. `Person.displayName` condivide con la testata del profilo il fallback al nome utente per nomi vuoti o composti da soli spazi. La selezione di profilo, refresh o disconnessione chiude il popover; il retry dell'account lo mantiene aperto per mostrare il risultato.
+`AccountMenuView` usa un popover nativo ancorato al pulsante dell'account, anche su iPhone. Il contenuto SwiftUI permette di mostrare l'avatar reale nella voce del profilo. La larghezza si adatta al contenuto entro quella disponibile nella finestra; il nome resta su una riga, con troncamento solo oltre quel limite. `Person.displayName` condivide con la testata del profilo il fallback al nome utente per nomi vuoti o composti da soli spazi. La selezione di profilo, aggiornamento o impostazioni chiude il popover. Il retry dell'account lo mantiene aperto per mostrare il risultato.
 
 Il comando «Aggiorna» del menu account e il gesto di aggiornamento agiscono sulla schermata visibile. In Home ricaricano account e timeline personale, nei profili la testata, lo stato del follow quando applicabile e la galleria, negli hashtag il follow e lo stream del tag. Nel dettaglio ricaricano il post e i commenti consentiti dal content warning. Le altre liste conservano la propria paginazione.
 

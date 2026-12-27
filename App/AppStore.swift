@@ -9,6 +9,8 @@ final class AppStore: ObservableObject {
     @Published private(set) var isConnecting = false
     @Published private(set) var requiresReauthentication = false
     @Published var errorMessage: String?
+    let deletion: AccountDeletion
+    private static let cleanupPending = "deletedAccountKeychainCleanup"
     let api: APIClient
     let follows: PersonFollows
     let hashtagFollows: HashtagFollows
@@ -29,8 +31,14 @@ final class AppStore: ObservableObject {
         likes = PostReactions(.like, api: api)
         boosts = PostReactions(.boost, api: api)
         account = PersonProfile(source: .currentAccount, api: api)
-        do { credentials = try keychain.load() }
-        catch { errorMessage = error.localizedDescription }
+        deletion = AccountDeletion(api: api)
+        do {
+            if UserDefaults.standard.bool(forKey: Self.cleanupPending) {
+                try clearDeletedCredentials()
+            } else {
+                credentials = try keychain.load()
+            }
+        } catch { errorMessage = error.localizedDescription }
     }
 
     func connect(to input: String) async {
@@ -40,6 +48,7 @@ final class AppStore: ObservableObject {
         defer { isConnecting = false }
         var registrationKey: String?
         do {
+            if UserDefaults.standard.bool(forKey: Self.cleanupPending) { try clearDeletedCredentials() }
             let instance = try Instance(input)
             let key = "oauth.client.\(instance.origin.absoluteString)"
             registrationKey = key
@@ -60,15 +69,7 @@ final class AppStore: ObservableObject {
             ])
             let credentials = try Credentials(instance: instance, clientID: clientID, token: token)
             try keychain.save(credentials)
-            renewal.reset()
-            follows.reset()
-            hashtagFollows.reset()
-            likes.reset()
-            boosts.reset()
-            account.reset()
-            videos.reset()
-            requiresReauthentication = false
-            sessionGeneration += 1
+            resetSession()
             self.credentials = credentials
         } catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {
             // Closing the browser is a normal cancellation.
@@ -78,20 +79,50 @@ final class AppStore: ObservableObject {
         } catch { errorMessage = error.localizedDescription }
     }
 
+    private func resetSession() {
+        deletion.reset()
+        renewal.reset()
+        follows.reset()
+        hashtagFollows.reset()
+        likes.reset()
+        boosts.reset()
+        account.reset()
+        videos.reset()
+        requiresReauthentication = false
+        sessionGeneration += 1
+    }
+
     func disconnect() {
+        guard !deletion.busy else { return }
         do {
             try keychain.clear()
-            renewal.reset()
-            follows.reset()
-            hashtagFollows.reset()
-            likes.reset()
-            boosts.reset()
-            account.reset()
-            videos.reset()
-            requiresReauthentication = false
-            sessionGeneration += 1
+            resetSession()
             credentials = nil
         } catch { errorMessage = error.localizedDescription }
+    }
+
+    func confirmDeletion(code: String, challengeID: UUID, session: Int) async {
+        guard session == sessionGeneration, account.person != nil else { return }
+        let deleted = await deletion.confirm(code: code, challengeID: challengeID) {
+            try await self.authorizedCredentials()
+        }
+        guard deleted, session == sessionGeneration else { return }
+        // The server has already deleted the account even if local cleanup fails.
+        resetSession()
+        credentials = nil
+        UserDefaults.standard.set(true, forKey: Self.cleanupPending)
+        URLCache.shared.removeAllCachedResponses()
+        do {
+            try clearDeletedCredentials()
+            errorMessage = L10n.text("deletion.done")
+        } catch {
+            errorMessage = L10n.text("deletion.cleanup")
+        }
+    }
+
+    private func clearDeletedCredentials() throws {
+        try keychain.clear()
+        UserDefaults.standard.removeObject(forKey: Self.cleanupPending)
     }
 
     func loadPhotos(_ feed: PhotoFeed, reset: Bool) async {
@@ -113,8 +144,12 @@ final class AppStore: ObservableObject {
     }
 
     func authorizedCredentials() async throws -> Credentials {
+        try await authorizedCredentials(minimumValidity: 0)
+    }
+
+    func authorizedCredentials(minimumValidity: TimeInterval) async throws -> Credentials {
         guard let current = credentials else { throw OpenBookError.message(L10n.text("auth.connectFirst")) }
-        return try await renewal.authorized(current: current, refresh: { current in
+        return try await renewal.authorized(current: current, minimumValidity: minimumValidity, refresh: { current in
             guard let refreshToken = current.refreshToken else { throw OAuthTokenError.reauthenticationRequired }
             let token = try await self.api.token(instance: current.instance, fields: [
                 "grant_type": "refresh_token", "client_id": current.clientID, "refresh_token": refreshToken
@@ -123,8 +158,10 @@ final class AppStore: ObservableObject {
                                    previousRefreshToken: current.refreshToken)
         }, save: { renewed in
             try self.keychain.save(renewed)
+            if current.accessToken != renewed.accessToken { self.deletion.credentialsChanged() }
             self.credentials = renewed
         }, invalidate: { reason in
+            self.deletion.credentialsChanged()
             self.requiresReauthentication = true
             try self.keychain.clear()
             if case .invalidClient = reason {

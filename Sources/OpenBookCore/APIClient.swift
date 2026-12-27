@@ -164,12 +164,45 @@ public struct APIClient: Sendable {
         return follow.followStatus
     }
 
-    public func uploadLimits(credentials: Credentials) async throws -> InstanceUploadLimits {
-        struct Metadata: Decodable { let instanceUploadLimits: InstanceUploadLimits? }
+    func requestDeletionCode(credentials: Credentials) async throws {
+        var request = URLRequest(url: credentials.instance.url("/rest/v1/me/delete/code"))
+        request.setValue("Bearer \(credentials.accessToken)", forHTTPHeaderField: "Authorization")
+        request.httpMethod = "POST"
+        try await deletionResponse(request)
+    }
+
+    func deleteAccount(code: String, credentials: Credentials) async throws {
+        guard AccountDeletion.valid(code) else { throw DeletionFailure.invalidCode }
+        var request = URLRequest(url: credentials.instance.url("/rest/v1/me/delete"))
+        request.setValue("Bearer \(credentials.accessToken)", forHTTPHeaderField: "Authorization")
+        request.httpMethod = "POST"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(["confirmationCode": code])
+        try await deletionResponse(request)
+    }
+
+    private func deletionResponse(_ request: URLRequest) async throws {
+        let (_, reply) = try await response(request, accountDeletion: true)
+        guard reply.statusCode == 204 else { throw DeletionFailure.unconfirmed }
+    }
+
+    public func instanceMetadata(credentials: Credentials) async throws -> InstanceMetadata {
+        try await readInstance(credentials: credentials)
+    }
+
+    private func readInstance<T: Decodable>(credentials: Credentials) async throws -> T {
         var request = URLRequest(url: credentials.instance.url("/rest/v1/instance"))
         request.setValue("Bearer \(credentials.accessToken)", forHTTPHeaderField: "Authorization")
-        let (metadata, reply): (Metadata, HTTPURLResponse) = try await decode(request)
-        guard reply.statusCode == 200, let limits = metadata.instanceUploadLimits else {
+        let (metadata, reply): (T, HTTPURLResponse) = try await decode(request)
+        guard reply.statusCode == 200 else { throw OpenBookError.message(L10n.text("server.invalid")) }
+        return metadata
+    }
+
+    public func uploadLimits(credentials: Credentials) async throws -> InstanceUploadLimits {
+        struct Metadata: Decodable { let instanceUploadLimits: InstanceUploadLimits? }
+        // A legacy instance may supply upload limits without any branding.
+        let metadata: Metadata = try await readInstance(credentials: credentials)
+        guard let limits = metadata.instanceUploadLimits else {
             throw OpenBookError.message(L10n.text("attachments.noLimits"))
         }
         return limits
@@ -393,7 +426,8 @@ public struct APIClient: Sendable {
     }
 
     private func response(_ input: URLRequest, tokenExchange: Bool = false, uploadFile: URL? = nil,
-                          uploadDelegate: NoRedirects? = nil, publishingLocation: Bool = false) async throws -> (Data, HTTPURLResponse) {
+                          uploadDelegate: NoRedirects? = nil, publishingLocation: Bool = false,
+                          accountDeletion: Bool = false) async throws -> (Data, HTTPURLResponse) {
         var request = input
         request.setValue(L10n.language, forHTTPHeaderField: "Accept-Language")
         request.setValue("application/json, application/problem+json", forHTTPHeaderField: "Accept")
@@ -407,6 +441,19 @@ public struct APIClient: Sendable {
             let problem = try? JSONDecoder().decode(Problem.self, from: data)
             struct Validation: Decodable { let errors: [String: [String]] }
             struct Failure: Decodable { let code: String }
+            if accountDeletion {
+                // Never display a response that might echo the submitted code.
+                switch response.statusCode {
+                case 401: throw DeletionFailure.unauthorized
+                case 403: throw DeletionFailure.forbidden
+                case 404, 405, 501: throw DeletionFailure.unavailable
+                case 409: throw DeletionFailure.conflict
+                case 422 where (try? JSONDecoder().decode(Validation.self, from: data))?.errors["account"] != nil: throw DeletionFailure.administrator
+                case 422: throw DeletionFailure.invalidCode
+                case 429: throw DeletionFailure.limited
+                default: throw DeletionFailure.unconfirmed
+                }
+            }
             if publishingLocation, response.statusCode == 422,
                let fields = (try? JSONDecoder().decode(Validation.self, from: data))?.errors.keys, !fields.isEmpty,
                fields.allSatisfy({ $0 == "postAttributes" || $0 == "postAttributes.postLocation" || $0.hasPrefix("postAttributes.postLocation.") }) {

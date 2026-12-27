@@ -35,6 +35,9 @@ if args.record:
         'comment': spec['components']['schemas']['Comment']['example'],
         'comments-page': spec['paths']['/posts/{postId}/comments']['get']['responses']['200']['content']['application/json']['example']
     }
+    instance_examples = spec['paths']['/instance']['get']['responses']['200']['content']['application/json']['examples']
+    for name in ('configured', 'withoutIcon'):
+        examples[f'instance-{name}'] = instance_examples[name]['value']
     follow = spec['paths']['/hashtags/{tag}/follow']['get']['responses']['200']['content']['application/json']['examples']
     for state in ('none', 'accepted'):
         examples[f'hashtag-follow-{state}'] = follow[state]['value']

@@ -62,6 +62,10 @@ Documento di lavoro del 15 dicembre 2026. Le proposte generali restano da discut
 
 ## Estensione concordata: account nel menu
 
+- Dopo Aggiorna, Impostazioni riprende la pagina di OpenBook Mobile. Scollega istanza è disponibile solo nelle impostazioni e richiede conferma.
+- La cancellazione definitiva dell’account OpenBook è separata dalla disconnessione locale. Richiede un codice via email e una conferma finale.
+- Privacy e assistenza di ImagoBook sono raggiungibili anche dal login. Prima della release vanno pubblicate le pagine nelle tre lingue su apps.brancatelli.it, sotto `/imagobook/`, `/it/imagobook/` e `/fi/imagobook/`.
+
 - In alto a destra, avatar dell'utente autenticato al posto dell'icona generica; l'icona rimane come fallback se la foto non è disponibile.
 - Nel menu, prima di Aggiorna, avatar e nome visualizzato selezionabili per aprire il proprio profilo. Il nome utente è solo il fallback se manca un nome visualizzato. Schermata, galleria e interazioni sono le stesse dei profili altrui.
 - Il menu è un popover ancorato all'avatar, dimensionato sul contenuto entro la larghezza disponibile. Il nome rimane su una riga; nomi che superano lo spazio dello schermo vengono abbreviati con i puntini.

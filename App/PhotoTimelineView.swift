@@ -2,7 +2,7 @@ import OpenBookCore
 import Observation
 import SwiftUI
 
-private struct PostDestination: Hashable {
+struct PostDestination: Hashable {
     let id = UUID()
     let source: Post
     let selection: Int
@@ -12,7 +12,8 @@ private struct PostDestination: Hashable {
     func hash(into hasher: inout Hasher) { hasher.combine(id) }
 }
 
-private enum ImagoRoute: Hashable {
+enum ImagoRoute: Hashable {
+    case settings, deleteAccount
     case profile(String)
     case mention(PostMention)
     case hashtag(PostHashtag)
@@ -100,11 +101,15 @@ struct PhotoTimelineView: View {
                         .toolbar {
                             ToolbarItem(placement: .navigation) {
                                 BackButton { goBack(from: route) }
+                                    .disabled(route == .deleteAccount && store.deletion.busy)
                             }
                             .flatBackground()
                         }
                 }
         }
+        #if os(macOS)
+        .focusedSceneValue(\.openSettingsAction, path.last == .settings || path.last == .deleteAccount || composing ? nil : openSettings)
+        #endif
         .photoZoomHost()
         .alert(L10n.text("comment.discard"), isPresented: Binding(
             get: { discardPost != nil }, set: { if !$0 { discardPost = nil } }
@@ -132,6 +137,10 @@ struct PhotoTimelineView: View {
     @ViewBuilder
     private func destination(for route: ImagoRoute) -> some View {
         switch route {
+        case .settings:
+            SettingsView(instanceHost: instanceHost)
+        case .deleteAccount:
+            AccountDeletionView()
         case .profile(let personID):
             PhotoProfileView(personID: personID, api: store.api, account: account, onOpenPost: openPost)
                 .id(personID)
@@ -165,6 +174,7 @@ struct PhotoTimelineView: View {
 
     private func goBack(from route: ImagoRoute) {
         guard path.last == route else { return }
+        if route == .deleteAccount && store.deletion.busy { return }
         if case .post(let post) = route {
             guard !post.composer.isSending else { return }
             if post.composer.hasDraft {
@@ -176,7 +186,12 @@ struct PhotoTimelineView: View {
     }
 
     private var account: AccountNavigation {
-        AccountNavigation(instanceHost: instanceHost, availableWidth: availableWidth, openProfile: openProfile(id:))
+        AccountNavigation(instanceHost: instanceHost, availableWidth: availableWidth, openProfile: openProfile(id:), openSettings: openSettings)
+    }
+
+    private func openSettings() {
+        guard path.last != .settings, path.last != .deleteAccount else { return }
+        path.append(.settings)
     }
 
     private func refreshHome() async {
@@ -246,6 +261,7 @@ struct AccountNavigation {
     let instanceHost: String
     let availableWidth: CGFloat
     let openProfile: (String) -> Void
+    let openSettings: () -> Void
 
     func openAuthor(_ person: PersonReference) {
         guard !person.isDeleted else { return }
@@ -300,9 +316,9 @@ private struct AccountButton: View {
                             }, onRefresh: {
                                 showsAccount = false
                                 refreshSession = store.sessionRevision
-                            }, onDisconnect: {
+                            }, onSettings: {
                                 showsAccount = false
-                                store.disconnect()
+                                account.openSettings()
                             })
                 .presentationCompactAdaptation(.popover)
         }
