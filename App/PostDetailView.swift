@@ -57,7 +57,6 @@ struct PostDetailView: View {
                         if let error = store.boosts.errors[post.id] {
                             Text(error).font(.callout).foregroundStyle(.red).padding(.horizontal, 16)
                         }
-                        PostMetadata(post: post)
                         if let original = post.quotedPost, !store.blocks.hides(original) {
                             Button { openQuote(original) } label: {
                                 QuoteCard(preview: original.quotePreview)
@@ -220,7 +219,11 @@ struct PostDetailView: View {
         let revision = store.likes.revision
         let boostRevision = store.boosts.revision
         let alreadyLoaded = detail.post != nil
-        if let fresh = await detail.load(credentials: store.authorizedCredentials), session == store.sessionRevision {
+        guard !detail.isLoading else { return }
+        let result = await detail.load(credentials: store.authorizedCredentials)
+        guard session == store.sessionRevision else { return }
+        if result != nil || detail.isUnavailable { store.photoFeeds.reconcile(detail) }
+        if let fresh = result {
             store.likes.ingest([fresh], ifRevision: revision)
             store.boosts.ingest([fresh], ifRevision: boostRevision)
             if alreadyLoaded && contentVisible { await loadComments(reset: true) }
@@ -234,10 +237,55 @@ struct PostDetailView: View {
     }
 }
 
-private struct PostMetadata: View {
+struct PostMetadata: View {
     let post: Post
+    let selectedIndex: Int
+
+    private var exif: MediaExif? {
+        let media = post.visualMedia
+        guard !media.isEmpty else { return nil }
+        let current = media[min(selectedIndex, media.count - 1)]
+        return current.isImage ? current.mediaExif : nil
+    }
 
     var body: some View {
+        Group {
+            if let exif, !exif.isEmpty {
+                let lines = [exif.lens, exif.settings, exif.additional].compactMap { $0 }
+                let besidePost = exif.camera == nil ? 2 : 1
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(alignment: .top, spacing: 12) {
+                        VStack(alignment: .leading, spacing: 5) {
+                            if let camera = exif.camera {
+                                HStack(spacing: 5) {
+                                    Image(systemName: "camera").accessibilityHidden(true)
+                                    Text(verbatim: camera).fontWeight(.semibold)
+                                }
+                            }
+                            ForEach(lines.indices.prefix(besidePost), id: \.self) { index in
+                                Text(verbatim: lines[index])
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        postInfo
+                    }
+                    // Longer settings below the two columns can use the full width.
+                    ForEach(lines.indices.dropFirst(besidePost), id: \.self) { index in
+                        Text(verbatim: lines[index])
+                    }
+                }
+            } else {
+                postInfo.frame(maxWidth: .infinity, alignment: .trailing)
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(.primary)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 8)
+        .accessibilityIdentifier("post-metadata")
+    }
+
+    private var postInfo: some View {
         VStack(alignment: .trailing, spacing: 5) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) { publication }
@@ -247,13 +295,7 @@ private struct PostMetadata: View {
                 metadataRow("mappin") { Text(location) }
             }
         }
-        .font(.caption)
-        .foregroundStyle(.primary)
         .multilineTextAlignment(.trailing)
-        .frame(maxWidth: .infinity, alignment: .trailing)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
-        .accessibilityIdentifier("post-metadata")
     }
 
     @ViewBuilder private var publication: some View {

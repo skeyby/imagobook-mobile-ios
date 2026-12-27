@@ -5,6 +5,7 @@ import Observation
 public final class PostDetail {
     public let postID: String
     public private(set) var post: Post?
+    public private(set) var isUnavailable = false
     public private(set) var isLoading = false
     public private(set) var errorMessage: String?
     @ObservationIgnored private let api: APIClient
@@ -17,12 +18,14 @@ public final class PostDetail {
 
     public func reset() {
         generation += 1
+        isUnavailable = false
         post = nil; isLoading = false; errorMessage = nil
     }
 
     @discardableResult
     public func load(credentials: () async throws -> Credentials) async -> Post? {
         guard !isLoading else { return nil }
+        isUnavailable = false
         isLoading = true; errorMessage = nil
         let generation = generation
         defer { if generation == self.generation { isLoading = false } }
@@ -39,7 +42,10 @@ public final class PostDetail {
         catch let error as URLError where error.code == .cancelled { }
         catch {
             guard generation == self.generation else { return nil }
-            if case OpenBookError.http(let code, _) = error, [401, 403, 404].contains(code) { post = nil }
+            if case OpenBookError.http(let code, _) = error, [401, 403, 404].contains(code) {
+                post = nil
+                isUnavailable = true
+            }
             errorMessage = error.localizedDescription
         }
         return nil

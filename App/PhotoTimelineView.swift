@@ -135,8 +135,13 @@ struct PhotoTimelineView: View {
     }
 
     private var composer: some View {
-        PhotoComposerView(session: store.sessionRevision) {
-            Task { await store.loadPhotos(feed, reset: true) }
+        let session = store.sessionRevision
+        return PhotoComposerView(session: session) {
+            Task {
+                await feed.waitUntilIdle()
+                guard session == store.sessionRevision, !Task.isCancelled else { return }
+                await store.loadPhotos(feed, reset: true)
+            }
         }
         .onAppear { store.videos.suspendForComposer() }
         .onDisappear { store.videos.resumeAfterComposer() }

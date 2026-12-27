@@ -67,6 +67,22 @@ public enum PhotoFeedSource: Hashable, Sendable {
     }
 }
 
+/// Only live feeds of the signed-in session receive detail changes.
+@MainActor
+public final class PhotoFeeds {
+    private let feeds = NSHashTable<PhotoFeed>.weakObjects()
+    public init() {}
+    public func register(_ feed: PhotoFeed) { feeds.add(feed) }
+    public func reset() { feeds.removeAllObjects() }
+
+    public func reconcile(_ detail: PostDetail) {
+        guard detail.post != nil || detail.isUnavailable else { return }
+        for feed in feeds.allObjects {
+            feed.reconcile(id: detail.postID, post: detail.post)
+        }
+    }
+}
+
 /// Server pages stay intact; only their presentation is filtered.
 @MainActor @Observable
 public final class PhotoFeed {
@@ -78,6 +94,22 @@ public final class PhotoFeed {
     public var posts: [Post] { timeline.posts.filter { !$0.visualMedia.isEmpty } }
     @ObservationIgnored private let api: APIClient
 
+    @ObservationIgnored private var retryFromStart = false
+    @ObservationIgnored private var detailChanges: [String: Post?] = [:]
+    @ObservationIgnored private var idleWaiters: [CheckedContinuation<Void, Never>] = []
+
+    fileprivate func reconcile(id: String, post: Post?) {
+        timeline.reconcile(id: id, detail: post)
+        // Reapply even removals to the snapshot captured before the request.
+        if isLoading { detailChanges.updateValue(post, forKey: id.lowercased()) }
+    }
+
+    public func waitUntilIdle() async {
+        while isLoading && !Task.isCancelled {
+            await withCheckedContinuation { idleWaiters.append($0) }
+        }
+    }
+
     public init(source: PhotoFeedSource = .timeline, api: APIClient = APIClient()) {
         self.source = source
         self.api = api
@@ -88,7 +120,13 @@ public final class PhotoFeed {
         guard !isLoading, reset || (timeline.hasNext && !needsRestart && errorMessage == nil) else { return nil }
         isLoading = true
         errorMessage = nil
-        defer { isLoading = false }
+        defer {
+            for (id, post) in detailChanges { timeline.reconcile(id: id, detail: post) }
+            detailChanges.removeAll()
+            isLoading = false
+            for waiter in idleWaiters { waiter.resume() }
+            idleWaiters.removeAll()
+        }
         var updated = reset ? PostTimeline() : timeline
         var fetched: [Post] = []
         do {
@@ -105,10 +143,16 @@ public final class PhotoFeed {
             } while updated.hasNext
             timeline = updated
             needsRestart = false
+            retryFromStart = false
+            // The detail already supplied the newer reaction state to the shared stores.
+            if !detailChanges.isEmpty {
+                fetched.removeAll { detailChanges.keys.contains($0.id.lowercased()) }
+            }
             return fetched
         } catch is CancellationError { }
         catch let error as URLError where error.code == .cancelled { }
         catch {
+            retryFromStart = reset
             // Preserve progress through non-visual pages so Retry resumes at the failed page.
             if !reset { timeline = updated }
             if case OpenBookError.http(let status, _) = error {
@@ -129,7 +173,7 @@ public final class PhotoFeed {
     @discardableResult
     public func retry(credentials: () async throws -> Credentials) async -> [Post]? {
         guard !isLoading else { return nil }
-        let restart = needsRestart || !timeline.hasLoaded
+        let restart = retryFromStart || needsRestart || !timeline.hasLoaded
         errorMessage = nil
         return await load(reset: restart, credentials: credentials)
     }

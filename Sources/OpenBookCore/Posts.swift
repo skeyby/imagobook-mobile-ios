@@ -12,8 +12,8 @@ public struct Post: Decodable, Identifiable, Sendable {
     public let postLanguage: String?
     public let postVisibility: String
     public let postPublishedAt: String
-    public let postTimelineAt: String?
-    public let postAnnounce: Announce?
+    public fileprivate(set) var postTimelineAt: String?
+    public fileprivate(set) var postAnnounce: Announce?
     public let postEditedAt: String?
     public let postSourceUri: String?
     public let postGenerator: Generator?
@@ -124,6 +124,58 @@ public struct Media: Decodable, Identifiable, Equatable, Sendable {
     public let mediaWidth: Int?
     public let mediaHeight: Int?
     public let mediaAltText: String?
+    public let mediaExif: MediaExif?
+}
+
+/// Publisher-supplied display strings. Ignore malformed optional fields independently.
+public struct MediaExif: Decodable, Equatable, Sendable {
+    public let camera: String?
+    public let lens: String?
+    public let settings: String?
+    public let additional: String?
+    public var isEmpty: Bool { camera == nil && lens == nil && settings == nil && additional == nil }
+
+    private enum Field: String, CodingKey {
+        case make, model, lensMake, lensModel, focalLength, focalLengthIn35mmFilm
+        case fNumber, exposureTime, iso, exposureBiasValue, flash
+    }
+
+    public init(from decoder: Decoder) throws {
+        let fields = try? decoder.container(keyedBy: Field.self)
+        func value(_ key: Field) -> String? {
+            guard let raw = try? fields?.decode(String.self, forKey: key) else { return nil }
+            let text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard (1...128).contains(text.unicodeScalars.count),
+                  text.rangeOfCharacter(from: .controlCharacters) == nil else { return nil }
+            return text
+        }
+        func equipment(_ make: String?, _ model: String?) -> String? {
+            guard let make else { return model }
+            guard let model else { return make }
+            return model.lowercased().hasPrefix(make.lowercased()) ? model : "\(make) \(model)"
+        }
+        func withUnit(_ key: Field, _ unit: String) -> String? {
+            guard let text = value(key) else { return nil }
+            let fraction = key == .exposureTime && text.wholeMatch(of: /[0-9]+\/[0-9]+/) != nil
+            return Double(text) != nil || fraction ? "\(text) \(unit)" : text
+        }
+        func joined(_ values: String?...) -> String? {
+            let text = values.compactMap { $0 }.joined(separator: " · ")
+            return text.isEmpty ? nil : text
+        }
+
+        camera = equipment(value(.make), value(.model))
+        lens = equipment(value(.lensMake), value(.lensModel))
+        let aperture = value(.fNumber).map { Double($0) == nil ? $0 : "f/\($0)" }
+        let iso = value(.iso).map { $0.uppercased().hasPrefix("ISO") ? $0 : "ISO \($0)" }
+        settings = joined(withUnit(.focalLength, "mm"), aperture, withUnit(.exposureTime, "s"), iso)
+        let equivalent = withUnit(.focalLengthIn35mmFilm, "mm").map { L10n.text("exif.equivalent", $0) }
+        let flash = value(.flash).map { text in
+            guard let bits = UInt(text) else { return L10n.text("exif.flash", text) }
+            return bits & 1 == 1 ? L10n.text("exif.fired") : L10n.text("exif.notFired")
+        }
+        additional = joined(equivalent, withUnit(.exposureBiasValue, "EV"), flash)
+    }
 }
 
 public struct Location: Decodable, Sendable {
@@ -186,6 +238,18 @@ public struct PostTimeline: Sendable {
             nextPage = next
         } else { nextPage = nil }
         hasLoaded = true
+    }
+
+    mutating func reconcile(id: String, detail: Post?) {
+        guard let index = posts.firstIndex(where: { $0.id.lowercased() == id.lowercased() }) else { return }
+        guard var fresh = detail else {
+            posts.remove(at: index)
+            return
+        }
+        // The canonical detail has no information about this feed's boost or position.
+        fresh.postTimelineAt = posts[index].postTimelineAt
+        fresh.postAnnounce = posts[index].postAnnounce
+        posts[index] = fresh
     }
 
     public mutating func clear() { self = PostTimeline() }

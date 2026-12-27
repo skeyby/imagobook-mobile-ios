@@ -4,6 +4,7 @@ import SwiftUI
 import AppKit
 #elseif os(iOS)
 import UIKit
+import ImageIO
 #endif
 
 struct PhotoCarouselView: View {
@@ -133,7 +134,8 @@ struct PhotoCarouselView: View {
         }
         .task(id: pendingPage) {
             guard let request = pendingPage else { return }
-            let phase = await loadPostImage(request.url)
+            guard photos.indices.contains(request.index) else { return }
+            let phase = await loadPostImage(request.url, preview: photos[request.index].imagePreviewURL)
             guard !Task.isCancelled, pendingPage == request else { return }
             preparedPage = (request.url, phase)
             selectedPageIndex = request.index
@@ -450,6 +452,7 @@ struct MacPhotoPager<Page: View>: NSViewControllerRepresentable {
 #if os(iOS)
 struct PostImage<Content: View>: View {
     let url: URL
+    var preview: URL? = nil
     @ViewBuilder let content: (AsyncImagePhase) -> Content
     @State private var phase: AsyncImagePhase = .empty
 
@@ -457,7 +460,7 @@ struct PostImage<Content: View>: View {
         content(phase)
             .task {
                 guard case .empty = phase else { return }
-                let result = await loadPostImage(url)
+                let result = await loadPostImage(url, preview: preview)
                 if !Task.isCancelled { phase = result }
             }
             .onDisappear {
@@ -466,14 +469,33 @@ struct PostImage<Content: View>: View {
     }
 }
 
-private func loadPostImage(_ url: URL) async -> AsyncImagePhase {
+private func loadPostImage(_ url: URL, preview: URL?) async -> AsyncImagePhase {
     do {
-        let (data, response) = try await photoSession.data(from: url)
+        // Spool to disk so even responses without Content-Length cannot exhaust RAM.
+        let (file, response) = try await photoSession.download(from: url)
+        defer { try? FileManager.default.removeItem(at: file) }
         try Task.checkCancellation()
         guard let http = response as? HTTPURLResponse, (200...299).contains(http.statusCode) else {
             throw URLError(.badServerResponse)
         }
+        guard let bytes = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+              bytes > 0, bytes <= 64 * 1024 * 1024 else {
+            if let preview, preview != url { return await loadPostImage(preview, preview: nil) }
+            throw URLError(.dataLengthExceedsMaximum)
+        }
+        let data = try Data(contentsOf: file, options: .mappedIfSafe)
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let info = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = info[kCGImagePropertyPixelWidth] as? CGFloat, width > 0,
+              let height = info[kCGImagePropertyPixelHeight] as? CGFloat, height > 0 else {
+            throw URLError(.cannotDecodeContentData)
+        }
         var configuration = UIImageReader.Configuration()
+        let scale = sqrt(64_000_000 / (width * height))
+        if scale < 1 {
+            configuration.preferredThumbnailSize = CGSize(width: max(1, floor(width * scale)),
+                                                          height: max(1, floor(height * scale)))
+        }
         configuration.prefersHighDynamicRange = true
         let reader = UIImageReader(configuration: configuration)
         guard let image = await reader.image(data: data) else {
@@ -516,7 +538,11 @@ private struct RemotePhotoView: View {
                     if let prepared, retry == 0 {
                         display(prepared)
                     } else {
+                        #if os(iOS)
+                        PostImage(url: url, preview: photo.imagePreviewURL) { phase in display(phase) }
+                        #else
                         PostImage(url: url) { phase in display(phase) }
+                        #endif
                     }
                 }
                 .id(url)

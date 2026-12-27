@@ -15,6 +15,7 @@ final class AppStore: ObservableObject {
     let blocks: PersonBlocks
     let follows: PersonFollows
     let hashtagFollows: HashtagFollows
+    let photoFeeds = PhotoFeeds()
     let likes: PostReactions
     let boosts: PostReactions
     let account: PersonProfile
@@ -89,6 +90,7 @@ final class AppStore: ObservableObject {
         blocks.reset()
         follows.reset()
         hashtagFollows.reset()
+        photoFeeds.reset()
         likes.reset()
         boosts.reset()
         account.reset()
@@ -131,6 +133,7 @@ final class AppStore: ObservableObject {
     }
 
     func loadPhotos(_ feed: PhotoFeed, reset: Bool) async {
+        photoFeeds.register(feed)
         let revision = likes.revision
         let boostRevision = boosts.revision
         if let posts = await feed.load(reset: reset, credentials: authorizedCredentials) {

@@ -236,6 +236,7 @@ struct PostContentView: View {
                         .accessibilityIdentifier("post-full-text")
                 }
                 if presentation == .detail {
+                    PostMetadata(post: post, selectedIndex: selectedPageIndex)
                     ForEach((post.postAttachments ?? []).filter { !$0.isImage && !$0.isVideo }) { media in
                         if let url = media.publicURL {
                             Link(destination: url) { Label(media.mediaAltText ?? L10n.text("attachment.open"), systemImage: "paperclip") }

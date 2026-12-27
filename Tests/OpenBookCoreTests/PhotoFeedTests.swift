@@ -35,6 +35,22 @@ private final class TimelineProtocol: URLProtocol, @unchecked Sendable {
         #expect(request.value(forHTTPHeaderField: "Accept-Language") == L10n.bundle.preferredLocalizations.first)
         do {
             let scenario = request.value(forHTTPHeaderField: "X-Scenario") ?? "photos"
+            if scenario == "detail" {
+                var post = try postObject(1, images: true)
+                post["postCW"] = true
+                post.removeValue(forKey: "postAnnounce")
+                post.removeValue(forKey: "postTimelineAt")
+                let data = try JSONSerialization.data(withJSONObject: post)
+                client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
+                client?.urlProtocol(self, didLoad: data)
+                client?.urlProtocolDidFinishLoading(self)
+                return
+            }
+            if let status = Int(scenario) {
+                client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: nil, headerFields: nil)!, cacheStoragePolicy: .notAllowed)
+                client?.urlProtocolDidFinishLoading(self)
+                return
+            }
             let query = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)!.queryItems ?? []
             let value: (String) -> String? = { name in query.first { $0.name == name }?.value }
             guard request.url?.path == "/rest/v1/posts", request.url?.host == "example.org",
@@ -261,5 +277,127 @@ private final class TimelineProtocol: URLProtocol, @unchecked Sendable {
         #expect(!feed.timeline.hasLoaded)
         #expect(feed.posts.isEmpty)
         #expect(feed.errorMessage == nil)
+    }
+
+    @Test func detailWarningSurvivesOlderPageAndPreservesBoost() async throws {
+        let auth = try credentials()
+        let feed = PhotoFeed(api: api())
+        let feeds = PhotoFeeds()
+        feeds.register(feed)
+        await feed.load(reset: true) { auth }
+        let first = try #require(feed.posts.first)
+        let detail = PostDetail(postID: first.id, api: api("detail"))
+        await feed.load(reset: false) {
+            await detail.load { auth }
+            feeds.reconcile(detail)
+            return auth
+        }
+        #expect(feed.posts.count == 2)
+        #expect(feed.posts.first?.postCW == true)
+        #expect(feed.posts.first?.postAnnounce?.announceAuthor.id == first.postAnnounce?.announceAuthor.id)
+        #expect(feed.posts.first?.postTimelineAt == first.postTimelineAt)
+    }
+
+    @Test(arguments: [403, 404, 503])
+    func unavailableDetailOnlyRemovesInaccessibleRows(status: Int) async throws {
+        let auth = try credentials()
+        let feed = PhotoFeed(api: api())
+        let feeds = PhotoFeeds()
+        feeds.register(feed)
+        await feed.load(reset: true) { auth }
+        let post = try #require(feed.posts.first)
+        let detail = PostDetail(postID: post.id, api: api(String(status)))
+        await detail.load { auth }
+        feeds.reconcile(detail)
+        #expect(feed.posts.isEmpty == (status != 503))
+        #expect(feed.timeline.hasNext)
+    }
+
+    @Test(arguments: ["detail", "404"])
+    func olderRefreshCannotReintroduceReconciledReactions(scenario: String) async throws {
+        let auth = try credentials()
+        let feed = PhotoFeed(api: api())
+        let feeds = PhotoFeeds()
+        feeds.register(feed)
+        await feed.load(reset: true) { auth }
+        let first = try #require(feed.posts.first)
+        let detail = PostDetail(postID: first.id, api: api(scenario))
+        let reactions = await feed.load(reset: true) {
+            await detail.load { auth }
+            feeds.reconcile(detail)
+            return auth
+        }
+        #expect(reactions?.isEmpty == true)
+        if scenario == "404" {
+            #expect(feed.posts.isEmpty)
+        } else {
+            #expect(feed.posts.first?.postCW == true)
+        }
+    }
+
+    @Test func retryAfterFailedRefreshStartsFromFirstPage() async throws {
+        let auth = try credentials()
+        let feed = PhotoFeed(api: api())
+        await feed.load(reset: true) { auth }
+        await feed.load(reset: false) { auth }
+        #expect(!feed.timeline.hasNext)
+        await feed.load(reset: true) { throw URLError(.timedOut) }
+        #expect(feed.errorMessage != nil)
+        #expect(feed.posts.count == 2)
+        await feed.retry { auth }
+        #expect(feed.errorMessage == nil)
+        #expect(feed.posts.count == 1)
+        #expect(feed.timeline.hasNext)
+    }
+
+    @Test func publicationRefreshWaitsForPagination() async throws {
+        let auth = try credentials()
+        let feed = PhotoFeed(api: api())
+        await feed.load(reset: true) { auth }
+        var refresh: Task<Void, Never>?
+        await feed.load(reset: false) {
+            refresh = Task {
+                await feed.waitUntilIdle()
+                #expect(feed.posts.count == 2)
+                await feed.load(reset: true) { auth }
+            }
+            await Task.yield()
+            return auth
+        }
+        await refresh?.value
+        #expect(feed.posts.count == 1)
+        #expect(feed.timeline.hasNext)
+    }
+
+    @Test func photoMetadataPreservesUnitsAndAvoidsRepeatedBrands() throws {
+        let json = """
+        {"make":"Nikon","model":"NIKON Z8","lensMake":"Nikon","lensModel":"Z 50mm",
+         "focalLength":"50 mm","fNumber":"2.8","exposureTime":"1/250","iso":"ISO 400",
+         "focalLengthIn35mmFilm":"50","exposureBiasValue":"-1","flash":"9"}
+        """
+        let exif = try JSONDecoder().decode(MediaExif.self, from: Data(json.utf8))
+        #expect(exif.camera == "NIKON Z8")
+        #expect(exif.lens == "Nikon Z 50mm")
+        #expect(exif.settings == "50 mm · f/2.8 · 1/250 s · ISO 400")
+        #expect(exif.additional == [L10n.text("exif.equivalent", "50 mm"), "-1 EV", L10n.text("exif.fired")].joined(separator: " · "))
+    }
+
+    @Test func partialAndMalformedExifDoNotBreakTheCarousel() throws {
+        var object = try postObject(1, images: true)
+        let image = try #require((object["postAttachments"] as? [[String: Any]])?.first)
+        var partial = image
+        partial["mediaExif"] = ["make": "  ", "model": 42, "fNumber": "f/4", "iso": "200",
+                                "exposureTime": "1/60 s", "flash": "16"] as [String: Any]
+        var invalid = image
+        invalid["mediaExif"] = "invalid"
+        object["postAttachments"] = [image, partial, invalid]
+        let post = try JSONDecoder().decode(Post.self, from: JSONSerialization.data(withJSONObject: object))
+        let photos = post.visualMedia
+        try #require(photos.count == 3)
+        #expect(photos[0].mediaExif == nil)
+        #expect(photos[1].mediaExif?.camera == nil)
+        #expect(photos[1].mediaExif?.settings == "f/4 · 1/60 s · ISO 200")
+        #expect(photos[1].mediaExif?.additional == L10n.text("exif.notFired"))
+        #expect(photos[2].mediaExif?.isEmpty == true)
     }
 }
