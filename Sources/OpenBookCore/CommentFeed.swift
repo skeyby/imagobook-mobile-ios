@@ -72,8 +72,17 @@ public final class CommentFeed {
                     clearPages()
                     needsRestart = false
                 }
-                var ids = Set(comments.map { $0.id.lowercased() })
-                comments.append(contentsOf: page.comments.filter { ids.insert($0.id.lowercased()).inserted })
+                // Overlapping pages can redact an earlier comment. Preserve its thread position.
+                var positions = Dictionary(uniqueKeysWithValues: comments.indices.map { (comments[$0].id.lowercased(), $0) })
+                for comment in page.comments {
+                    let id = comment.id.lowercased()
+                    if let index = positions[id] {
+                        if comment.commentHidden == true { comments[index] = comment }
+                    } else {
+                        positions[id] = comments.count
+                        comments.append(comment)
+                    }
+                }
                 if !page.comments.isEmpty, let next = page.nextPage {
                     let anchor = URLComponents(url: next, resolvingAgainstBaseURL: false)?.queryItems?
                         .first { $0.name == "after" }?.value?.lowercased() ?? next.absoluteString

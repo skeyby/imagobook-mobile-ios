@@ -47,6 +47,19 @@ private final class Backend: @unchecked Sendable {
                     body.append(contentsOf: buffer.prefix(count))
                 }
             }
+            if request.url?.lastPathComponent == "reports" {
+                #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/json")
+                #expect(request.value(forHTTPHeaderField: "Accept-Language") == L10n.language)
+                let json = try JSONDecoder().decode([String: String].self, from: body)
+                if request.url?.path == "/rest/v1/posts/\(postID)/reports" {
+                    #expect(json == ["reason": "spam"])
+                } else {
+                    #expect(request.url?.path == "/rest/v1/posts/\(postID)/comments/\(id(4))/reports")
+                    #expect(json == ["reason": "harassment", "details": "Ripetuto 🐈"])
+                }
+                if scenario == "timeout" { throw URLError(.timedOut) }
+                return (Int(scenario) ?? 204, Data(), [:])
+            }
             guard request.url?.absoluteString == "https://example.org/rest/v1/posts/\(postID)/comments",
                   request.value(forHTTPHeaderField: "Content-Type") == "application/json",
                   try JSONDecoder().decode([String: String].self, from: body) == ["commentContent": "**Ciao**\n@a@example.org"]
@@ -71,6 +84,11 @@ private final class Backend: @unchecked Sendable {
             else if scenario == "wrong-post" { objects = [try document(4, post: id(99))] }
             else if after == nil { objects = [try document(4), try document(5, parent: 4)] }
             else { objects = [try document(5, parent: 4), try document(6, parent: 7)] }
+            if after != nil && scenario == "hidden" {
+                var placeholder = try document(5, parent: 4)
+                placeholder["commentHidden"] = true
+                return (200, try JSONSerialization.data(withJSONObject: [placeholder, document(6, parent: 5)]), headers)
+            }
             if after == nil || scenario == "repeat" || scenario == "empty" {
                 let query = after == nil ? "after=\(id(5))&sort=commentPublishedAt&direction=asc&limit=20" : "limit=20&direction=asc&sort=commentPublishedAt&after=\(id(5))"
                 headers["Link"] = "<https://example.org/rest/v1/posts/\(postID)/comments?\(query)>; rel=\"next\""
@@ -393,5 +411,88 @@ private final class Transport: URLProtocol, @unchecked Sendable {
         #expect(try decode(parent).quotedPost == nil)
         parent["postQuotedPost"] = ["bad": true]
         #expect(try decode(parent).quotedPost == nil)
+    }
+}
+
+extension CommentTests {
+    @Test func reportTargetsRespectOwnershipAndThread() throws {
+        let post = try #require(JSONDecoder().decode([Post].self, from: fixture("posts-timeline")).first)
+        let booster = try #require(post.postAnnounce?.announceAuthor.id)
+        #expect(ReportTarget(post: post, viewerID: nil) == nil)
+        #expect(ReportTarget(post: post, viewerID: post.postAuthor.id) == nil)
+        #expect(ReportTarget(post: post, viewerID: booster)?.author.id == post.postAuthor.id)
+
+        var value = try document(4)
+        value["commentAuthor"] = ["personId": id(8), "personName": "Reply", "personDomain": "example.org", "personUsername": "reply"]
+        func decode() throws -> OpenBookCore.Comment {
+            try JSONDecoder().decode(OpenBookCore.Comment.self, from: JSONSerialization.data(withJSONObject: value))
+        }
+        let reply = try decode()
+        #expect(ReportTarget(post: post, comment: reply, viewerID: id(8)) == nil)
+        #expect(ReportTarget(post: post, comment: reply, viewerID: post.postAuthor.id)?.author.id == id(8))
+        value["commentPostId"] = id(99)
+        #expect(try ReportTarget(post: post, comment: decode(), viewerID: booster) == nil)
+        value["commentPostId"] = post.id
+        value["commentAuthor"] = ["personId": id(8), "personStatus": "deleted"]
+        #expect(try ReportTarget(post: post, comment: decode(), viewerID: booster) == nil)
+
+        var original = (try JSONSerialization.jsonObject(with: fixture("posts-timeline")) as! [[String: Any]])[0]
+        original["postVisibility"] = "direct"
+        let direct = try JSONDecoder().decode(Post.self, from: JSONSerialization.data(withJSONObject: original))
+        #expect(ReportTarget(post: direct, viewerID: booster) == nil)
+        #expect(ReportTarget(post: direct, comment: reply, viewerID: booster) == nil)
+    }
+
+    @Test func hiddenDuplicateReplacesVisibleCommentAndKeepsReplies() async throws {
+        let (_, api, auth) = try setup("hidden")
+        let feed = CommentFeed(postID: postID, api: api)
+        await feed.load(reset: true) { auth }
+        await feed.load(reset: false) { auth }
+        let rows = CommentThread.rows(in: feed.comments)
+        #expect(rows.map(\.depth) == [0, 1, 2])
+        let hidden = try #require(rows.first { $0.id == id(5) }?.comment)
+        #expect(hidden.commentHidden == true)
+        let post = try #require(JSONDecoder().decode([Post].self, from: fixture("posts-timeline")).first)
+        #expect(ReportTarget(post: post, comment: hidden, viewerID: id(8)) == nil)
+    }
+
+    @Test func reportRequestBodiesAndRoutes() async throws {
+        let (key, api, auth) = try setup()
+        let post = try #require(JSONDecoder().decode([Post].self, from: fixture("posts-timeline")).first)
+        let target = try #require(ReportTarget(post: post, viewerID: id(8)))
+        let child = try #require(ReportTarget(post: post, comment: comment(4), viewerID: id(8)))
+        try await api.report(target, draft: NewReport(reason: .spam, details: " \n "), credentials: auth)
+        try await api.report(child, draft: NewReport(reason: .harassment, details: "  Ripetuto 🐈\n"), credentials: auth)
+        #expect(Backend.shared.calls(key).count == 2)
+        let limit = String(repeating: "a", count: 999) + "🐈"
+        _ = try NewReport(reason: .other, details: limit)
+        #expect(throws: OpenBookError.self) { try NewReport(reason: .other, details: limit + "a") }
+    }
+
+    @Test(arguments: ["timeout", "200", "202", "400", "401", "403", "404", "405", "410", "415", "422", "429", "500", "501", "503"])
+    func reportFailureNeverReplaysOrDisablesOtherTargets(scenario: String) async throws {
+        let (key, api, auth) = try setup(scenario)
+        let post = try #require(JSONDecoder().decode([Post].self, from: fixture("posts-timeline")).first)
+        let target = try #require(ReportTarget(post: post, viewerID: id(8)))
+        let draft = try NewReport(reason: .spam, details: "")
+        do {
+            try await api.report(target, draft: draft, credentials: auth)
+            Issue.record("Only 204 confirms a report")
+        } catch {
+            let expected: String = switch scenario {
+            case "400", "415", "422": L10n.text("report.invalid")
+            case "401": L10n.text("auth.revoked")
+            case "403": L10n.text("server.forbidden")
+            case "404", "405", "410", "501": L10n.text("report.unavailable")
+            case "429": L10n.text("server.rateLimit")
+            default: L10n.text("report.uncertain")
+            }
+            #expect(error.localizedDescription == expected)
+        }
+        #expect(Backend.shared.calls(key).count == 1)
+        Backend.shared.set(key, "204")
+        let child = try #require(ReportTarget(post: post, comment: comment(4), viewerID: id(8)))
+        try await api.report(child, draft: NewReport(reason: .harassment, details: "Ripetuto 🐈"), credentials: auth)
+        #expect(Backend.shared.calls(key).count == 2)
     }
 }

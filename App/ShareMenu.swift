@@ -6,6 +6,11 @@ enum ShareTarget {
     case hashtag(PostHashtag)
     case post(Post)
 
+    var isPost: Bool {
+        if case .post = self { return true }
+        return false
+    }
+
     var reference: MessageShare? {
         switch self {
         case .person(let person): UUID(uuidString: person.id).map(MessageShare.person)
@@ -64,15 +69,21 @@ struct ShareMenu: View {
             } else {
                 ShareLink(item: target.label) { externalLabel }
             }
+            if case .post(let post) = target,
+               let report = ReportTarget(post: post, viewerID: store.account.person?.id) {
+                Divider()
+                ReportButton(target: report)
+            }
         } label: {
-            Image(systemName: "square.and.arrow.up")
+            Image(systemName: target.isPost ? "ellipsis" : "square.and.arrow.up")
                 .font(.system(size: style.diameter * 0.4, weight: .medium))
         }
+        .menuOrder(.fixed)
         .menuStyle(.button).menuIndicator(.hidden)
         .buttonStyle(style)
         .accessibilityLabel(label)
         .accessibilityIdentifier(identifier)
-        .help(L10n.text("share.item", target.label))
+        .help(target.isPost ? label : L10n.text("share.item", target.label))
         .alert(item: $boostRequest) { request in
             let title = request.remove ? L10n.text("boost.undoPrompt") : L10n.text("boost.prompt")
             return Alert(title: Text(title), primaryButton: .default(Text(boostLabel(request.remove))) {
@@ -119,7 +130,7 @@ struct ShareMenu: View {
 
 extension ShareMenu {
     init(post: Post, style: FeedCircleButtonStyle) {
-        self.init(target: .post(post), label: L10n.text("share.post"), identifier: "post-share", style: style)
+        self.init(target: .post(post), label: L10n.text("post.actions"), identifier: "post-actions", style: style)
     }
 }
 

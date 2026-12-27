@@ -7,6 +7,8 @@ struct PostDetailView: View {
     @State private var detail: PostDetail
     @State private var comments: CommentFeed
     @State private var consent: PostContentConsent?
+    @State private var reports = ReportPresentation()
+    @State private var reportSent = false
     @State private var confirmRetry = false
     @FocusState private var writing: Bool
     @Bindable var composer: CommentComposer
@@ -32,6 +34,7 @@ struct PostDetailView: View {
     }
 
     var body: some View {
+        @Bindable var reports = reports
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 if let post = detail.post {
@@ -59,7 +62,7 @@ struct PostDetailView: View {
                             .padding(.horizontal, 16)
                             .accessibilityIdentifier("post-quote")
                         }
-                        commentContent
+                        commentContent(post)
                     }
                 } else if let message = detail.errorMessage {
                     ContentUnavailableView {
@@ -83,6 +86,19 @@ struct PostDetailView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         #endif
+        .environment(reports)
+        .sheet(item: $reports.request, onDismiss: {
+            reportSent = reports.submitted
+            reports.submitted = false
+        }) { request in
+            ReportView(request: request) {
+                reports.submitted = true
+                reports.request = nil
+            }
+        }
+        .alert(L10n.text("report.success"), isPresented: $reportSent) {
+            Button(L10n.text("action.ok"), role: .cancel) {}
+        }
         .accessibilityIdentifier("post-detail")
         .accountRefresh(account, isLoading: detail.isLoading || comments.isLoading || composer.isSending, action: refresh)
         .task { if detail.post == nil { await refresh() } }
@@ -158,7 +174,7 @@ struct PostDetailView: View {
         }
     }
 
-    private var commentContent: some View {
+    private func commentContent(_ post: Post) -> some View {
         let rows = CommentThread.rows(in: comments.comments)
         let parents = Dictionary(comments.comments.map { ($0.id.lowercased(), $0) }, uniquingKeysWith: { first, _ in first })
         return LazyVStack(alignment: .leading, spacing: 0) {
@@ -166,6 +182,7 @@ struct PostDetailView: View {
                 .accessibilityAddTraits(.isHeader)
             ForEach(rows) { row in
                 CommentRowView(row: row,
+                               reportTarget: ReportTarget(post: post, comment: row.comment, viewerID: store.account.person?.id),
                                parent: row.comment.commentParentId.flatMap { parents[$0.lowercased()] },
                                onOpenProfile: account.openAuthor)
                     .task(id: comments.nextPage) {
@@ -328,6 +345,7 @@ struct QuoteCard: View {
 
 private struct CommentRowView: View {
     let row: CommentThread.Row
+    let reportTarget: ReportTarget?
     let parent: Comment?
     let onOpenProfile: (PersonReference) -> Void
     @Environment(\.pixelLength) private var pixelLength
@@ -337,26 +355,15 @@ private struct CommentRowView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if row.parentUnavailable || row.depth > 3 {
-                Text(parent.map { L10n.text("comment.inReplyTo", $0.commentAuthor.personName) } ?? L10n.text("comment.noParent"))
+                let author = parent.flatMap { $0.commentHidden == true ? nil : $0.commentAuthor.personName }
+                Text(author.map { L10n.text("comment.inReplyTo", $0) } ?? L10n.text("comment.noParent"))
                     .font(.caption2).foregroundStyle(.secondary)
             }
-            AuthorName(author: comment.commentAuthor, open: onOpenProfile)
-            SocialText(source: comment.commentContent, baseURL: comment.commentUri)
-                .font(.subheadline)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .textSelection(.enabled)
-            if comment.commentEditedAt != nil { Text(L10n.text("post.edited")).font(.caption2).foregroundStyle(.secondary) }
-            let attachments = comment.commentAttachments ?? []
-            let visual = attachments.filter { $0.isImage || $0.isVideo }
-            if !visual.isEmpty {
-                PhotoCarouselView(photos: visual, selectedPageIndex: $selectedAttachment)
-                    .clipShape(RoundedRectangle(cornerRadius: 4))
-            }
-            ForEach(attachments.filter { !$0.isImage && !$0.isVideo }) { media in
-                if let url = media.publicURL {
-                    Link(destination: url) { Label(media.mediaAltText ?? L10n.text("attachment.open"), systemImage: "paperclip") }
-                        .font(.caption)
-                } else { Text(L10n.text("attachment.unavailable")).font(.caption).foregroundStyle(.secondary) }
+            if comment.commentHidden == true {
+                Label(L10n.text("comment.hidden"), systemImage: "eye.slash")
+                    .font(.subheadline).foregroundStyle(.secondary)
+            } else {
+                visibleContent
             }
         }
         .environment(\.openURL, OpenURLAction { url in MarkdownText.allows(url) ? .systemAction(url) : .discarded })
@@ -373,5 +380,46 @@ private struct CommentRowView: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel(row.depth > 0 ? L10n.text("comment.depth", row.depth) : L10n.text("comment.label"))
         .accessibilityIdentifier("comment-\(comment.id)")
+    }
+
+    @ViewBuilder private var visibleContent: some View {
+        HStack {
+            AuthorName(author: comment.commentAuthor, open: onOpenProfile)
+            Spacer(minLength: 4)
+            if let reportTarget {
+                Menu {
+                    ReportButton(target: reportTarget)
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel(L10n.text("comment.actions"))
+                .menuIndicator(.hidden)
+                #if os(macOS)
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                #else
+                .buttonStyle(.plain)
+                #endif
+            }
+        }
+        SocialText(source: comment.commentContent, baseURL: comment.commentUri)
+            .font(.subheadline)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .textSelection(.enabled)
+        if comment.commentEditedAt != nil { Text(L10n.text("post.edited")).font(.caption2).foregroundStyle(.secondary) }
+        let attachments = comment.commentAttachments ?? []
+        let visual = attachments.filter { $0.isImage || $0.isVideo }
+        if !visual.isEmpty {
+            PhotoCarouselView(photos: visual, selectedPageIndex: $selectedAttachment)
+                .clipShape(RoundedRectangle(cornerRadius: 4))
+        }
+        ForEach(attachments.filter { !$0.isImage && !$0.isVideo }) { media in
+            if let url = media.publicURL {
+                Link(destination: url) { Label(media.mediaAltText ?? L10n.text("attachment.open"), systemImage: "paperclip") }
+                    .font(.caption)
+            } else { Text(L10n.text("attachment.unavailable")).font(.caption).foregroundStyle(.secondary) }
+        }
     }
 }

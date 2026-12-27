@@ -14,6 +14,7 @@ struct PhotoCarouselView: View {
     var isLiked = false
     var isLikePending = false
     var onToggleLike: (() -> Void)? = nil
+    var onOpenPost: (() -> Void)? = nil
     var onOpenAuthor: (() -> Void)? = nil
     var onHideContent: (() -> Void)? = nil
     var sharePost: Post? = nil
@@ -185,7 +186,7 @@ struct PhotoCarouselView: View {
                                 prepared: preparedPage?.url == photo.photoURL ? preparedPage?.phase : nil,
                                 isLiked: isLiked,
                                 isLikePending: isLikePending, onToggleLike: onToggleLike,
-                                frameInWindow: { geometry.frame(in: .global) }) { ratio in
+                                onOpenPost: onOpenPost, frameInWindow: { geometry.frame(in: .global) }) { ratio in
                     recordAspectRatio(ratio, for: photo)
                 }
             }
@@ -503,6 +504,7 @@ private struct RemotePhotoView: View {
     let isLiked: Bool
     let isLikePending: Bool
     let onToggleLike: (() -> Void)?
+    let onOpenPost: (() -> Void)?
     let frameInWindow: () -> CGRect
     let onAspectRatio: (CGFloat) -> Void
     @State private var retry = 0
@@ -534,9 +536,7 @@ private struct RemotePhotoView: View {
             FullWidthPhoto(image: image, width: width, onAspectRatio: onAspectRatio)
                 .photoZoom(image: image, frame: frameInWindow)
                 .contentShape(Rectangle())
-                .simultaneousGesture(TapGesture(count: 2).onEnded {
-                    if !isLikePending { onToggleLike?() }
-                })
+                .photoTaps(open: onOpenPost, like: onToggleLike, pending: isLikePending)
                 .accessibilityLabel(photo.mediaAltText.flatMap { $0.isEmpty ? nil : $0 } ?? L10n.text("photo.label"))
                 .accessibilityIdentifier("post-photo-\(photo.id)")
                 .accessibilityValue(onToggleLike == nil ? "" : (isLikePending ? L10n.text("like.updating") : (isLiked ? L10n.text("like.active") : L10n.text("like.none"))))
@@ -549,6 +549,27 @@ private struct RemotePhotoView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         default:
             ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+}
+
+private extension View {
+    @ViewBuilder func photoTaps(open: (() -> Void)?, like: (() -> Void)?, pending: Bool) -> some View {
+        if let open {
+            // Reserve double taps even while a like is pending. Only taps compete with each other.
+            simultaneousGesture(TapGesture(count: 2).exclusively(before: TapGesture()).onEnded { tap in
+                switch tap {
+                case .first: if !pending { like?() }
+                case .second: open()
+                }
+            })
+            .accessibilityAddTraits(.isButton)
+            .accessibilityHint(L10n.text("post.open"))
+            .accessibilityAction(.default, open)
+        } else if let like {
+            simultaneousGesture(TapGesture(count: 2).onEnded { if !pending { like() } })
+        } else {
+            self
         }
     }
 }

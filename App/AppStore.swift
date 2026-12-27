@@ -18,6 +18,7 @@ final class AppStore: ObservableObject {
     let boosts: PostReactions
     let account: PersonProfile
     let videos = VideoPlaybackCoordinator()
+    private var pendingReports: Set<UUID> = []
     private var sessionGeneration = 0
     var sessionRevision: Int { sessionGeneration }
     private let keychain = KeychainStore()
@@ -80,6 +81,7 @@ final class AppStore: ObservableObject {
     }
 
     private func resetSession() {
+        pendingReports.removeAll()
         deletion.reset()
         renewal.reset()
         follows.reset()
@@ -141,6 +143,24 @@ final class AppStore: ObservableObject {
             likes.ingest(posts, ifRevision: revision)
             boosts.ingest(posts, ifRevision: boostRevision)
         }
+    }
+
+    func submitReport(_ target: ReportTarget, draft: NewReport, session: Int) async throws {
+        let id = target.commentID ?? target.postID
+        func validateViewer() throws {
+            guard session == sessionGeneration else { throw CancellationError() }
+            guard let person = account.person, UUID(uuidString: person.id) == target.viewerID else {
+                throw OpenBookError.message(L10n.text("report.unavailable"))
+            }
+        }
+        try validateViewer()
+        guard pendingReports.insert(id).inserted else { throw OpenBookError.message(L10n.text("report.pending")) }
+        defer { if session == sessionGeneration { pendingReports.remove(id) } }
+        let auth = try await authorizedCredentials()
+        try Task.checkCancellation()
+        try validateViewer()
+        try await api.report(target, draft: draft, credentials: auth)
+        guard session == sessionGeneration else { throw CancellationError() }
     }
 
     func authorizedCredentials() async throws -> Credentials {

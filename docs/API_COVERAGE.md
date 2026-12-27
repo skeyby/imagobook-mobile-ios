@@ -2,7 +2,7 @@
 
 Contratto di riferimento: `../openbook/docs/api/openapi.json` dalla radice del repository. Hash e inventario sono registrati in [api-baseline.json](api-baseline.json); eseguire `python3 Scripts/check_api.py` per verificarli.
 
-La baseline censisce l’intero contratto. Segnalazioni, blocchi, gestione di `commentHidden`, scrittura dei content warning ed EXIF restano fuori da questa fase.
+La baseline censisce l’intero contratto. Blocchi, scrittura dei content warning ed EXIF restano fuori da questa fase.
 
 Il trasporto di `APIClient` imposta `Accept-Language` sulla lingua risolta per l’app (`it`, `en`, `fi`) anche per la registrazione OAuth, lo scambio e il rinnovo del token e i caricamenti multipart. La pagina di autorizzazione nel browser e i download dei media seguono le preferenze del sistema. Il client accetta risposte con o senza `Content-Language` e `Vary`. La preferenza vale per la singola richiesta.
 
@@ -25,6 +25,8 @@ Nei riferimenti compatti a un autore, `personStatus=deleted` nasconde l’identi
 | `PUT /rest/v1/persons/{personId}/follow` | Richiesta esplicita senza corpo dopo aver riconfermato `none` con una nuova lettura. Con `200` o `201` si mostra lo stato restituito, `pending` o `accepted`. Nessun reinvio automatico. |
 | `DELETE /rest/v1/persons/{personId}/follow` | Dopo conferma e rilettura dello stato, rimuove il follow in uscita o ritira la richiesta in attesa. Nessun corpo. Solo `204` conferma lo stato `none`. In caso di errore, incluso `404`, serve una nuova lettura. |
 | `GET /rest/v1/persons/{personId}/posts` | Galleria verticale dello stesso profilo, `sort=postTimelineAt`, `direction=desc`, senza `engine` o `limit`. Riusa filtro fotografico e paginazione della Home, validando origine, percorso del profilo e parametri di continuazione. |
+| `POST /rest/v1/posts/{postId}/reports` | Segnala il post originale alla moderazione locale. Il motivo obbligatorio è uno tra `spam`, `harassment`, `hate`, `illegal`, `other`. I dettagli facoltativi hanno un limite di 1000 caratteri. |
+| `POST /rest/v1/posts/{postId}/comments/{commentId}/reports` | Stesso formato della segnalazione post. Verifica di appartenenza al post ed esclusione di commenti oscurati. Entrambe le operazioni richiedono 204 e condividono un limite di dieci richieste al minuto per account. Il server conserva la prima segnalazione in caso di duplicati. |
 | `POST /rest/v1/posts/{postId}/comments` | Commento al post con il solo campo JSON `commentContent`. Sono ammessi Markdown e menzioni. Servono un indirizzo email verificato e un post visibile e non diretto. Nessun allegato. `201` conferma la creazione locale anche se la risposta non è decodificabile. |
 | `GET /rest/v1/posts/{postId}/comments` | Thread in lettura, `limit=20`, `sort=commentPublishedAt`, `direction=asc`. Link validato per origine, percorso del post, parametri e cursore `after`; nessun `afterAt`. Tutte le risposte rimangono nel modello con `commentParentId`. |
 | `PUT` e `DELETE /rest/v1/posts/{postId}/announce` | Rilancio manuale senza corpo. PUT per post pubblici o non in elenco (201 o 204), DELETE per ritirare il rilancio anche dopo una restrizione (204). Il server verifica i permessi. Conta solo `postDirectAnnounced` per il comando. Un altro PUT a rilancio attivo non lo redistribuisce. Dopo un esito incerto si rilegge il post prima di una nuova modifica. |

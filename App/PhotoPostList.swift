@@ -198,6 +198,14 @@ struct PostContentView: View {
     private var content: PostContentConsent { PostContentConsent(post: post) }
     private var currentConsent: PostContentConsent? { post.postCW && !covered ? content : nil }
     private var covered: Bool { post.postCW && revealedContent != content }
+    private var openPostAction: (() -> Void)? {
+        guard presentation == .feed, let onOpenPost else { return nil }
+        return {
+            guard !covered else { return }
+            onOpenPost(post, selectedPageIndex, currentConsent)
+        }
+    }
+
     private var hideAction: (() -> Void)? {
         guard post.postCW else { return nil }
         return { hideContent() }
@@ -269,7 +277,7 @@ struct PostContentView: View {
                 PhotoCarouselView(photos: post.visualMedia, selectedPageIndex: $selectedPageIndex, author: post.postAuthor,
                                   isLiked: store.likes.state(for: post).active,
                                   isLikePending: store.likes.pending.contains(post.id),
-                                  onToggleLike: toggleLike,
+                                  onToggleLike: toggleLike, onOpenPost: openPostAction,
                                   onOpenAuthor: { onOpenProfile(post.postAuthor) },
                                   onHideContent: hideAction, sharePost: presentation == .detail ? post : nil)
             }
@@ -283,8 +291,7 @@ struct PostContentView: View {
     private func caption(preview: Bool) -> some View {
         let document = PostText(post.postContent, baseURL: post.postUri)
         let empty = String(document.text.characters).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        if preview, let onOpenPost {
-            let open = { onOpenPost(post, selectedPageIndex, currentConsent) }
+        if preview, let open = openPostAction {
             let text = empty ? AttributedString(L10n.text("post.open")) : document.previewText
             if document.destinations.isEmpty {
                 Button(action: open) {

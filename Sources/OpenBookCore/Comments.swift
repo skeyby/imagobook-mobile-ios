@@ -6,6 +6,7 @@ public struct Comment: Decodable, Identifiable, Sendable {
     public let commentUri: URL
     public let commentPostId: String
     public let commentParentId: String?
+    public let commentHidden: Bool?
     public let commentAuthor: PersonReference
     public let commentContent: String
     public let commentPublishedAt: String

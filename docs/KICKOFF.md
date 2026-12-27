@@ -4,6 +4,8 @@ Documento di lavoro del 15 dicembre 2026. Le proposte generali restano da discut
 
 ## Decisioni confermate
 
+- Nel dettaglio del post il pulsante ••• sostituisce l’icona di condivisione. Le azioni di condivisione precedono «Segnala post». Il menu ••• sulla destra di un commento permette di segnalare quel commento. Il modulo riprende quello di OpenBook Mobile.
+
 - Fase 4. Dal dettaglio di un post, da un profilo o da un hashtag si può scegliere tra invio a una persona su OpenBook con messaggio facoltativo e condivisione di sistema. Solo nel dettaglio, il menu in alto a destra sul media permette anche il rilancio manuale e il suo annullamento, entrambi con conferma. La creazione di citazioni resta esclusa. Non sono inclusi cronologia, chat e ricezione delle condivisioni tramite notifiche.
 
 - Fase 3. La composizione supporta caroselli misti, selezione ordinata dalla libreria, scatti aggiuntivi, anteprima, riordino e rimozione con conferma. Ogni allegato ha una descrizione alternativa distinta. La percentuale indica i byte inviati. Interrompere il trasferimento non garantisce di annullare la pubblicazione sul server.
@@ -40,7 +42,7 @@ Documento di lavoro del 15 dicembre 2026. Le proposte generali restano da discut
 - Foto a tutta larghezza della lista e con altezza proporzionale all'immagine effettiva, separate da 3 pixel fisici del colore di sfondo dell'app: bianco in tema chiaro e nero in tema scuro. Niente riquadri quadrati imposti, intestazioni autore/rilancio o margini delle schede. Filtro locale e paginazione invariata.
 - Finitura come nella gemella: angoli smussati a raggio 4 e bordino interno da un pixel fisico, adattato al tema chiaro/scuro, per distinguere delicatamente le fotografie.
 - Per i post con più immagini, carosello orizzontale navigabile anche con pulsanti accessibili.
-- Dettaglio al tocco della foto, descrizione, commenti e interazioni sono rinviati al giro successivo; il prototipo non presenta un'azione di dettaglio ancora vuota.
+- In Home, nei profili e negli hashtag, un tocco o clic singolo sulla foto caricata apre lo stesso dettaglio della didascalia, mantenendo la selezione del carosello. Il doppio tocco ha la precedenza per il Mi piace.
 - Nessuna pubblicazione, ricerca, griglia profilo, collezione o notifica in questo giro.
 
 ## Estensione concordata: autore e Mi piace
