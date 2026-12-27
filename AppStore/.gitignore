@@ -1,0 +1,19 @@
+# Private review materials and local inputs
+/Demo/Assets/
+*.mov
+*.mp4
+*.m4v
+*.log
+*.p8
+*.p12
+*.mobileprovision
+*.xcresult/
+*.zip
+__pycache__/
+*.pfx
+*.pem
+*.key
+*.provisionprofile
+*.xcconfig
+AppReview*.txt
+AppReview*.md
