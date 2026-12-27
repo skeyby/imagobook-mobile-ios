@@ -12,6 +12,7 @@ final class AppStore: ObservableObject {
     let deletion: AccountDeletion
     private static let cleanupPending = "deletedAccountKeychainCleanup"
     let api: APIClient
+    let blocks: PersonBlocks
     let follows: PersonFollows
     let hashtagFollows: HashtagFollows
     let likes: PostReactions
@@ -27,6 +28,7 @@ final class AppStore: ObservableObject {
 
     init(api: APIClient = APIClient()) {
         self.api = api
+        blocks = PersonBlocks(api: api)
         follows = PersonFollows(api: api)
         hashtagFollows = HashtagFollows(api: api)
         likes = PostReactions(.like, api: api)
@@ -84,6 +86,7 @@ final class AppStore: ObservableObject {
         pendingReports.removeAll()
         deletion.reset()
         renewal.reset()
+        blocks.reset()
         follows.reset()
         hashtagFollows.reset()
         likes.reset()
@@ -142,6 +145,43 @@ final class AppStore: ObservableObject {
         if let posts = await feed.retry(credentials: authorizedCredentials) {
             likes.ingest(posts, ifRevision: revision)
             boosts.ingest(posts, ifRevision: boostRevision)
+        }
+    }
+
+    func interactionCredentials(authorID: String, session: Int) async throws -> Credentials {
+        guard session == sessionGeneration else { throw CancellationError() }
+        let auth = try await authorizedCredentials()
+        guard session == sessionGeneration, blocks.canInteract(authorID) else { throw CancellationError() }
+        return auth
+    }
+
+    func supportsBlock(_ person: Person) -> Bool {
+        guard !blocks.unsupported, let viewer = account.person,
+              viewer.id.lowercased() != person.id.lowercased() else { return false }
+        if blocks.blocking(person.id) { return true }
+        return person.personStatus == "active" && (person.personType == "person" ||
+            (person.personType == "application" && person.personDomain.lowercased() != viewer.personDomain.lowercased()))
+    }
+
+    func loadBlocks(reset: Bool) async {
+        await blocks.load(reset: reset, credentials: authorizedCredentials)
+    }
+
+    func changeBlock(_ request: BlockRequest) async {
+        guard request.session == sessionGeneration, !follows.busy.contains(request.id),
+              blocks.blocking(request.id) != request.blocking else { return }
+        do {
+            try await blocks.set(request.blocking, id: request.id, viewerID: account.person?.id,
+                                 credentials: authorizedCredentials)
+            guard request.session == sessionGeneration else { return }
+            follows.clearRelationship(request.id)
+        } catch {
+            guard request.session == sessionGeneration else { return }
+            if case OpenBookError.http(let status, _) = error, [404, 405, 422, 501].contains(status) {
+                errorMessage = L10n.text("block.unavailable")
+            } else {
+                errorMessage = L10n.text("block.unconfirmed")
+            }
         }
     }
 

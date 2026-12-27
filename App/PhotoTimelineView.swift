@@ -13,7 +13,7 @@ struct PostDestination: Hashable {
 }
 
 enum ImagoRoute: Hashable {
-    case settings, deleteAccount
+    case settings, deleteAccount, blockedAccounts
     case profile(String)
     case mention(PostMention)
     case hashtag(PostHashtag)
@@ -26,6 +26,7 @@ struct PhotoTimelineView: View {
     @State private var discardPost: PostDestination?
     @State private var path: [ImagoRoute] = []
     @State private var availableWidth: CGFloat = 360
+    @State private var moderation = BlockPresentation()
     @State private var composing = false
     @State private var header = ScrollHeaderState()
     @ScaledMetric(relativeTo: .headline) private var headerHeight = 54
@@ -108,9 +109,16 @@ struct PhotoTimelineView: View {
                 }
         }
         #if os(macOS)
-        .focusedSceneValue(\.openSettingsAction, path.last == .settings || path.last == .deleteAccount || composing ? nil : openSettings)
+        .focusedSceneValue(\.openSettingsAction, path.last == .settings || path.last == .blockedAccounts || path.last == .deleteAccount || composing ? nil : openSettings)
         #endif
+        .environment(moderation)
+        .modifier(BlockConfirmation(navigation: moderation))
         .photoZoomHost()
+        .task {
+            if !store.blocks.pages.hasLoaded && !store.blocks.unsupported && store.blocks.pages.errorMessage == nil {
+                await store.loadBlocks(reset: true)
+            }
+        }
         .alert(L10n.text("comment.discard"), isPresented: Binding(
             get: { discardPost != nil }, set: { if !$0 { discardPost = nil } }
         ), presenting: discardPost) { post in
@@ -139,6 +147,8 @@ struct PhotoTimelineView: View {
         switch route {
         case .settings:
             SettingsView(instanceHost: instanceHost)
+        case .blockedAccounts:
+            BlockedAccountsView(openProfile: openProfile(id:))
         case .deleteAccount:
             AccountDeletionView()
         case .profile(let personID):
@@ -190,7 +200,7 @@ struct PhotoTimelineView: View {
     }
 
     private func openSettings() {
-        guard path.last != .settings, path.last != .deleteAccount else { return }
+        guard path.last != .settings, path.last != .blockedAccounts, path.last != .deleteAccount else { return }
         path.append(.settings)
     }
 

@@ -129,6 +129,68 @@ public struct APIClient: Sendable {
         return person
     }
 
+    public func blockStatus(id: String, credentials: Credentials) async throws -> PersonBlock {
+        let request = try blockRequest(id: id, credentials: credentials)
+        return try await readBlock(request)
+    }
+
+    public func setBlock(id: String, blocking: Bool, credentials: Credentials) async throws -> PersonBlock {
+        var request = try blockRequest(id: id, credentials: credentials)
+        request.httpMethod = blocking ? "PUT" : "DELETE"
+        let state = try await readBlock(request)
+        guard state.blocking == blocking else { throw OpenBookError.message(L10n.text("block.unconfirmed")) }
+        return state
+    }
+
+    private func readBlock(_ request: URLRequest) async throws -> PersonBlock {
+        let (state, response): (PersonBlock, HTTPURLResponse) = try await decode(request)
+        guard response.statusCode == 200 else { throw OpenBookError.message(L10n.text("block.unconfirmed")) }
+        return state
+    }
+
+    private func blockRequest(id: String, credentials: Credentials) throws -> URLRequest {
+        guard UUID(uuidString: id) != nil else { throw OpenBookError.message(L10n.text("profile.invalidID")) }
+        var request = URLRequest(url: credentials.instance.url("/rest/v1/persons/\(id.lowercased())/block"))
+        request.setValue("Bearer \(credentials.accessToken)", forHTTPHeaderField: "Authorization")
+        return request
+    }
+
+    func blockedPeople(next: URL?, credentials: Credentials) async throws -> CollectionPage<PersonReference> {
+        let path = "/rest/v1/me/blocks"
+        if let next { try validateBlockPage(next, path: path, instance: credentials.instance) }
+        let url = next ?? credentials.instance.url(path, query: [.init(name: "limit", value: "20")])
+        var request = URLRequest(url: url)
+        request.setValue("Bearer \(credentials.accessToken)", forHTTPHeaderField: "Authorization")
+        let (items, reply): ([PersonReference], HTTPURLResponse) = try await decode(request)
+        guard reply.statusCode == 200, items.allSatisfy({ UUID(uuidString: $0.id) != nil }) else {
+            throw OpenBookError.message(L10n.text("page.wrongList"))
+        }
+        let link = try items.isEmpty ? nil : nextLink(reply, relativeTo: url)
+        if let link { try validateBlockPage(link, path: path, instance: credentials.instance, lastID: items.last?.id) }
+        return CollectionPage(items: items, next: link)
+    }
+
+    private func validateBlockPage(_ link: URL, path: String, instance: Instance, lastID: String? = nil) throws {
+        let origin = instance.origin
+        let port = origin.scheme == "https" ? 443 : 80
+        let parts = URLComponents(url: link, resolvingAgainstBaseURL: false)
+        let query = parts?.queryItems ?? []
+        let keys = Set(query.map(\.name))
+        let anchor = query.first { $0.name == "after" }?.value
+        let limit = query.first { $0.name == "limit" }
+        guard link.scheme == origin.scheme, link.host == origin.host,
+              (link.port ?? port) == (origin.port ?? port),
+              link.user == nil, link.password == nil, link.fragment == nil, parts?.percentEncodedPath == path,
+              keys.count == query.count, keys.isSubset(of: ["after", "limit"]),
+              anchor.flatMap(UUID.init(uuidString:)) != nil,
+              limit.map({ $0.value.flatMap(Int.init).map { (1...100).contains($0) } ?? false }) ?? true else {
+            throw OpenBookError.message(L10n.text("page.wrongList"))
+        }
+        if let lastID, anchor?.lowercased() != lastID.lowercased() {
+            throw OpenBookError.message(L10n.text("page.wrongCursor"))
+        }
+    }
+
     func followStatus(id: String, action: FollowAction, credentials: Credentials) async throws -> FollowStatus {
         guard UUID(uuidString: id) != nil else { throw OpenBookError.message(L10n.text("profile.invalidID")) }
         return try await followStatus(path: "/rest/v1/persons/\(id.lowercased())/follow", action: action, credentials: credentials)

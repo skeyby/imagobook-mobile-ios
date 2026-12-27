@@ -58,6 +58,11 @@ struct SettingsView: View {
                         }
                         .padding(.vertical, 4)
                     }
+                    if !store.blocks.unsupported {
+                        NavigationLink(value: ImagoRoute.blockedAccounts) {
+                            Label(L10n.text("block.title"), systemImage: "person.crop.circle.badge.minus")
+                        }
+                    }
                 } else if store.account.errorMessage != nil {
                     Button(L10n.text("account.retry"), systemImage: "arrow.clockwise") {
                         Task { await store.account.load(credentials: store.authorizedCredentials) }

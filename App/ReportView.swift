@@ -24,6 +24,9 @@ struct ReportButton: View {
                systemImage: "flag", role: .destructive) {
             reports.request = ReportRequest(target: target, session: store.sessionRevision)
         }
+        if !store.blocks.unsupported && target.author.personStatus != "inactive" {
+            BlockButton(id: target.author.id, name: target.author.displayName)
+        }
     }
 }
 

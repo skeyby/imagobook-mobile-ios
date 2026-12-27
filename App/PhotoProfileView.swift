@@ -6,6 +6,7 @@ struct PhotoProfileView: View {
     @Environment(\.colorScheme) private var colorScheme
     @State private var profile: PersonProfile
     @State private var feed: PhotoFeed?
+    @State private var checkedID: String?
     private let api: APIClient
     let account: AccountNavigation
     let onOpenPost: ((Post, Int, PostContentConsent?) -> Void)?
@@ -27,17 +28,25 @@ struct PhotoProfileView: View {
         self.onOpenPost = onOpenPost
     }
 
+    private var restricted: Bool {
+        if case .person(let id) = profile.source { return store.blocks.restricted(id) }
+        return profile.person.map { store.blocks.restricted($0.id) } ?? false
+    }
+
     var body: some View {
-        Group {
-            if let feed {
+        ZStack {
+            if let feed, !restricted, let person = profile.person, checkedID == person.id {
                 PhotoPostList(feed: feed, emptyTitle: L10n.text("profile.noMedia"),
                               onOpenProfile: account.openAuthor, onOpenPost: onOpenPost) {
                     PhotoProfileHeader(profile: profile, reload: loadProfile)
                 }
                 .id(feed.source)
             } else {
-                ScrollView { PhotoProfileHeader(profile: profile, reload: loadProfile) }
-                    .background { FeedAppearance.background(for: colorScheme).ignoresSafeArea() }
+                ScrollView {
+                    PhotoProfileHeader(profile: profile, reload: loadProfile)
+                    if let person = profile.person, !restricted, checkedID != person.id { ProgressView() }
+                }
+                .background { FeedAppearance.background(for: colorScheme).ignoresSafeArea() }
             }
         }
         .accountRefresh(account, isLoading: profile.isLoading || feed?.isLoading == true, action: refresh)
@@ -48,6 +57,11 @@ struct PhotoProfileView: View {
         #endif
         .task {
             if profile.person == nil { await loadProfile() }
+        }
+        .onChange(of: restricted) { _, hidden in
+            guard !hidden, let person = profile.person else { return }
+            feed = PhotoFeed(source: .person(person.id), api: api)
+            Task { await loadFollow(checkBlock: false) }
         }
         .task(id: [profile.person?.id, store.account.person?.id]) {
             await loadFollow()
@@ -61,12 +75,19 @@ struct PhotoProfileView: View {
         // A newly resolved mention creates its own feed and starts its initial load.
         guard session == store.sessionRevision, !Task.isCancelled, let feed, feed === previousFeed else { return }
         await loadFollow()
-        guard session == store.sessionRevision, !Task.isCancelled, self.feed === feed else { return }
+        guard session == store.sessionRevision, !Task.isCancelled, self.feed === feed, !restricted else { return }
         await store.loadPhotos(feed, reset: true)
     }
 
-    private func loadFollow() async {
+    private func loadFollow(checkBlock: Bool = true) async {
         guard !Task.isCancelled, let person = profile.person else { return }
+        let session = store.sessionRevision
+        if checkBlock, store.supportsBlock(person) {
+            await store.blocks.refresh(id: person.id, credentials: store.authorizedCredentials)
+        }
+        guard !Task.isCancelled, session == store.sessionRevision, profile.person?.id == person.id else { return }
+        checkedID = person.id
+        guard store.blocks.canInteract(person.id) else { return }
         await store.follows.load(personID: person.id, accountID: store.account.person?.id,
                                  credentials: store.authorizedCredentials)
     }
@@ -82,6 +103,7 @@ struct PhotoProfileView: View {
 }
 
 private struct PhotoProfileHeader: View {
+    @EnvironmentObject private var store: AppStore
     let profile: PersonProfile
     let reload: () async -> Void
 
@@ -95,7 +117,11 @@ private struct PhotoProfileHeader: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .accessibilityIdentifier("profile-handle")
-                if let summary = person.personProfile.personSummary, !summary.isEmpty {
+                if store.blocks.restricted(person.id) {
+                    Text(store.blocks.blocking(person.id) ? L10n.text("block.badge") : L10n.text("block.unavailable"))
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.secondary)
+                } else if let summary = person.personProfile.personSummary, !summary.isEmpty {
                     SocialText(source: summary, baseURL: person.personUri)
                         .font(FeedAppearance.captionFont)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -159,7 +185,7 @@ private struct ProfilePortrait: View {
     private var id: String { person.id.lowercased() }
     private var accountID: String? { store.account.person?.id.lowercased() }
     private var status: FollowStatus? { store.follows.states[id] }
-    private var busy: Bool { store.follows.busy.contains(id) }
+    private var busy: Bool { store.follows.busy.contains(id) || !store.blocks.canInteract(id) }
     private var canRequest: Bool {
         status == FollowStatus.none && person.personStatus != "inactive" && !person.personAttributes.personSuspended
     }
@@ -177,13 +203,21 @@ private struct ProfilePortrait: View {
 
     var body: some View {
         ProfileActionRow(shareTarget: .person(person), shareLabel: L10n.text("profile.share"), shareID: "profile-share") {
-            if let accountID, accountID != id { followButton }
+            if let accountID, accountID != id {
+                if store.blocks.blocking(id) {
+                    BlockButton(id: id, name: person.displayName, portrait: true)
+                        .buttonStyle(FeedCircleButtonStyle.profile)
+                        .help(L10n.text("block.undo"))
+                } else if !store.blocks.restricted(id) {
+                    followButton
+                }
+            }
         } portrait: { diameter in
             PersonAvatarView(url: person.personProfile.personAvatar, size: diameter)
                 .accessibilityLabel(L10n.text("profile.avatar"))
                 .accessibilityIdentifier("profile-avatar")
         }
-        if let accountID, accountID != id, let message = store.follows.errors[id] {
+        if let accountID, accountID != id, !store.blocks.restricted(id), let message = store.follows.errors[id] {
             Text(message).font(.caption).foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
         }
@@ -236,7 +270,7 @@ private struct ProfilePortrait: View {
     private func update(_ action: FollowAction) {
         let session = store.sessionRevision
         Task {
-            guard session == store.sessionRevision else { return }
+            guard session == store.sessionRevision, store.blocks.canInteract(id) else { return }
             await store.follows.perform(action, personID: id, accountID: accountID,
                                         credentials: store.authorizedCredentials)
         }

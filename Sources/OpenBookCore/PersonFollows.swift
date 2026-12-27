@@ -36,6 +36,11 @@ public final class PersonFollows {
         errors = [:]
     }
 
+    public func clearRelationship(_ id: String) {
+        states[id.lowercased()] = nil
+        errors[id.lowercased()] = nil
+    }
+
     public func load(personID: String, accountID: String?, credentials: () async throws -> Credentials) async {
         await perform(.load, personID: personID, accountID: accountID, credentials: credentials)
     }

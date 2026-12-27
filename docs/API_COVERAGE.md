@@ -2,7 +2,7 @@
 
 Contratto di riferimento: `../openbook/docs/api/openapi.json` dalla radice del repository. Hash e inventario sono registrati in [api-baseline.json](api-baseline.json); eseguire `python3 Scripts/check_api.py` per verificarli.
 
-La baseline censisce l’intero contratto. Blocchi, scrittura dei content warning ed EXIF restano fuori da questa fase.
+La baseline censisce l’intero contratto. Scrittura dei content warning ed EXIF restano fuori da questa fase.
 
 Il trasporto di `APIClient` imposta `Accept-Language` sulla lingua risolta per l’app (`it`, `en`, `fi`) anche per la registrazione OAuth, lo scambio e il rinnovo del token e i caricamenti multipart. La pagina di autorizzazione nel browser e i download dei media seguono le preferenze del sistema. Il client accetta risposte con o senza `Content-Language` e `Vary`. La preferenza vale per la singola richiesta.
 
@@ -14,6 +14,9 @@ Nei riferimenti compatti a un autore, `personStatus=deleted` nasconde l’identi
 | `/oauth/authorize` | Browser di sistema, Authorization Code, scope `api`, PKCE S256 e state casuale. Il percorso è descritto nello schema di sicurezza. |
 | `POST /oauth/token` | Scambio del codice e rinnovo serializzato; errori OAuth definitivi richiedono nuovo accesso. |
 | `GET /rest/v1/me` | Identità dell'account autenticato dal contenitore `myPerson`: avatar nel menu e collegamento al proprio profilo. Nessuna identità dedotta dalla timeline. Risposta `200` con identificativo valido; errori mostrati nel menu con retry esplicito. |
+| `GET /rest/v1/me/blocks` | Blocchi in uscita in ordine di UUID. Prima pagina da 20, poi `Link rel=next` con `after` uguale all’ultimo identificativo. Un cursore scaduto richiede il riavvio. |
+| `GET /rest/v1/persons/{personId}/block` | Legge `blocking` e `blockedBy` sul profilo altrui. Un errore conserva i vincoli già noti. |
+| `PUT`, `DELETE /rest/v1/persons/{personId}/block` | Nessun corpo. Serve 200 con entrambi i flag e `blocking` coerente. Il blocco interrompe follow e richieste in entrambe le direzioni. Lo sblocco rimuove solo il proprio blocco. |
 | `POST /rest/v1/me/delete/code` | Richiesta esplicita di un codice via email. Il 204 apre una finestra di massimo dieci minuti. Sulle istanze senza supporto (404, 405, 501) l’azione resta indisponibile per la sessione. |
 | `POST /rest/v1/me/delete` | Solo `confirmationCode` come stringa di otto cifre ASCII nello stesso contesto Bearer. Solo 204 conferma la cancellazione. Errori localizzati senza mostrare il corpo della risposta. In caso di esito incerto occorre verificare l’account sul web. |
 | `GET /rest/v1/instance` | Impostazioni legge nome, descrizione, icona, regolamento, privacy, contatto ed email. I campi facoltativi non validi vengono ignorati. Prima di aprire la libreria o aggiungere uno scatto legge il limite di allegati. Prima di ogni invio verifica di nuovo `instanceUploadLimits`, inclusi il limite complessivo multipart e la disponibilità dei video. In assenza di limiti validi nessun file viene inviato. |

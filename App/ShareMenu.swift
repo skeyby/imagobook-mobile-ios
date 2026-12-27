@@ -11,6 +11,14 @@ enum ShareTarget {
         return false
     }
 
+    @MainActor func canShare(using blocks: PersonBlocks) -> Bool {
+        switch self {
+        case .person(let person): blocks.canInteract(person.id)
+        case .post(let post): blocks.canInteract(post.postAuthor.id)
+        case .hashtag: true
+        }
+    }
+
     var reference: MessageShare? {
         switch self {
         case .person(let person): UUID(uuidString: person.id).map(MessageShare.person)
@@ -50,24 +58,41 @@ struct ShareMenu: View {
         let session: Int
     }
 
+    private var blockPerson: Person? {
+        guard case .person(let person) = target, store.supportsBlock(person) else { return nil }
+        return person
+    }
+
+    private var menuLabel: String { blockPerson == nil ? label : L10n.text("block.options") }
+
+    @ViewBuilder private var sharingActions: some View {
+        if case .post(let post) = target {
+            boostAction(post)
+        }
+        Button(L10n.text("share.internal"), systemImage: "envelope") {
+            if let reference = target.reference {
+                presentation = Presentation(session: store.sessionRevision, target: target, reference: reference)
+            }
+        }
+        .disabled(target.reference == nil)
+        if case .post(let post) = target {
+            if ["https", "http"].contains(post.postUri.scheme?.lowercased() ?? ""),
+               MarkdownText.allows(post.postUri) {
+                ShareLink(item: post.postUri) { externalLabel }
+            }
+        } else {
+            ShareLink(item: target.label) { externalLabel }
+        }
+    }
+
     var body: some View {
         Menu {
-            if case .post(let post) = target {
-                boostAction(post)
+            if target.canShare(using: store.blocks) {
+                sharingActions
             }
-            Button(L10n.text("share.internal"), systemImage: "envelope") {
-                if let reference = target.reference {
-                    presentation = Presentation(session: store.sessionRevision, target: target, reference: reference)
-                }
-            }
-            .disabled(target.reference == nil)
-            if case .post(let post) = target {
-                if ["https", "http"].contains(post.postUri.scheme?.lowercased() ?? ""),
-                   MarkdownText.allows(post.postUri) {
-                    ShareLink(item: post.postUri) { externalLabel }
-                }
-            } else {
-                ShareLink(item: target.label) { externalLabel }
+            if let blockPerson {
+                if !store.blocks.restricted(blockPerson.id) { Divider() }
+                BlockButton(id: blockPerson.id, name: blockPerson.displayName)
             }
             if case .post(let post) = target,
                let report = ReportTarget(post: post, viewerID: store.account.person?.id) {
@@ -75,22 +100,25 @@ struct ShareMenu: View {
                 ReportButton(target: report)
             }
         } label: {
-            Image(systemName: target.isPost ? "ellipsis" : "square.and.arrow.up")
+            Image(systemName: (target.isPost || blockPerson != nil) ? "ellipsis" : "square.and.arrow.up")
                 .font(.system(size: style.diameter * 0.4, weight: .medium))
         }
         .menuOrder(.fixed)
         .menuStyle(.button).menuIndicator(.hidden)
         .buttonStyle(style)
-        .accessibilityLabel(label)
+        .accessibilityLabel(menuLabel)
         .accessibilityIdentifier(identifier)
-        .help(target.isPost ? label : L10n.text("share.item", target.label))
+        .help((target.isPost || blockPerson != nil) ? menuLabel : L10n.text("share.item", target.label))
         .alert(item: $boostRequest) { request in
             let title = request.remove ? L10n.text("boost.undoPrompt") : L10n.text("boost.prompt")
             return Alert(title: Text(title), primaryButton: .default(Text(boostLabel(request.remove))) {
                 Task {
                     guard store.sessionRevision == request.session,
+                          store.blocks.canInteract(request.post.postAuthor.id),
                           store.boosts.state(for: request.post).active == request.remove else { return }
-                    await store.boosts.toggle(post: request.post, credentials: store.authorizedCredentials)
+                    await store.boosts.toggle(post: request.post) {
+                        try await store.interactionCredentials(authorID: request.post.postAuthor.id, session: request.session)
+                    }
                 }
             }, secondaryButton: .cancel())
         }
@@ -156,11 +184,15 @@ private struct PrivateShareView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    preview
-                    if let recipient {
-                        compose(recipient)
+                    if target.canShare(using: store.blocks) {
+                        preview
+                        if let recipient {
+                            compose(recipient)
+                        } else {
+                            search
+                        }
                     } else {
-                        search
+                        Text(L10n.text("block.unavailable"))
                     }
                 }
                 .padding()
@@ -219,6 +251,10 @@ private struct PrivateShareView: View {
         }
     }
 
+    private var availableMatches: [ShareRecipient] {
+        matches.filter { store.blocks.canInteract($0.profile.id) }
+    }
+
     private var search: some View {
         VStack(alignment: .leading, spacing: 12) {
             TextField(L10n.text("share.search"), text: Binding(get: { query }, set: {
@@ -240,10 +276,10 @@ private struct PrivateShareView: View {
                 if !(searchError is ProfileSearchHint) {
                     Button(L10n.text("action.retry")) { retry += 1 }
                 }
-            } else if matches.isEmpty && ShareRecipient.searchTerm(query) != nil {
+            } else if availableMatches.isEmpty && ShareRecipient.searchTerm(query) != nil {
                 Text(L10n.text("share.empty")).foregroundStyle(.secondary)
             }
-            ForEach(matches) { item in
+            ForEach(availableMatches) { item in
                 Button {
                     draft.clearError()
                     recipient = item
@@ -297,6 +333,9 @@ private struct PrivateShareView: View {
                 Spacer()
                 Button(L10n.text("share.change")) { matches = []; recipient = nil }
             }
+            if !store.blocks.canInteract(item.profile.id) {
+                Text(L10n.text("block.unavailable")).foregroundStyle(.secondary)
+            }
             TextField(L10n.text("share.note"), text: $draft.text, axis: .vertical)
                 .lineLimit(2...8).textFieldStyle(.roundedBorder)
             if draft.tooLong { Text(L10n.text("share.limit")).foregroundStyle(.red) }
@@ -310,7 +349,7 @@ private struct PrivateShareView: View {
                     else { send(confirmed: false) }
                 } label: { Image(systemName: "paperplane").font(.headline) }
                 .buttonStyle(FeedCircleButtonStyle.profile)
-                .disabled(draft.tooLong || draft.sent)
+                .disabled(draft.tooLong || draft.sent || !store.blocks.canInteract(item.profile.id))
                 .accessibilityLabel(L10n.text("share.send"))
                 .help(L10n.text("share.send"))
             }
@@ -327,10 +366,16 @@ private struct PrivateShareView: View {
     }
 
     private func send(confirmed: Bool) {
-        guard let recipient, submission == nil else { return }
+        guard let recipient, submission == nil, store.blocks.canInteract(recipient.profile.id), target.canShare(using: store.blocks) else { return }
         submission = Task {
             defer { submission = nil }
-            await draft.send(reference, to: recipient.id, api: store.api, confirmRetry: confirmed, credentials: credentials)
+            await draft.send(reference, to: recipient.id, api: store.api, confirmRetry: confirmed) {
+                let auth = try await credentials()
+                guard store.blocks.canInteract(recipient.profile.id), target.canShare(using: store.blocks) else {
+                    throw CancellationError()
+                }
+                return auth
+            }
             if draft.sent, !Task.isCancelled, session == store.sessionRevision {
                 draft.text = ""
                 dismiss()

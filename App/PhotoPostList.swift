@@ -107,7 +107,7 @@ struct PhotoPostList<Header: View>: View {
     }
 
     var body: some View {
-        let posts = feed.posts
+        let posts = feed.posts.filter { !store.blocks.hides($0) }
         let space = scrollSpace
         let viewport = viewportHeight
         ScrollView {
@@ -115,7 +115,7 @@ struct PhotoPostList<Header: View>: View {
                 header()
                 ForEach(posts) { post in
                     PostContentView(post: post, onOpenProfile: onOpenProfile, onOpenPost: onOpenPost)
-                        .task(id: feed.timeline.nextPage) {
+                        .task(id: post.id == posts.last?.id ? feed.timeline.nextPage : nil) {
                             guard post.id == posts.last?.id else { return }
                             await store.loadPhotos(feed, reset: false)
                         }
@@ -129,6 +129,9 @@ struct PhotoPostList<Header: View>: View {
                         .buttonStyle(.bordered)
                     }
                     .padding(24)
+                } else if posts.isEmpty, let next = feed.timeline.nextPage {
+                    // There may be no visible last row to trigger pagination after a block.
+                    Color.clear.frame(height: 1).task(id: next) { await store.loadPhotos(feed, reset: false) }
                 } else if feed.timeline.hasLoaded && posts.isEmpty && !feed.isLoading {
                     ContentUnavailableView(emptyTitle, systemImage: "photo", description: Text(L10n.text("feed.emptyHint")))
                         .padding(.vertical, 40)
@@ -354,11 +357,13 @@ struct PostContentView: View {
     private func updateLike(refreshOnly: Bool) {
         let session = store.sessionRevision
         Task {
-            guard session == store.sessionRevision else { return }
+            guard session == store.sessionRevision, store.blocks.canInteract(post.postAuthor.id) else { return }
             if refreshOnly {
                 await store.likes.refresh(post: post, credentials: store.authorizedCredentials)
             } else {
-                await store.likes.toggle(post: post, credentials: store.authorizedCredentials)
+                await store.likes.toggle(post: post) {
+                    try await store.interactionCredentials(authorID: post.postAuthor.id, session: session)
+                }
             }
             guard session == store.sessionRevision else { return }
             likeError = store.likes.errors[post.id]

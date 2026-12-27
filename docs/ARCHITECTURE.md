@@ -145,6 +145,12 @@ Per foto e video, `PhotoComposerView` passa a `PostComposer` il generatore Imago
 
 `PostComposer` serializza gli invii e conserva la bozza dopo un rifiuto. `MultipartPost` prepara su disco il corpo in blocchi e verifica le dimensioni rispetto ai limiti freschi dell’istanza. Un esito incerto richiede una decisione esplicita sul rischio di duplicati. Il 201 è definitivo anche con una rappresentazione illeggibile. Con il 202 la ricevuta controlla lo stato ogni cinque secondi, si ferma al primo errore e permette di riprendere la lettura. La chiusura interrompe il controllo locale. Il cambio di sessione invalida il compositore.
 
+## Blocco degli account
+
+`PersonBlocks` condivide fra finestre lo stato della sessione. La prima pagina dei blocchi in uscita rileva le istanze senza supporto (404, 405 o 501). Le altre pagine si caricano nelle impostazioni. Il profilo interroga la relazione nelle due direzioni prima di mostrare la galleria. La timeline usa i filtri del server e nasconde subito gli autori e i rilanci bloccati già in memoria, senza richieste per ogni riga. I commenti nascosti conservano la posizione nel thread.
+
+Le conferme appartengono alla finestra che ha avviato l’azione. Le scritture sullo stesso account sono serializzate e invalidano le letture precedenti. Dopo la conferma del server si azzerano lo stato del follow e il cursore della lista. Un errore individuale non disattiva la funzione per tutta l’istanza.
+
 ## Segnalazioni
 
 Il dettaglio presenta un unico modulo per post e commenti. `ReportTarget` verifica gli identificativi, la visibilità e l’autore originale rispetto a `/me`. Esclude contenuti propri, conversazioni dirette, autori eliminati e commenti oscurati. I commenti con `commentHidden` mantengono il posto nel thread e le risposte. Il segnaposto locale nasconde autore, link, allegati e azioni anche quando una pagina successiva oscura un commento già caricato.

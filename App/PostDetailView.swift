@@ -30,14 +30,18 @@ struct PostDetailView: View {
     }
 
     private var contentVisible: Bool {
-        detail.post.map { !$0.postCW || consent == PostContentConsent(post: $0) } ?? false
+        guard let post = detail.post, !store.blocks.restricted(post.postAuthor.id) else { return false }
+        return !post.postCW || consent == PostContentConsent(post: post)
     }
 
     var body: some View {
         @Bindable var reports = reports
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
-                if let post = detail.post {
+                if let post = detail.post, store.blocks.restricted(post.postAuthor.id) {
+                    ContentUnavailableView(L10n.text("post.unavailable"), systemImage: "lock")
+                        .padding(.vertical, 40)
+                } else if let post = detail.post {
                     if contentVisible && post.visualMedia.isEmpty {
                         HStack {
                             AuthorName(author: post.postAuthor, open: account.openAuthor)
@@ -54,7 +58,7 @@ struct PostDetailView: View {
                             Text(error).font(.callout).foregroundStyle(.red).padding(.horizontal, 16)
                         }
                         PostMetadata(post: post)
-                        if let original = post.quotedPost {
+                        if let original = post.quotedPost, !store.blocks.hides(original) {
                             Button { openQuote(original) } label: {
                                 QuoteCard(preview: original.quotePreview)
                             }
@@ -111,7 +115,7 @@ struct PostDetailView: View {
     }
 
     private var canComment: Bool {
-        contentVisible && comments.availability == .available && detail.post?.postVisibility != "direct"
+        contentVisible && store.blocks.canInteract(source.postAuthor.id) && comments.availability == .available && detail.post?.postVisibility != "direct"
     }
 
     private var commentBar: some View {
@@ -344,6 +348,7 @@ struct QuoteCard: View {
 }
 
 private struct CommentRowView: View {
+    @EnvironmentObject private var store: AppStore
     let row: CommentThread.Row
     let reportTarget: ReportTarget?
     let parent: Comment?
@@ -355,11 +360,13 @@ private struct CommentRowView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if row.parentUnavailable || row.depth > 3 {
-                let author = parent.flatMap { $0.commentHidden == true ? nil : $0.commentAuthor.personName }
+                let author = parent.flatMap {
+                    $0.commentHidden == true || store.blocks.restricted($0.commentAuthor.id) ? nil : $0.commentAuthor.personName
+                }
                 Text(author.map { L10n.text("comment.inReplyTo", $0) } ?? L10n.text("comment.noParent"))
                     .font(.caption2).foregroundStyle(.secondary)
             }
-            if comment.commentHidden == true {
+            if comment.commentHidden == true || store.blocks.restricted(comment.commentAuthor.id) {
                 Label(L10n.text("comment.hidden"), systemImage: "eye.slash")
                     .font(.subheadline).foregroundStyle(.secondary)
             } else {
