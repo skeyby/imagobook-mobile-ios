@@ -14,6 +14,27 @@ La lingua dell’app segue le preferenze di sistema per ImagoBook. I cataloghi i
 
 Il target dell'app include [Assets.xcassets](../App/Assets.xcassets) e [AppIcon.icon](../App/AppIcon.icon). La schermata di accesso mostra `ImagoBookLogo`. La Home usa `ImagoSignature` a 40 punti nella barra di 54 punti alla dimensione di testo predefinita. Il rapporto fra le altezze resta costante con Dynamic Type. Le etichette accessibili sono rispettivamente «ImagoBook» e «Imago». Il catalogo seleziona il disegno per il tema corrente e mantiene il riempimento rosso del cuore. Xcode compila l'icona della «a» per iPhone, iPad e Mac.
 
+## Privacy Manifest
+
+Il target ImagoBook include [PrivacyInfo.xcprivacy](../App/PrivacyInfo.xcprivacy) anche per il modulo statico OpenBookCore. `UserDefaults.standard` e `@AppStorage` usano il dominio privato dell’app per ultima istanza, ID pubblico OAuth e pulizia del portachiavi (`CA92.1`). I token restano nel portachiavi. Il manifest dichiara assenza di tracking e omette i domini di tracking.
+
+I dati sono associati all’account per il funzionamento dell’app. L’identità, le relazioni e le interazioni servono anche a personalizzare la Home.
+
+| Categoria | Uso in ImagoBook |
+|---|---|
+| ID utente | Account e identificativi dei profili. |
+| Contatti | Relazioni sociali e blocchi su OpenBook. L’app non accede alla rubrica. |
+| Interazioni | Follow di profili e hashtag, Mi piace e rilanci. |
+| Altri contenuti | Didascalie, CW, testo alternativo, commenti e segnalazioni. |
+| Messaggi | Condivisioni interne con destinatario e messaggio facoltativo. |
+| Foto o video | Acquisizioni e allegati scelti per il post. |
+| Audio | Registrazione sonora dei video. |
+| Posizione approssimativa | Se richiesta, l’app invia coordinate anche precise. Il flusso REST esaminato individua la città durante la richiesta e conserva il suo identificativo. |
+
+Prima della distribuzione verificare la conservazione effettiva di coordinate, metadati degli allegati e termini di ricerca nei servizi e nei log di produzione. Le ricerche REST esaminate non salvano una cronologia. Riesaminare le dichiarazioni se vengono conservati dati ulteriori, secondo le [definizioni Apple](https://developer.apple.com/app-store/app-privacy-details/).
+
+In Release confrontare il plist sorgente con quello alla radice del bundle iOS e in `Contents/Resources` su macOS dopo la decodifica. Per l’archivio di distribuzione confrontare il rapporto privacy di Xcode Organizer con l’informativa pubblicata e le risposte App Privacy in App Store Connect.
+
 ## Accesso e sessione
 
 Il login accetta un dominio con porta facoltativa e sottintende HTTPS. Rifiuta schemi incompleti e porte fuori dall’intervallo 1–65535. HTTP esplicito è ammesso solo per lo sviluppo in loopback, anche con IPv6 tra parentesi quadre.
