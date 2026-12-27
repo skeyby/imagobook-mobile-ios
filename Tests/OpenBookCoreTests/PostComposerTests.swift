@@ -80,6 +80,64 @@ private final class MediaProtocol: URLProtocol, @unchecked Sendable {
         return (PostComposer(file: file, api: api, generator: .init(platform: .iOS, version: "0.1.0")), auth, api)
     }
 
+    @Test func warningIsOptionalAndSharedByTheEntireCarousel() throws {
+        let (draft, _, _) = try setup("mixed")
+        func fields() throws -> [String: Any] {
+            let data = try JSONEncoder().encode(draft.makePost())
+            return try JSONSerialization.jsonObject(with: data) as! [String: Any]
+        }
+        let plain = try fields()
+        #expect(plain["postCW"] == nil && plain["postCWText"] == nil)
+        draft.warning.enabled = true
+        for reason in ["", "  \n "] {
+            draft.warning.reason = reason
+            let protected = try fields()
+            #expect(protected["postCW"] as? Bool == true && protected["postCWText"] == nil)
+        }
+        draft.warning.reason = "  Spoiler \n"
+        draft.append([try attachment("video", mime: "video/mp4").file])
+        draft.moveSelected(by: -1)
+        let carousel = try fields()
+        #expect(carousel["postCW"] as? Bool == true && carousel["postCWText"] as? String == "Spoiler")
+        draft.warning.enabled = false
+        let disabled = try fields()
+        #expect(disabled["postCW"] == nil && disabled["postCWText"] == nil)
+    }
+
+    @Test(arguments: ["", "  Spoiler 🌊\nSecond line  "])
+    func multipartPreservesWarningAndExactUploadSize(reason: String) throws {
+        let (draft, _, _) = try setup("mixed")
+        draft.warning = PostWarning(enabled: true, reason: reason)
+        draft.append([try attachment("video", mime: "video/mp4").file])
+        let post = try draft.makePost()
+        let body = try MultipartPost(draft: post, files: draft.attachments)
+        defer { withExtendedLifetime(body) {} }
+        let bytes = try Data(contentsOf: body.url)
+        #expect(try MultipartPost.bodyByteCount(draft: post, files: draft.attachments) == Int64(bytes.count))
+        let parts = String(decoding: bytes, as: UTF8.self).components(separatedBy: "\r\n\r\n")
+        let json = try #require(parts.dropFirst().first?.components(separatedBy: "\r\n--").first)
+        let fields = try #require(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
+        #expect(fields["postCW"] as? Bool == true)
+        if reason.isEmpty {
+            #expect(fields["postCWText"] == nil)
+        } else {
+            #expect(fields["postCWText"] as? String == "Spoiler 🌊\nSecond line")
+        }
+    }
+
+    @Test func warningLimitCountsTrimmedUnicodeScalarsOnlyWhenEnabled() throws {
+        let (draft, _, _) = try setup("mixed")
+        draft.warning = PostWarning(enabled: true, reason: "  " + String(repeating: "🌊", count: 255))
+        #expect(draft.canSubmit)
+        #expect(try draft.makePost().postCWText?.unicodeScalars.count == 255)
+        draft.warning.reason += "\u{301}"
+        #expect(!draft.canSubmit)
+        #expect(throws: OpenBookError.self) { try draft.makePost() }
+        draft.warning.enabled = false
+        #expect(draft.canSubmit)
+        #expect(try draft.makePost().postCWText == nil)
+    }
+
     @Test func editingPreservesAttachmentIdentityAndAltText() throws {
         let (draft, _, _) = try setup("mixed")
         let first = draft.selected.id

@@ -351,6 +351,25 @@ private final class Transport: URLProtocol, @unchecked Sendable {
         try JSONDecoder().decode(Post.self, from: JSONSerialization.data(withJSONObject: value))
     }
 
+    @Test func sensitivePostWithoutReasonRequiresConsentAndHasGenericPreview() throws {
+        var value = try sample()
+        value["postCW"] = true
+        for reason: Any? in [nil, NSNull(), "", "  \n "] {
+            value["postCWText"] = reason
+            let post = try decode(value)
+            let consent = PostContentConsent(post: post)
+            #expect(consent.requiresConsent)
+            guard case .warning(let title) = post.quotePreview else {
+                Issue.record("Sensitive preview exposed content")
+                continue
+            }
+            #expect(title == L10n.text("warning.title"))
+            var changed = value
+            changed["postCWText"] = "Spoiler"
+            #expect(try consent != PostContentConsent(post: decode(changed)))
+        }
+    }
+
     @Test func metadataPreservesTimestampAndOmitsInvalidFields() throws {
         var value = try sample()
         let date = try decode(value).publishedDate

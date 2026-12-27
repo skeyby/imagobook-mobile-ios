@@ -259,7 +259,7 @@ struct PostContentView: View {
         }
         .onChange(of: currentConsent, initial: true) { _, value in onConsentChange?(value) }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(L10n.text("post.by", post.postAuthor.personName))
+        .accessibilityLabel(covered ? "" : L10n.text("post.by", post.postAuthor.personName))
         .alert(L10n.text("like.title"), isPresented: Binding(get: { likeError != nil }, set: { if !$0 { likeError = nil } })) {
             Button(L10n.text("action.reloadStatus")) { updateLike(refreshOnly: true) }
             Button(L10n.text("action.close"), role: .cancel) { likeError = nil }

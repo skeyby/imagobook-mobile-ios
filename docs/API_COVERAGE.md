@@ -2,7 +2,7 @@
 
 Contratto di riferimento: `../openbook/docs/api/openapi.json` dalla radice del repository. Hash e inventario sono registrati in [api-baseline.json](api-baseline.json); eseguire `python3 Scripts/check_api.py` per verificarli.
 
-La baseline censisce l’intero contratto. Scrittura dei content warning ed EXIF restano fuori da questa fase.
+La baseline censisce l’intero contratto. I dati EXIF restano fuori da questa fase.
 
 Il trasporto di `APIClient` imposta `Accept-Language` sulla lingua risolta per l’app (`it`, `en`, `fi`) anche per la registrazione OAuth, lo scambio e il rinnovo del token e i caricamenti multipart. La pagina di autorizzazione nel browser e i download dei media seguono le preferenze del sistema. Il client accetta risposte con o senza `Content-Language` e `Vary`. La preferenza vale per la singola richiesta.
 
@@ -47,7 +47,9 @@ Durante il login, `invalid_client` invalida la registrazione pubblica salvata pe
 
 I post sono filtrati localmente per allegati `image/*` o `video/*`. Le dimensioni e le descrizioni alternative possono mancare; il carosello mostra immagini e video nell'ordine del server, conservando nel modello anche gli allegati non visualizzati. Le foto visibili e i video usano `mediaUrl` anche nella timeline. Le anteprime video e le copertine CW usano `mediaPreviewUrl`. Le proporzioni definitive vengono dalla foto caricata o da `AVPlayerItem.presentationSize`, senza richiedere nuovi campi. I rilanci conservano autore originale e contesto distinti.
 
-Per `postCW=true`, il client usa `postCWText` nell'avviso e carica soltanto il `mediaPreviewUrl` del primo allegato visivo per mostrarne un'immagine fortemente sfocata. Il contratto consente che questo URL coincida con `mediaUrl`: per le immagini la sfocatura è applicata dal client; per i video questa coincidenza impedisce il download dell'anteprima e lascia una copertura generica. Nessun player viene creato prima della conferma. La conferma rende disponibili carosello e altri allegati; la preview non riceve credenziali API. Nessun endpoint o filtro server aggiuntivo è richiesto.
+In pubblicazione il CW attivo invia `postCW=true` e, solo se valorizzato, `postCWText` senza spazi esterni (massimo 255 scalari Unicode). A interruttore spento entrambi i campi vengono omessi.
+
+Per `postCW=true`, il client usa `postCWText` oppure un avviso generico se il motivo è assente, nullo o vuoto e carica soltanto il `mediaPreviewUrl` del primo allegato visivo per mostrarne un'immagine fortemente sfocata. Il contratto consente che questo URL coincida con `mediaUrl`: per le immagini la sfocatura è applicata dal client; per i video questa coincidenza impedisce il download dell'anteprima e lascia una copertura generica. Nessun player viene creato prima della conferma. La conferma rende disponibili carosello e altri allegati; la preview non riceve credenziali API. Nessun endpoint o filtro server aggiuntivo è richiesto.
 
 Nessuna richiesta condizionale o cache di risposte private persistente. Le letture richiedono una sessione attiva; errori non sono interpretati come feed vuoto. Pagine server vuote e continuazioni ripetute terminano la lettura; una pagina senza immagini o video non la termina. `422` sulla paginazione permette di ripartire dall'inizio.
 

@@ -4,6 +4,8 @@ Documento di lavoro del 15 dicembre 2026. Le proposte generali restano da discut
 
 ## Decisioni confermate
 
+- Un solo interruttore «Contenuto sensibile» sotto «Posizione attuale» attiva il CW per l’intero post. Il motivo è facoltativo e può contenere fino a 255 caratteri.
+
 - Sui profili altrui il pulsante ••• affianca l’avatar a destra e raccoglie condivisioni e blocco. Il lucchetto rosso a sinistra sostituisce il follow per gli account bloccati e permette lo sblocco. Entrambe le operazioni richiedono conferma. Si può bloccare anche dal menu di post e commenti e gestire gli account bloccati dalle impostazioni.
 
 - Nel dettaglio del post il pulsante ••• sostituisce l’icona di condivisione. Le azioni di condivisione precedono «Segnala post». Il menu ••• sulla destra di un commento permette di segnalare quel commento. Il modulo riprende quello di OpenBook Mobile.

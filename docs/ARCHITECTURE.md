@@ -143,6 +143,8 @@ Ogni invio crea un nuovo `PostUploadProgress`. Il delegate di URLSession rifiuta
 
 Per foto e video, `PhotoComposerView` passa a `PostComposer` il generatore ImagoBook con la piattaforma di esecuzione (iOS, iPadOS o macOS) e la versione pubblica del bundle (`CFBundleShortVersionString`). Il numero di build resta locale. Se la versione manca o supera 32 caratteri, viene omessa. `postGenerator` è parte del JSON del post anche nel calcolo della dimensione multipart.
 
+`PostWarning` conserva nella bozza un solo avviso per tutto il carosello. Disattivarlo esclude il motivo dalla validazione e dall’invio. In lettura è il flag `postCW` a richiedere il consenso anche in assenza di testo.
+
 `PostComposer` serializza gli invii e conserva la bozza dopo un rifiuto. `MultipartPost` prepara su disco il corpo in blocchi e verifica le dimensioni rispetto ai limiti freschi dell’istanza. Un esito incerto richiede una decisione esplicita sul rischio di duplicati. Il 201 è definitivo anche con una rappresentazione illeggibile. Con il 202 la ricevuta controlla lo stato ogni cinque secondi, si ferma al primo errore e permette di riprendere la lettura. La chiusura interrompe il controllo locale. Il cambio di sessione invalida il compositore.
 
 ## Blocco degli account

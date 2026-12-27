@@ -40,6 +40,26 @@ public struct PostGenerator: Encodable, Sendable {
     }
 }
 
+public struct PostWarning: Sendable {
+    public static let limit = 255
+    public var enabled: Bool
+    public var reason: String
+
+    public init(enabled: Bool = false, reason: String = "") {
+        self.enabled = enabled
+        self.reason = reason
+    }
+
+    public var length: Int { trimmed.unicodeScalars.count }
+    public var isValid: Bool { !enabled || length <= Self.limit }
+    var trimmed: String { reason.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    func validatedReason() throws -> String? {
+        guard isValid else { throw OpenBookError.message(L10n.text("warning.tooLong")) }
+        return enabled && !trimmed.isEmpty ? trimmed : nil
+    }
+}
+
 struct NewPost: Encodable, Sendable {
     struct Attributes: Encodable, Sendable {
         public let postLocation: PostCoordinates
@@ -47,18 +67,22 @@ struct NewPost: Encodable, Sendable {
 
     public let postContent: String
     public let postVisibility: PostVisibility
+    let postCW: Bool?
+    let postCWText: String?
     let postAttachments: [NewPostAttachment]
     let postGenerator: PostGenerator
     public let postAttributes: Attributes?
 
     init(content: String, visibility: PostVisibility, attachments: [NewPostAttachment],
-         generator: PostGenerator, location: PostCoordinates? = nil) throws {
+         generator: PostGenerator, location: PostCoordinates? = nil, warning: PostWarning = .init()) throws {
         let hasText = !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         guard !attachments.isEmpty, hasText || content.isEmpty else {
             throw OpenBookError.message(L10n.text("composer.missingAttachment"))
         }
         postContent = content
         postVisibility = visibility
+        postCW = warning.enabled ? true : nil
+        postCWText = try warning.validatedReason()
         postAttachments = attachments
         postGenerator = generator
         postAttributes = location.map { Attributes(postLocation: $0) }
@@ -102,6 +126,7 @@ public final class PostComposer {
     public var content = ""
     public var visibility: PostVisibility = .public
     public var location: PostCoordinates?
+    public var warning = PostWarning()
     public private(set) var isSubmitting = false
     public private(set) var uncertain = false
     public private(set) var errorMessage: String?
@@ -121,7 +146,7 @@ public final class PostComposer {
         attachments.firstIndex { $0.altText.unicodeScalars.count > 1000 }
     }
 
-    public var canSubmit: Bool { editable && firstInvalidAltIndex == nil }
+    public var canSubmit: Bool { editable && firstInvalidAltIndex == nil && warning.isValid }
 
     public func select(_ index: Int) {
         guard editable, attachments.indices.contains(index) else { return }
@@ -164,7 +189,7 @@ public final class PostComposer {
         }
         let empty = content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         return try NewPost(content: empty ? "" : content, visibility: visibility, attachments: metadata,
-                           generator: generator, location: location)
+                           generator: generator, location: location, warning: warning)
     }
 
     public func allowAnotherAttempt() {

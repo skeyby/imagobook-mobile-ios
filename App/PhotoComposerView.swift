@@ -100,7 +100,12 @@ struct PhotoComposerView: View {
                         receipt(result, draft: draft)
                     } else {
                         GeometryReader { area in
-                            editor(draft, availableSize: area.size)
+                            ScrollViewReader { proxy in
+                                editor(draft, availableSize: area.size)
+                                    .onChange(of: draft.warning.enabled) { _, enabled in
+                                        if enabled { proxy.scrollTo("compose-options", anchor: .bottom) }
+                                    }
+                            }
                         }
                     }
                 } else if library {
@@ -311,6 +316,7 @@ struct PhotoComposerView: View {
                     .padding(.top, 14)
                     .padding(.horizontal, 12)
                     .padding(.bottom, 20)
+                    .id("compose-options")
             }
             .font(.subheadline)
             .disabled(submission != nil || draft.uncertain)
@@ -498,6 +504,8 @@ struct PhotoComposerView: View {
                         .font(.caption).foregroundStyle(.secondary)
                         .padding(.bottom, 12).padding(.leading, 32)
                 }
+                Divider().padding(.leading, 32)
+                warningOptions($draft.warning)
             }
             .padding(.horizontal, 14)
             .background { card.fill(FeedAppearance.caption(for: scheme)) }
@@ -509,6 +517,43 @@ struct PhotoComposerView: View {
             }
             .font(.caption).foregroundStyle(.secondary)
             .padding(.horizontal, 6)
+        }
+    }
+
+    @ViewBuilder private func warningOptions(_ warning: Binding<PostWarning>) -> some View {
+        Toggle(isOn: warning.enabled) {
+            HStack(spacing: 10) {
+                rowIcon("eye.slash")
+                Text(L10n.text("warning.sensitive")).fontWeight(.medium)
+            }
+        }
+        .toggleStyle(.switch)
+        .frame(minHeight: 52)
+        .accessibilityIdentifier("compose-warning")
+        if warning.wrappedValue.enabled {
+            let value = warning.wrappedValue
+            VStack(alignment: .leading, spacing: 8) {
+                TextField(L10n.text("warning.reason"), text: warning.reason, axis: .vertical)
+                    .textFieldStyle(.plain)
+                    .lineLimit(1...5)
+                    .accessibilityLabel(L10n.text("warning.reason"))
+                    .accessibilityIdentifier("compose-warning-reason")
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    if value.isValid {
+                        Text(L10n.text("warning.explanation"))
+                    } else {
+                        Text(L10n.text("warning.tooLong")).foregroundStyle(.red)
+                    }
+                    Spacer(minLength: 0)
+                    Text(verbatim: "\(value.length) / \(PostWarning.limit)")
+                        .monospacedDigit()
+                        .fixedSize()
+                        .foregroundStyle(value.isValid ? Color.secondary : Color.red)
+                }
+                .font(.caption).foregroundStyle(.secondary)
+            }
+            .padding(.leading, 32)
+            .padding(.bottom, 14)
         }
     }
 
