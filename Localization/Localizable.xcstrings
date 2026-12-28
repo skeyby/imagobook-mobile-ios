@@ -1049,29 +1049,6 @@
         }
       }
     },
-    "camera.noJPEG" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This camera doesn’t support JPEG photos."
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kamera ei tue JPEG-kuvia."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "La fotocamera non supporta foto JPEG."
-          }
-        }
-      }
-    },
     "camera.photoFailed" : {
       "extractionState" : "manual",
       "localizations" : {

@@ -23,30 +23,6 @@ private struct PickedMedia: Transferable, Sendable {
     }
 }
 
-private func jpegCopy(of file: DraftMediaFile) throws -> DraftMediaFile {
-    let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).jpg")
-    defer { try? FileManager.default.removeItem(at: url) }
-    guard let source = CGImageSourceCreateWithURL(file.url as CFURL, nil) else {
-        throw OpenBookError.message(L10n.text("import.unreadable"))
-    }
-    let index = CGImageSourceGetPrimaryImageIndex(source)
-    guard let properties = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any],
-          let width = properties[kCGImagePropertyPixelWidth] as? Int,
-          let height = properties[kCGImagePropertyPixelHeight] as? Int,
-          width > 0, height > 0, width <= 64_000_000 / height,
-          let image = CGImageSourceCreateThumbnailAtIndex(source, index, [
-              kCGImageSourceCreateThumbnailFromImageAlways: true,
-              kCGImageSourceCreateThumbnailWithTransform: true,
-              kCGImageSourceThumbnailMaxPixelSize: max(width, height)
-          ] as CFDictionary),
-          let target = CGImageDestinationCreateWithURL(url as CFURL, UTType.jpeg.identifier as CFString, 1, nil) else {
-        throw OpenBookError.message(L10n.text("import.copyFailed"))
-    }
-    CGImageDestinationAddImage(target, image, [kCGImageDestinationLossyCompressionQuality: 0.94] as CFDictionary)
-    guard CGImageDestinationFinalize(target) else { throw OpenBookError.message(L10n.text("import.jpegFailed")) }
-    return try DraftMediaFile(copying: url, mimeType: "image/jpeg")
-}
-
 private extension PostVisibility {
     var icon: String {
         switch self {
@@ -68,6 +44,7 @@ struct PhotoComposerView: View {
     private enum Source { case camera, library }
     @State private var requestedSource: Source?
     @State private var addingCapture = false
+    @State private var capture: DraftMediaFile?
     @State private var pickerLimits: InstanceUploadLimits?
     @State private var pickerLimit = 1
     @State private var selection: [PhotosPickerItem] = []
@@ -82,7 +59,7 @@ struct PhotoComposerView: View {
     @State private var checkRevision = 0
     @State private var checkError: String?
 
-    private var importing: Bool { requestedSource != nil || !selection.isEmpty }
+    private var importing: Bool { requestedSource != nil || capture != nil || !selection.isEmpty }
 
     private var cancelLabel: String {
         if importing { return L10n.text("action.cancel") }
@@ -111,7 +88,7 @@ struct PhotoComposerView: View {
                 } else if library {
                     Color.clear
                 } else {
-                    PostCamera(busy: $cameraBusy, onLibrary: { requestedSource = .library }, onCapture: { prepare([$0]) })
+                    PostCamera(busy: $cameraBusy, onLibrary: { requestedSource = .library }, onCapture: { capture = $0 })
                 }
             }
             .background { FeedAppearance.background(for: scheme).ignoresSafeArea() }
@@ -124,6 +101,7 @@ struct PhotoComposerView: View {
                     Button {
                         if importing {
                             requestedSource = nil
+                            capture = nil
                             selection = []
                             pickerLimits = nil
                         } else if addingCapture { addingCapture = false }
@@ -160,7 +138,7 @@ struct PhotoComposerView: View {
             published()
             dismiss()
         }
-        .interactiveDismissDisabled(cameraBusy || !selection.isEmpty || (draft != nil && draft?.publication == nil))
+        .interactiveDismissDisabled(cameraBusy || importing || (draft != nil && draft?.publication == nil))
         .task(id: requestedSource) {
             guard let source = requestedSource else { return }
             defer { if !Task.isCancelled { requestedSource = nil } }
@@ -179,6 +157,15 @@ struct PhotoComposerView: View {
                     pickerLimit = remaining
                     library = true
                 }
+            } catch { if !Task.isCancelled { importError = error.localizedDescription } }
+        }
+        .task(id: capture?.id) {
+            guard let file = capture else { return }
+            defer { if capture?.id == file.id { capture = nil } }
+            do {
+                let ready = try await PostPhoto.shared.prepare(file)
+                guard !Task.isCancelled, capture?.id == file.id else { return }
+                prepare([ready])
             } catch { if !Task.isCancelled { importError = error.localizedDescription } }
         }
         .photosPicker(isPresented: $library, selection: $selection, maxSelectionCount: pickerLimit,
@@ -203,12 +190,7 @@ struct PhotoComposerView: View {
                         throw OpenBookError.message(L10n.text("import.fileFailed"))
                     }
                     try Task.checkCancellation()
-                    let file: DraftMediaFile
-                    if ["image/heic", "image/heif"].contains(media.file.mimeType) {
-                        file = try await Task.detached(priority: .userInitiated) {
-                            try jpegCopy(of: media.file)
-                        }.value
-                    } else { file = media.file }
+                    let file = try await PostPhoto.shared.prepare(media.file)
                     try pickerLimits.validate(file, position: existing + files.count + 1)
                     files.append(file)
                 }

@@ -21,7 +21,7 @@ Documento di lavoro del 15 dicembre 2026. Le proposte generali restano da discut
 - Le foto visibili usano la massima risoluzione disponibile via REST anche in Home, sui profili e negli hashtag. Il pinch ingrandisce temporaneamente la foto fino a 6× senza aprire il dettaglio. Al rilascio si torna alla posizione originale. Il doppio tocco resta dedicato al Mi piace.
 
 - Primo compositore dalla Home con un pulsante centrale in basso delle dimensioni dell’avatar profilo. La fotocamera parte in modalità foto e offre la scelta dalla libreria e la modalità video. La pagina successiva dà priorità al media e permette di aggiungere descrizione, testo alternativo e posizione. Il primo giro con un solo allegato è stato esteso nella fase 3.
-- Quando si sceglie una foto HEIC/HEIF dalla libreria, l’app crea automaticamente una copia JPEG per il post. L’originale resta intatto e l’utente riceve un avviso solo in caso di errore.
+- La fotocamera preferisce HEIC. Per gli scatti e le importazioni HEIC/HEIF l’app crea automaticamente una copia AVIF per il post, preservando l’HDR quando possibile e usando JPEG come alternativa. L’originale resta intatto e l’utente riceve un avviso solo in caso di errore.
 
 
 - Biografie e commenti rendono navigabili gli hashtag e le menzioni complete come nelle didascalie. La pagina hashtag riprende la testata del profilo con un grande # centrale e la condivisione del tag. Il pulsante + segue subito il tag sulla propria istanza. La spunta chiede conferma per smettere di seguirlo. Sulle istanze prive della rotta il pulsante resta disabilitato con una spiegazione, senza bloccare la galleria.

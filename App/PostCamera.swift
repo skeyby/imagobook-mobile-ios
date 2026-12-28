@@ -1,4 +1,5 @@
 import AVFoundation
+import UniformTypeIdentifiers
 import SwiftUI
 import OpenBookCore
 
@@ -48,7 +49,10 @@ private final class CameraDriver: NSObject, AVCapturePhotoCaptureDelegate, AVCap
             session.beginConfiguration()
             session.addInput(input)
             if session.canSetSessionPreset(.high) { session.sessionPreset = .high }
-            if session.canAddOutput(photos) { session.addOutput(photos) }
+            if session.canAddOutput(photos) {
+                session.addOutput(photos)
+                photos.maxPhotoQualityPrioritization = .quality
+            }
             if session.canAddOutput(movies) { session.addOutput(movies) }
             session.commitConfiguration()
             device = camera
@@ -139,11 +143,13 @@ private final class CameraDriver: NSObject, AVCapturePhotoCaptureDelegate, AVCap
                 let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).mov")
                 movies.startRecording(to: url, recordingDelegate: self)
             } else {
-                guard photos.availablePhotoCodecTypes.contains(.jpeg) else {
-                    stream.continuation.yield(.failed(L10n.text("camera.noJPEG")))
+                let codecs = photos.availablePhotoCodecTypes
+                guard let codec = [AVVideoCodecType.hevc, .jpeg].first(where: codecs.contains) else {
+                    stream.continuation.yield(.failed(L10n.text("camera.captureUnavailable")))
                     return
                 }
-                let settings = AVCapturePhotoSettings(format: [AVVideoCodecKey: AVVideoCodecType.jpeg])
+                let settings = AVCapturePhotoSettings(format: [AVVideoCodecKey: codec])
+                settings.photoQualityPrioritization = photos.maxPhotoQualityPrioritization
                 pendingPhotoID = settings.uniqueID
                 photos.capturePhoto(with: settings, delegate: self)
             }
@@ -178,15 +184,17 @@ private final class CameraDriver: NSObject, AVCapturePhotoCaptureDelegate, AVCap
     private func finishPhoto(id: Int64, data: Data?) {
         guard active, pendingPhotoID == id else { return }
         pendingPhotoID = nil
-        guard let data else {
+        guard let data, let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let identifier = CGImageSourceGetType(source), let type = UTType(identifier as String),
+              let ext = type.preferredFilenameExtension, let mime = type.preferredMIMEType else {
             stream.continuation.yield(.failed(L10n.text("camera.photoFailed")))
             return
         }
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).jpg")
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID()).\(ext)")
         defer { try? FileManager.default.removeItem(at: url) }
         do {
             try data.write(to: url, options: .atomic)
-            stream.continuation.yield(.captured(try DraftMediaFile(copying: url, mimeType: "image/jpeg")))
+            stream.continuation.yield(.captured(try DraftMediaFile(copying: url, mimeType: mime)))
         } catch { stream.continuation.yield(.failed(error.localizedDescription)) }
     }
 

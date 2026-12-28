@@ -61,8 +61,10 @@ or unfollow the topic when your instance supports it.
 1. Select the camera at the bottom of Home. Take a photo, switch to video
    or choose media from your library.
 2. Add more items with **+**. Use the arrows to select each item and
-   describe it in **Alt text**. ImagoBook converts HEIC and HEIF photos
-   to JPEG for upload. Originals in your library stay unchanged.
+   describe it in **Alt text**. ImagoBook prefers HEIC for camera
+   photos and converts HEIC and HEIF files to AVIF for upload when supported.
+   It preserves HDR where possible and falls back to JPEG if needed.
+   Your library originals stay unchanged.
 3. Write one caption for the entire post. Choose the audience and decide
    whether to share a location or add a content warning. The warning can
    have an optional explanation.
