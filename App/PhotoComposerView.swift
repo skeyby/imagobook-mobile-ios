@@ -413,93 +413,84 @@ struct PhotoComposerView: View {
     private func publicationOptions(_ draft: PostComposer) -> some View {
         @Bindable var draft = draft
         let card = RoundedRectangle(cornerRadius: 12, style: .continuous)
-        return VStack(alignment: .leading, spacing: 10) {
-            VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    rowIcon("text.alignleft")
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text(L10n.text("post.title")).fontWeight(.medium)
-                        TextField(L10n.text("composer.caption"), text: $draft.content, axis: .vertical)
-                            .textFieldStyle(.plain)
-                            .lineLimit(2...8)
-                            .accessibilityLabel(L10n.text("post.title"))
-                            .accessibilityIdentifier("compose-caption")
-                    }
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 10) {
+                rowIcon("text.alignleft")
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(L10n.text("post.title")).fontWeight(.medium)
+                    TextField(L10n.text("composer.caption"), text: $draft.content, axis: .vertical)
+                        .textFieldStyle(.plain)
+                        .lineLimit(2...8)
+                        .accessibilityLabel(L10n.text("post.title"))
+                        .accessibilityIdentifier("compose-caption")
                 }
-                .padding(.vertical, 14)
-                Divider().padding(.leading, 32)
-                Menu {
-                    Picker(L10n.text("field.visibility"), selection: $draft.visibility) {
-                        ForEach(PostVisibility.allCases) { Text($0.title).tag($0) }
-                    }
-                } label: {
-                    HStack(spacing: 10) {
-                        rowIcon(draft.visibility.icon)
-                        ViewThatFits(in: .horizontal) {
-                            HStack(spacing: 4) {
-                                Text(L10n.text("field.visibility")).fontWeight(.medium)
-                                Spacer(minLength: 0)
-                                Text(draft.visibility.title).foregroundStyle(.secondary)
-                            }
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(L10n.text("field.visibility")).fontWeight(.medium)
-                                Text(draft.visibility.title).foregroundStyle(.secondary)
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.vertical, 10)
+            }
+            .padding(.vertical, 14)
+            Divider().padding(.leading, 32)
+            Menu {
+                Picker(L10n.text("field.visibility"), selection: $draft.visibility) {
+                    ForEach(PostVisibility.allCases) { Text($0.title).tag($0) }
+                }
+            } label: {
+                HStack(spacing: 10) {
+                    rowIcon(draft.visibility.icon)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: 4) {
+                            Text(L10n.text("field.visibility")).fontWeight(.medium)
+                            Spacer(minLength: 0)
+                            Text(draft.visibility.title).foregroundStyle(.secondary)
                         }
-                        Image(systemName: "chevron.up.chevron.down")
-                            .font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(L10n.text("field.visibility")).fontWeight(.medium)
+                            Text(draft.visibility.title).foregroundStyle(.secondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 10)
                     }
-                    .frame(minHeight: 52)
-                    .contentShape(Rectangle())
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.caption.weight(.medium)).foregroundStyle(.secondary)
                 }
-                .menuStyle(.button)
-                .buttonStyle(.plain)
-                .menuIndicator(.hidden)
-                .accessibilityLabel(L10n.text("field.visibility"))
-                .accessibilityValue(draft.visibility.title)
-                .accessibilityIdentifier("compose-visibility")
-                Divider().padding(.leading, 32)
-                Toggle(isOn: Binding(get: { location.isPending || draft.location != nil }, set: { enabled in
-                    location.cancel()
-                    draft.location = nil
-                    if enabled { location.start { draft.location = $0 } }
-                })) {
-                    HStack(spacing: 10) {
-                        rowIcon("mappin.and.ellipse")
-                        Text(L10n.text("location.current")).fontWeight(.medium)
-                    }
-                }
-                .toggleStyle(.switch)
                 .frame(minHeight: 52)
-                .accessibilityIdentifier("compose-location")
-                if location.isPending {
-                    ProgressView(L10n.text("location.locating")).controlSize(.small)
-                        .padding(.bottom, 12).padding(.leading, 32)
-                }
-                if let message = location.message {
-                    Text(message).foregroundStyle(.secondary).font(.caption)
-                        .padding(.bottom, 12).padding(.leading, 32)
-                } else if draft.location != nil {
-                    Text(L10n.text("location.explain"))
-                        .font(.caption).foregroundStyle(.secondary)
-                        .padding(.bottom, 12).padding(.leading, 32)
-                }
-                Divider().padding(.leading, 32)
-                warningOptions($draft.warning)
+                .contentShape(Rectangle())
             }
-            .padding(.horizontal, 14)
-            .background { card.fill(FeedAppearance.caption(for: scheme)) }
-            .overlay { FeedOutline(shape: card) }
-
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Image(systemName: "info.circle").accessibilityHidden(true)
-                Text(L10n.text("location.metadata"))
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .menuIndicator(.hidden)
+            .accessibilityLabel(L10n.text("field.visibility"))
+            .accessibilityValue(draft.visibility.title)
+            .accessibilityIdentifier("compose-visibility")
+            Divider().padding(.leading, 32)
+            Toggle(isOn: Binding(get: { location.isPending || draft.location != nil }, set: { enabled in
+                location.cancel()
+                draft.location = nil
+                if enabled { location.start { draft.location = $0 } }
+            })) {
+                HStack(spacing: 10) {
+                    rowIcon("mappin.and.ellipse")
+                    Text(L10n.text("location.current")).fontWeight(.medium)
+                }
             }
-            .font(.caption).foregroundStyle(.secondary)
-            .padding(.horizontal, 6)
+            .toggleStyle(.switch)
+            .frame(minHeight: 52)
+            .accessibilityIdentifier("compose-location")
+            if location.isPending {
+                ProgressView(L10n.text("location.locating")).controlSize(.small)
+                    .padding(.bottom, 12).padding(.leading, 32)
+            }
+            if let message = location.message {
+                Text(message).foregroundStyle(.secondary).font(.caption)
+                    .padding(.bottom, 12).padding(.leading, 32)
+            } else if draft.location != nil {
+                Text(L10n.text("location.explain"))
+                    .font(.caption).foregroundStyle(.secondary)
+                    .padding(.bottom, 12).padding(.leading, 32)
+            }
+            Divider().padding(.leading, 32)
+            warningOptions($draft.warning)
         }
+        .padding(.horizontal, 14)
+        .background { card.fill(FeedAppearance.caption(for: scheme)) }
+        .overlay { FeedOutline(shape: card) }
     }
 
     @ViewBuilder private func warningOptions(_ warning: Binding<PostWarning>) -> some View {

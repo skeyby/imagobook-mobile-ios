@@ -8,11 +8,8 @@ struct PhotoContentWarningView: View {
     let warning: String?
     var preferredHeight: CGFloat? = nil
     let onReveal: () -> Void
-    @State private var width: CGFloat = 0
-    @State private var loadedAspectRatio: CGFloat?
 
-    private var aspectRatio: CGFloat {
-        if let loadedAspectRatio { return loadedAspectRatio }
+    private var placeholderRatio: CGFloat {
         if let photo, let width = photo.mediaWidth, let height = photo.mediaHeight, width > 0, height > 0 {
             return CGFloat(width) / CGFloat(height)
         }
@@ -25,58 +22,66 @@ struct PhotoContentWarningView: View {
 
     var body: some View {
         Button(action: onReveal) {
-            VStack(spacing: 12) {
-                Label(L10n.text("warning.title"), systemImage: "eye.slash")
-                    .font(.subheadline.weight(.medium))
-                if let warningText {
-                    Text(warningText).font(.headline)
+            AsyncImage(url: photo?.imagePreviewURL) { phase in
+                ZStack {
+                    // Let SwiftUI measure the preview and the label in the same pass.
+                    // Writing the measured ratio back to state can cycle during scrolling.
+                    if let preferredHeight {
+                        Color.clear.frame(height: preferredHeight)
+                    } else if let image = phase.image {
+                        image.resizable().scaledToFit()
+                            .fixedSize(horizontal: false, vertical: true)
+                            .hidden()
+                    } else {
+                        Color.clear.aspectRatio(placeholderRatio, contentMode: .fit)
+                    }
+                    warningLabel
                 }
-                #if os(macOS)
-                Text(L10n.text("warning.click")).font(.subheadline)
-                #else
-                Text(L10n.text("warning.tap")).font(.subheadline)
-                #endif
-            }
-            .multilineTextAlignment(.center)
-            .fixedSize(horizontal: false, vertical: true)
-            .foregroundStyle(.primary)
-            .padding(20)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
-            .padding(24)
-            .frame(maxWidth: .infinity)
-            .frame(minHeight: preferredHeight ?? (width > 0 ? width / aspectRatio : 240))
-            .background {
-                GeometryReader { geometry in
+                .background {
                     Rectangle().fill(.quaternary)
                         .overlay {
-                            if let photo, let preview = photo.imagePreviewURL {
-                                AsyncImage(url: preview) { phase in
-                                    if let image = phase.image {
-                                        FullWidthPhoto(image: image, width: geometry.size.width) { ratio in
-                                            guard ratio.isFinite, ratio > 0, loadedAspectRatio != ratio else { return }
-                                            loadedAspectRatio = ratio
-                                        }
-                                        // Overscan keeps blur edges out of the card. Text can
-                                        // expand its height for large type or long warnings.
-                                        .scaleEffect(max(1.15, geometry.size.height / max(1, geometry.size.width / aspectRatio) * 1.15))
+                            if let image = phase.image {
+                                GeometryReader { geometry in
+                                    image.resizable().scaledToFill()
                                         .frame(width: geometry.size.width, height: geometry.size.height)
+                                        .scaleEffect(1.15)
                                         .blur(radius: max(40, geometry.size.width * 0.14), opaque: true)
-                                    }
                                 }
                             }
                         }
                         .clipped()
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                 }
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
+                .contentShape(Rectangle())
             }
-            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(warningText.map { L10n.text("warning.description", $0) } ?? L10n.text("warning.title"))
         .accessibilityHint(L10n.text("warning.showMedia"))
         .accessibilityIdentifier("content-warning-reveal")
+    }
+
+    private var warningLabel: some View {
+        VStack(spacing: 12) {
+            Label(L10n.text("warning.title"), systemImage: "eye.slash")
+                .font(.subheadline.weight(.medium))
+            if let warningText {
+                Text(warningText).font(.headline)
+            }
+            #if os(macOS)
+            Text(L10n.text("warning.click")).font(.subheadline)
+            #else
+            Text(L10n.text("warning.tap")).font(.subheadline)
+            #endif
+        }
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+        .foregroundStyle(.primary)
+        .padding(20)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .padding(24)
+        .frame(maxWidth: .infinity)
     }
 }

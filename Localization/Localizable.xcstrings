@@ -3786,29 +3786,6 @@
         }
       }
     },
-    "location.metadata" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The original file may contain the capture location even when location sharing is off."
-          }
-        },
-        "fi" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alkuperäinen tiedosto voi sisältää kuvauspaikan, vaikka sijainnin jakaminen olisi pois käytöstä."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il file originale può contenere la posizione dello scatto anche se non condividi la posizione attuale."
-          }
-        }
-      }
-    },
     "location.rejected" : {
       "extractionState" : "manual",
       "localizations" : {
