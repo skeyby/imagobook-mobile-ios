@@ -107,6 +107,11 @@ Estensione concordata: un pulsante con occhio barrato permette di richiudere il 
 - Il tocco sull’hashtag apre lo stream dei post già noti all’istanza, filtrato localmente per foto/video, con lo stesso scorrimento infinito, carosello, CW e Mi piace della Home. La paginazione del feed hashtag resta distinta da quella della timeline.
 - Il testo ordinario della preview continua ad aprire il post. Codice, URL ordinari e alt text delle immagini Markdown non diventano menzioni/hashtag. Nessuna schermata di ricerca generale o importazione remota fa parte di questo giro.
 
+## Ricerca confermata nel menu account
+
+- Cerca profili e hashtag insieme o separatamente con `@` e `#`. Servono due caratteri oltre al prefisso.
+- Indietro torna ai risultati. Chiudendo la ricerca si ritrova la schermata di partenza. Nessuna cronologia persistente.
+
 ## Estensione concordata: testata a scomparsa
 
 - Titolo della Home abbreviato in «Imago».
@@ -145,7 +150,7 @@ Fonte verificata: [`openapi.json`](https://github.com/skeyby/openbook/blob/main/
 | Pubblicazione | Multipart con foto, didascalia anche vuota in presenza di allegati, ordine, testi alternativi e visibilità. Limiti da `/instance`; località opzionale risolta dal server a una città. |
 | Video | Lettura da `postAttachments`, con URL, MIME type e dimensioni opzionali, usata nell'estensione concordata. Se la pubblicazione video è abilitata dall'istanza, l'invio è differito (`202` e monitoraggio), distinto dal successo immediato `201`. |
 | Interazioni | Like dei post, commenti/risposte, follow e richieste di follow, rilanci, collezioni e notifiche sono documentati. I like dei commenti sono leggibili ma non modificabili via API. |
-| Ricerca | Ricerca profili, senza paginazione; il contratto letto non documenta una ricerca generale di foto o didascalie. |
+| Ricerca | Ricerca profili e hashtag, senza paginazione; il contratto letto non documenta una ricerca generale di foto o didascalie. |
 | Funzioni ulteriori | Non sono documentati endpoint per Stories, Reels dedicati o modifica del profilo. Non sono promesse per la prima versione. |
 
 ## Regole del feed fotografico

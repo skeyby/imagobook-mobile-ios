@@ -9,6 +9,7 @@ struct AccountMenuView: View {
     let isLoading: Bool
     let availableWidth: CGFloat
     let onOpenProfile: (String) -> Void
+    let onSearch: () -> Void
     let onRefresh: () -> Void
     let onSettings: () -> Void
     @ScaledMetric(relativeTo: .body) private var avatarSize = 28
@@ -57,6 +58,8 @@ struct AccountMenuView: View {
                 .disabled(store.account.isLoading)
             }
 
+            Button(action: onSearch) { row(L10n.text("search.title"), systemImage: "magnifyingglass") }
+                .accessibilityIdentifier("account-search")
             Button(action: onRefresh) { row(L10n.text("action.refresh"), systemImage: "arrow.clockwise") }
                 .disabled(isLoading)
 

@@ -56,6 +56,16 @@ the person. Select the clock or checkmark and confirm to withdraw the
 request or unfollow. On a hashtag page, use the plus or checkmark to follow
 or unfollow the topic when your instance supports it.
 
+## Search profiles and hashtags
+
+Open the avatar menu and choose **Search**. Type at least two characters.
+Try `helsinki` for both sections, `@helsinki` for profiles or `#helsinki` for
+hashtags. A checkmark marks hashtags you follow. You can also open a valid
+hashtag directly if it is missing from the suggestions.
+
+Choose a result to open its feed. Back returns to the results. Close the
+panel to return to your original screen. The app keeps no search history.
+
 ## Publish a post
 
 1. Select the camera at the bottom of Home. Take a photo, switch to video
@@ -148,7 +158,6 @@ it requires a code sent by email and a final confirmation.
   from other servers may be missing.
 - You can write top-level text comments. You can read nested replies,
   but you can’t post one, edit a comment or attach media to a comment.
-- Private sharing is outbound only. ImagoBook has no chat inbox, notification
-  center or general search screen.
+- Private sharing is outbound only. ImagoBook has no chat inbox or notification center.
 - Video playback depends on formats supported by your device. If a video
   fails to load, use the retry control.

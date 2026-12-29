@@ -119,20 +119,20 @@ final class VideoPlaybackCoordinator {
         stop()
     }
 
-    @ObservationIgnored private var composers = 0
+    @ObservationIgnored private var overlays = 0
 
-    func suspendForComposer() {
-        composers += 1
+    func suspendForOverlay() {
+        overlays += 1
         stop()
     }
 
-    func resumeAfterComposer() {
-        composers = max(0, composers - 1)
+    func resumeAfterOverlay() {
+        overlays = max(0, overlays - 1)
         choose()
     }
 
     private func choose(preferred: UUID? = nil) {
-        guard sceneActive, composers == 0 else { return }
+        guard sceneActive, overlays == 0 else { return }
         if fullscreenOwner != nil { return }
         let best: UUID?
         // An explicit selection overrides autoplay only for this decision.

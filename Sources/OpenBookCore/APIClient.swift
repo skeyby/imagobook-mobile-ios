@@ -80,6 +80,16 @@ public struct APIClient: Sendable {
         return person
     }
 
+    public func search(_ query: DiscoveryQuery, credentials: Credentials) async throws -> DiscoveryResults {
+        var parameters = [URLQueryItem(name: "q", value: query.term)]
+        if let scope = query.scope { parameters.append(.init(name: "type", value: scope.rawValue)) }
+        var request = URLRequest(url: credentials.instance.url("/rest/v1/search", query: parameters))
+        request.setValue("Bearer \(credentials.accessToken)", forHTTPHeaderField: "Authorization")
+        let (result, response): (DiscoveryResults, HTTPURLResponse) = try await decode(request)
+        guard response.statusCode == 200 else { throw OpenBookError.message(L10n.text("profile.searchUnexpected")) }
+        return try result.scoped(to: query)
+    }
+
     public func searchProfiles(query: String, credentials: Credentials) async throws -> [PersonReference] {
         struct Search: Decodable { let profiles: [PersonReference] }
         var request = URLRequest(url: credentials.instance.url("/rest/v1/search", query: [
@@ -565,7 +575,12 @@ public struct APIClient: Sendable {
             case 401: fallback = L10n.text("auth.revoked")
             case 403: fallback = L10n.text("server.forbidden")
             case 404: fallback = L10n.text("server.missing")
-            case 422 where request.url?.path == "/rest/v1/search": throw ProfileSearchHint()
+            case 422 where request.url?.path == "/rest/v1/search":
+                if let url = request.url,
+                   URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.contains(URLQueryItem(name: "type", value: "hashtag")) == true,
+                   let fields = (try? JSONDecoder().decode(Validation.self, from: data))?.errors.keys,
+                   Set(fields) == ["type"] { throw SearchCapabilityError.unsupported }
+                throw ProfileSearchHint()
             case 422 where request.httpMethod == "POST" && request.url?.lastPathComponent == "comments":
                 fallback = L10n.text("comment.invalid")
             case 422 where uploadFile != nil: fallback = L10n.text("upload.invalid")

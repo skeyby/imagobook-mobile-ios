@@ -27,6 +27,8 @@ struct PhotoTimelineView: View {
     @State private var path: [ImagoRoute] = []
     @State private var availableWidth: CGFloat = 360
     @State private var moderation = BlockPresentation()
+    @State private var search: SearchSession?
+    @State private var returningSearches: [Int: SearchSession] = [:]
     @State private var composing = false
     @State private var header = ScrollHeaderState()
     @ScaledMetric(relativeTo: .headline) private var headerHeight = 54
@@ -40,6 +42,64 @@ struct PhotoTimelineView: View {
     }
 
     var body: some View {
+        navigation
+            #if os(iOS)
+            .ignoresSafeArea(.keyboard, edges: search == nil ? [] : .bottom)
+            .allowsHitTesting(search == nil)
+            .accessibilityHidden(search != nil)
+            .overlay {
+                if let search {
+                    GeometryReader { geometry in
+                        ZStack(alignment: .bottom) {
+                            Color.black.opacity(0.25).ignoresSafeArea()
+                                .onTapGesture { self.search = nil }
+                                .accessibilityHidden(true)
+                            panel(search, height: max(0, (geometry.size.height - 92) * 0.75))
+                                .frame(maxWidth: 500)
+                                .padding(12)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
+                }
+            }
+            #else
+            .overlay(alignment: .topTrailing) {
+                Color.clear.frame(width: 1, height: 1)
+                    .popover(item: $search, arrowEdge: .top) { session in
+                        panel(session, height: 360).frame(width: 340)
+                    }
+                    .padding(.trailing, 38)
+            }
+            #endif
+            .onChange(of: path.count) { old, new in
+                guard new < old else { return }
+                search = returningSearches.removeValue(forKey: new)
+                returningSearches = returningSearches.filter { $0.key < new }
+            }
+            .onChange(of: store.sessionRevision) {
+                search = nil
+                returningSearches.removeAll()
+            }
+    }
+
+    private func panel(_ session: SearchSession, height: CGFloat) -> some View {
+        SearchPanel(session: session, maxHeight: height, close: { search = nil }) { route in
+            openResult(route, session: session)
+        }
+        .onAppear { store.videos.suspendForOverlay() }
+        .onDisappear { store.videos.resumeAfterOverlay() }
+    }
+
+    private func openResult(_ route: ImagoRoute, session: SearchSession) {
+        guard session === search else { return }
+        search = nil
+        guard path.last != route else { return }
+        session.autofocus = false
+        returningSearches[path.count] = session
+        path.append(route)
+    }
+
+    private var navigation: some View {
         NavigationStack(path: $path) {
             PhotoPostList(feed: feed, emptyTitle: L10n.text("home.noMedia"), onOpenProfile: account.openAuthor, onOpenPost: openPost,
                           onScrollOffsetChange: header.update) {
@@ -109,7 +169,7 @@ struct PhotoTimelineView: View {
                 }
         }
         #if os(macOS)
-        .focusedSceneValue(\.openSettingsAction, path.last == .settings || path.last == .blockedAccounts || path.last == .deleteAccount || composing ? nil : openSettings)
+        .focusedSceneValue(\.openSettingsAction, path.last == .settings || path.last == .blockedAccounts || path.last == .deleteAccount || composing || search != nil ? nil : openSettings)
         #endif
         .environment(moderation)
         .modifier(BlockConfirmation(navigation: moderation))
@@ -143,8 +203,8 @@ struct PhotoTimelineView: View {
                 await store.loadPhotos(feed, reset: true)
             }
         }
-        .onAppear { store.videos.suspendForComposer() }
-        .onDisappear { store.videos.resumeAfterComposer() }
+        .onAppear { store.videos.suspendForOverlay() }
+        .onDisappear { store.videos.resumeAfterOverlay() }
     }
 
     @ViewBuilder
@@ -201,7 +261,8 @@ struct PhotoTimelineView: View {
     }
 
     private var account: AccountNavigation {
-        AccountNavigation(instanceHost: instanceHost, availableWidth: availableWidth, openProfile: openProfile(id:), openSettings: openSettings)
+        AccountNavigation(instanceHost: instanceHost, availableWidth: availableWidth, openProfile: openProfile(id:), openSettings: openSettings,
+                          openSearch: { search = SearchSession() })
     }
 
     private func openSettings() {
@@ -277,6 +338,7 @@ struct AccountNavigation {
     let availableWidth: CGFloat
     let openProfile: (String) -> Void
     let openSettings: () -> Void
+    let openSearch: () -> Void
 
     func openAuthor(_ person: PersonReference) {
         guard !person.isDeleted else { return }
@@ -301,6 +363,7 @@ extension View {
 private struct AccountButton: View {
     @EnvironmentObject private var store: AppStore
     @State private var showsAccount = false
+    @State private var searchAfterDismissal = false
     @State private var refreshSession: Int?
     let account: AccountNavigation
     let isLoading: Bool
@@ -328,6 +391,9 @@ private struct AccountButton: View {
                             onOpenProfile: { id in
                                 showsAccount = false
                                 account.openProfile(id)
+                            }, onSearch: {
+                                searchAfterDismissal = true
+                                showsAccount = false
                             }, onRefresh: {
                                 showsAccount = false
                                 refreshSession = store.sessionRevision
@@ -336,6 +402,11 @@ private struct AccountButton: View {
                                 account.openSettings()
                             })
                 .presentationCompactAdaptation(.popover)
+                .onDisappear {
+                    guard searchAfterDismissal else { return }
+                    searchAfterDismissal = false
+                    account.openSearch()
+                }
         }
         .task(id: refreshSession) {
             guard let session = refreshSession else { return }
