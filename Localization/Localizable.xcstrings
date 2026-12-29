@@ -7748,19 +7748,42 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Search profiles and hashtags"
+            "value" : "Search profiles, hashtags and posts"
           }
         },
         "fi" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Hae profiileja ja aihetunnisteita"
+            "value" : "Hae profiileja, aihetunnisteita ja julkaisuja"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cerca profili e hashtag"
+            "value" : "Cerca profili, hashtag e post"
+          }
+        }
+      }
+    },
+    "search.posts" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Posts"
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Julkaisut"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Post"
           }
         }
       }

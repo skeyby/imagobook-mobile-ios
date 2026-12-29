@@ -23,7 +23,7 @@ enum VideoAudioSession {
     }
 }
 
-/// One media player for the app. Candidate geometry is not observable, so
+/// One shared media player for carousels. Candidate geometry is not observable, so
 /// scrolling does not redraw every video or create players for pager previews.
 @MainActor @Observable
 final class VideoPlaybackCoordinator {

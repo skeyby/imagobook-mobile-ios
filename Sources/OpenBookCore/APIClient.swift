@@ -117,7 +117,7 @@ public struct APIClient: Sendable {
               values["q"] == query.term, values["type"] == scope.rawValue,
               values["limit"].map({ Int($0).map { (1...100).contains($0) } ?? false }) ?? true,
               let after = values["after"],
-              scope == .profile ? UUID(uuidString: after) != nil : PostHashtag(after)?.name == after else {
+              scope == .hashtag ? PostHashtag(after)?.name == after : UUID(uuidString: after) != nil else {
             throw OpenBookError.message(L10n.text("page.wrongList"))
         }
         if let cursor, cursor != after { throw OpenBookError.message(L10n.text("page.wrongCursor")) }
@@ -610,7 +610,7 @@ public struct APIClient: Sendable {
             case 404: fallback = L10n.text("server.missing")
             case 422 where request.url?.path == "/rest/v1/search":
                 if let url = request.url,
-                   URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.contains(URLQueryItem(name: "type", value: "hashtag")) == true,
+                   URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.contains(where: { $0.name == "type" && ["hashtag", "post"].contains($0.value ?? "") }) == true,
                    let fields = (try? JSONDecoder().decode(Validation.self, from: data))?.errors.keys,
                    Set(fields) == ["type"] { throw SearchCapabilityError.unsupported }
                 throw ProfileSearchHint()

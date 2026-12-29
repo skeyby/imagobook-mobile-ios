@@ -10,6 +10,7 @@ struct SearchPage: View {
     @State private var autofocus = true
     @State private var anchor: String?
     @ScaledMetric private var rowHeight: CGFloat = 56
+    let openPost: (Post) -> Void
     let select: (ImagoRoute) -> Void
 
     private var tab: SearchTab { search.tab }
@@ -29,18 +30,17 @@ struct SearchPage: View {
             content
         }
         .padding(.horizontal, 10)
-        .frame(maxWidth: 680)
+        .frame(maxWidth: tab == .posts ? .infinity : 680)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(FeedAppearance.background(for: scheme).ignoresSafeArea())
         #if os(iOS)
         .toolbar(.hidden, for: .navigationBar)
         #endif
         .onAppear {
-            store.videos.suspendForOverlay()
+            store.photoFeeds.register(search)
             search.resumeIfNeeded()
         }
         .onDisappear {
-            store.videos.resumeAfterOverlay()
             search.cancelPending()
         }
         .task {
@@ -65,6 +65,7 @@ struct SearchPage: View {
             tabButton(.all, title: L10n.text("search.all"))
             tabButton(.profiles, title: L10n.text("search.profiles"))
             tabButton(.hashtags, title: L10n.text("search.tags"))
+            tabButton(.posts, title: L10n.text("search.posts"))
         }
         .background(alignment: .bottom) { Divider() }
         .padding(.horizontal, 6)
@@ -78,6 +79,7 @@ struct SearchPage: View {
         } label: {
             Text(title)
                 .font(.subheadline.weight(tab == value ? .semibold : .regular))
+                .minimumScaleFactor(0.8)
                 .foregroundStyle(tab == value ? Color.primary : Color.secondary)
                 .frame(maxWidth: .infinity, minHeight: 34)
                 .overlay(alignment: .bottom) {
@@ -148,48 +150,29 @@ struct SearchPage: View {
 
     @ViewBuilder private func list(_ results: DiscoveryResults) -> some View {
         let people = (results.profiles ?? []).filter { store.blocks.canInteract($0.id) }
-        let exact = results.missingExactTag(for: search.query)
-        let allTags = results.hashtags ?? []
-        if tab == .all && !people.isEmpty && !allTags.isEmpty {
-            GeometryReader { viewport in
-                // The field and tabs are outside this viewport. Reserve a full row
-                // for each profile and count “Open #…” as one of the hashtag rows.
-                let capacity = Int(viewport.size.height / rowHeight)
-                let tagSlots = max(3, capacity - people.count)
-                let limit = tagSlots - (exact == nil ? 0 : 1)
-                resultList(people: people, tags: allTags.prefix(limit), exact: exact, next: nil)
-            }
-            .padding(.vertical, 4)
-        } else {
-            resultList(people: people, tags: allTags[...], exact: exact, next: results.next)
-                .padding(.vertical, 4)
-        }
-    }
-
-    @ViewBuilder private func resultList(people: [PersonReference], tags: ArraySlice<DiscoveryResults.Tag>,
-                                         exact: PostHashtag?, next: URL?) -> some View {
-        if people.isEmpty && tags.isEmpty && exact == nil && next == nil {
+        let exact = tab == .hashtags || tab == .all ? results.missingExactTag(for: search.query) : nil
+        let tags = results.hashtags ?? []
+        let posts = results.posts.filter { !store.blocks.hides($0) }
+        let exactCount = exact == nil ? 0 : 1
+        if people.isEmpty && tags.isEmpty && exact == nil && posts.isEmpty && results.next == nil {
             message(L10n.text("search.empty"))
+        } else if tab == .all || tab == .posts {
+            let preview = SearchPreviewLayout(tags: tags.count + exactCount, profiles: people.count, lineHeight: rowHeight)
+            SearchPostGrid(posts: posts, anchor: $anchor, preview: tab == .all ? preview : nil) { post in
+                focused = false
+                openPost(post)
+            } header: { tagCount, profileCount in
+                tagRows(tags.prefix(tagCount - exactCount), exact: exact)
+                profileRows(people.prefix(profileCount))
+            } footer: {
+                if let next = results.next { continuation(next) }
+            }
         } else {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0) {
-                    tagRows(tags, exact: exact)
-                    profileRows(people)
-                    if let next {
-                        switch search.pageError {
-                        case .expired:
-                            Button(L10n.text("action.restart")) { anchor = nil; search.restart() }
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                        case .failed:
-                            Button(L10n.text("action.retry")) { search.loadMore(next, retry: true) }
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                        case nil:
-                            ProgressView()
-                                .frame(maxWidth: .infinity, minHeight: 44)
-                                .accessibilityLabel(L10n.text("search.loading"))
-                                .task(id: next) { search.loadMore(next) }
-                        }
-                    }
+                    tagRows(tags[...], exact: exact)
+                    profileRows(people[...])
+                    if let next = results.next { continuation(next) }
                 }
                 .scrollTargetLayout()
             }
@@ -197,10 +180,27 @@ struct SearchPage: View {
             .scrollPosition(id: $anchor, anchor: .top)
             .scrollDismissesKeyboard(.interactively)
             .scrollBounceBehavior(.basedOnSize)
+            .padding(.vertical, 4)
         }
     }
 
-    private func profileRows(_ people: [PersonReference]) -> some View {
+    @ViewBuilder private func continuation(_ next: URL) -> some View {
+        switch search.pageError {
+        case .expired:
+            Button(L10n.text("action.restart")) { anchor = nil; search.restart() }
+                .frame(maxWidth: .infinity, minHeight: 44)
+        case .failed:
+            Button(L10n.text("action.retry")) { search.loadMore(next, retry: true) }
+                .frame(maxWidth: .infinity, minHeight: 44)
+        case nil:
+            ProgressView()
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .accessibilityLabel(L10n.text("search.loading"))
+                .task(id: next) { search.loadMore(next) }
+        }
+    }
+
+    private func profileRows(_ people: ArraySlice<PersonReference>) -> some View {
         ForEach(people) { person in
             result(.profile(person.id.lowercased())) {
                 PersonAvatarView(url: person.personAvatar, size: 38)

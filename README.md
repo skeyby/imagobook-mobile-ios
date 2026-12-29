@@ -41,7 +41,8 @@ with the instance. ImagoBook stores access and refresh tokens in Keychain.
   view HDR photos on compatible displays. Videos start muted.
 - **Explore a photograph.** Tap a photo to read the full caption and see
   the camera, lens, exposure settings and location when available.
-  Search for profiles and hashtags in the account menu and follow your favorites.
+- **Search.** Find profiles, hashtags and media posts from the account menu.
+  Browse the photo and video grid or follow a profile or hashtag.
 - **Publish.** Take a photo, record a video or choose from your library.
   Add alternative text to each item and a shared caption to the whole post.
 - **Interact and share.** Double-tap to like, write a comment, boost a post

@@ -56,6 +56,9 @@ private final class InstanceProtocol: URLProtocol, @unchecked Sendable {
             let url = Bundle.module.url(forResource: "instance-\(name)", withExtension: "json", subdirectory: "Fixtures")!
             let metadata = try JSONDecoder().decode(InstanceMetadata.self, from: Data(contentsOf: url))
             #expect(metadata.instanceName == "Example Social")
+            let limits = try #require(metadata.instanceUploadLimits)
+            #expect(limits.maxAttachmentsPerPost > 0)
+            #expect(limits.maxAttachmentBytes > 0)
             #expect((metadata.instanceIcon == nil) == (name == "withoutIcon"))
             if name == "withoutIcon" { #expect(metadata.instanceDescription.isEmpty) }
         }

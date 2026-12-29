@@ -56,18 +56,25 @@ the person. Select the clock or checkmark and confirm to withdraw the
 request or unfollow. On a hashtag page, use the plus or checkmark to follow
 or unfollow the topic when your instance supports it.
 
-## Search profiles and hashtags
+## Search profiles, hashtags and posts
 
 Open the avatar menu and choose **Search**. Type at least two characters.
-**All** shows hashtags first, followed by profiles. More hashtags appear
-when there is room. Select **Profiles** or **Hashtags** to search that
-category and scroll for more results on supported instances.
+**All** shares the available space among hashtags, profiles and media posts.
+When one category has few results, the others get more room. Scroll down
+to see the remaining media posts in the preview. Choose a category to
+browse further on supported instances.
 
-Try `helsinki` for both categories, `@helsinki` for profiles or `#helsinki`
+Try `helsinki` for all categories, `@helsinki` for profiles or `#helsinki`
 for hashtags. A checkmark marks hashtags you follow. You can also open a
 valid hashtag directly if it is missing from the suggestions.
 
-Choose a result to open its feed. Back returns to the results. Go back
+**Posts** searches posts on supported instances. The grid shows the first
+photo or video of each matching media post. Landscape previews use two
+spaces when available. Visible videos play together without sound.
+Tap a thumbnail to open the full post and browse its
+carousel. Sensitive media stay covered until you choose to reveal them in the post.
+
+Choose a profile or hashtag to open its feed. Back returns to the results. Go back
 again to leave search. The app keeps no search history.
 
 ## Publish a post

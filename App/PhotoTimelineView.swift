@@ -153,7 +153,7 @@ struct PhotoTimelineView: View {
     private func destination(for route: ImagoRoute) -> some View {
         switch route {
         case .searchPage:
-            SearchPage { route in path.append(route) }
+            SearchPage(openPost: { openPost($0, 0, nil) }) { route in path.append(route) }
         case .settings:
             SettingsView(instanceHost: instanceHost)
         case .blockedAccounts:

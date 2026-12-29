@@ -6,10 +6,12 @@ extension Post {
         (postAttachments ?? []).filter(\.isImage)
     }
 
-    public var visualMedia: [Media] { (postAttachments ?? []).filter { $0.isImage || $0.isVideo } }
+    public var visualMedia: [Media] { (postAttachments ?? []).filter(\.isVisual) }
+    public var firstVisualMedia: Media? { postAttachments?.first(where: \.isVisual) }
 }
 
 extension Media {
+    fileprivate var isVisual: Bool { isImage || isVideo }
     public var isImage: Bool { mediaMimeType.lowercased().hasPrefix("image/") }
     public var isVideo: Bool { mediaMimeType.lowercased().hasPrefix("video/") }
 
@@ -70,13 +72,21 @@ public enum PhotoFeedSource: Hashable, Sendable {
 /// Only live feeds of the signed-in session receive detail changes.
 @MainActor
 public final class PhotoFeeds {
+    private let searches = NSHashTable<DiscoverySearch>.weakObjects()
     private let feeds = NSHashTable<PhotoFeed>.weakObjects()
     public init() {}
     public func register(_ feed: PhotoFeed) { feeds.add(feed) }
-    public func reset() { feeds.removeAllObjects() }
+    public func register(_ search: DiscoverySearch) { searches.add(search) }
+    public func reset() {
+        feeds.removeAllObjects()
+        searches.removeAllObjects()
+    }
 
     public func reconcile(_ detail: PostDetail) {
         guard detail.post != nil || detail.isUnavailable else { return }
+        for search in searches.allObjects {
+            search.reconcile(id: detail.postID, post: detail.post)
+        }
         for feed in feeds.allObjects {
             feed.reconcile(id: detail.postID, post: detail.post)
         }
@@ -91,7 +101,7 @@ public final class PhotoFeed {
     public private(set) var isLoading = false
     public private(set) var errorMessage: String?
     public private(set) var needsRestart = false
-    public var posts: [Post] { timeline.posts.filter { !$0.visualMedia.isEmpty } }
+    public var posts: [Post] { timeline.posts.filter { $0.firstVisualMedia != nil } }
     @ObservationIgnored private let api: APIClient
 
     @ObservationIgnored private var retryFromStart = false
@@ -139,7 +149,7 @@ public final class PhotoFeed {
                 fetched.append(contentsOf: page.posts)
                 updated.apply(page, replacing: false)
                 // Skip pages without new images/videos, including duplicate-only pages.
-                if page.posts.contains(where: { !previousIDs.contains($0.id) && !$0.visualMedia.isEmpty }) { break }
+                if page.posts.contains(where: { !previousIDs.contains($0.id) && $0.firstVisualMedia != nil }) { break }
             } while updated.hasNext
             timeline = updated
             needsRestart = false

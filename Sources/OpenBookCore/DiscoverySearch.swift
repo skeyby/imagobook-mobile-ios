@@ -2,7 +2,7 @@ import Foundation
 import Observation
 
 public enum SearchTab: CaseIterable, Sendable {
-    case all, profiles, hashtags
+    case all, profiles, hashtags, posts
 
     fileprivate static func suggested(for input: String) -> Self {
         switch input.trimmingCharacters(in: .whitespacesAndNewlines).first {
@@ -14,7 +14,7 @@ public enum SearchTab: CaseIterable, Sendable {
 }
 
 public struct DiscoveryQuery: Equatable, Sendable {
-    enum Scope: String { case profile, hashtag }
+    enum Scope: String { case profile, hashtag, post }
 
     let term: String
     let scope: Scope?
@@ -26,6 +26,7 @@ public struct DiscoveryQuery: Equatable, Sendable {
         let scope: Scope? = switch tab ?? SearchTab.suggested(for: term) {
         case .profiles: .profile
         case .hashtags: .hashtag
+        case .posts: .post
         case .all: nil
         }
         let useful = term.drop(while: { $0 == "@" || $0 == "#" || $0.isWhitespace })
@@ -54,23 +55,48 @@ public struct DiscoveryResults: Decodable, Sendable {
     public private(set) var profiles: [PersonReference]?
     public private(set) var hashtags: [Tag]?
 
+    private var timeline: PostTimeline?
+    private var removedIDs = Set<String>()
+    public var posts: [Post] { timeline?.posts ?? [] }
+
+    fileprivate mutating func reconcile(id: String, post: Post?) {
+        // A later search page can repeat an item removed by a newer detail read.
+        if let post, post.firstVisualMedia != nil {
+            timeline?.reconcile(id: id, detail: post)
+        } else {
+            removedIDs.insert(id.lowercased())
+            timeline?.reconcile(id: id, detail: nil)
+        }
+    }
+
     struct More: Decodable, Sendable {
         let profiles: Bool?
         let hashtags: Bool?
+        let posts: Bool?
     }
 
     private let more: More?
     private let lastPerson: String?
     private let lastTag: String?
+    private let lastPost: String?
     public internal(set) var next: URL?
 
-    private enum CodingKeys: String, CodingKey { case profiles, hashtags, hasMore }
+    private enum CodingKeys: String, CodingKey { case profiles, hashtags, posts, hasMore }
 
     public init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         more = try values.decodeIfPresent(More.self, forKey: .hasMore)
         let rawProfiles = try values.decodeIfPresent([PersonReference].self, forKey: .profiles)
         let rawTags = try values.decodeIfPresent([Tag].self, forKey: .hashtags)
+        if let posts = try values.decodeIfPresent([Post].self, forKey: .posts) {
+            // The cursor belongs to the raw page, including any trailing text-only posts.
+            lastPost = posts.last?.id
+            let visual = posts.filter { $0.firstVisualMedia != nil }
+            timeline = PostTimeline()
+            timeline?.apply(PostsPage(posts: visual, nextPage: nil), replacing: true)
+        } else {
+            lastPost = nil
+        }
         lastPerson = rawProfiles?.last?.id
         lastTag = rawTags?.last?.tag.name
         var people = Set<String>()
@@ -79,7 +105,7 @@ public struct DiscoveryResults: Decodable, Sendable {
         }
         var tags = Set<PostHashtag>()
         hashtags = rawTags?.filter { tags.insert($0.tag).inserted }
-        guard profiles != nil || hashtags != nil else {
+        guard profiles != nil || hashtags != nil || timeline != nil else {
             throw DecodingError.dataCorruptedError(forKey: .profiles, in: values, debugDescription: "Missing search results")
         }
     }
@@ -90,9 +116,15 @@ public struct DiscoveryResults: Decodable, Sendable {
         case .profile:
             guard profiles != nil else { throw SearchCapabilityError.unsupported }
             result.hashtags = nil
+            result.timeline = nil
         case .hashtag:
             guard hashtags != nil else { throw SearchCapabilityError.unsupported }
             result.profiles = nil
+            result.timeline = nil
+        case .post:
+            guard timeline != nil else { throw SearchCapabilityError.unsupported }
+            result.profiles = nil
+            result.hashtags = nil
         case nil: break
         }
         return result
@@ -102,11 +134,18 @@ public struct DiscoveryResults: Decodable, Sendable {
         switch scope {
         case .profile: more?.profiles == true ? lastPerson : nil
         case .hashtag: more?.hashtags == true ? lastTag : nil
+        case .post: more?.posts == true ? lastPost : nil
         }
     }
 
     fileprivate func appending(_ page: Self) -> Self {
         var result = page
+        if var timeline, let incoming = page.timeline {
+            let additions = incoming.posts.filter { !removedIDs.contains($0.id.lowercased()) }
+            timeline.apply(PostsPage(posts: additions, nextPage: nil), replacing: false)
+            result.removedIDs = removedIDs
+            result.timeline = timeline
+        }
         if let profiles {
             var ids = Set(profiles.map { $0.id.lowercased() })
             result.profiles = profiles + (page.profiles ?? []).filter { ids.insert($0.id.lowercased()).inserted }
@@ -161,10 +200,16 @@ public final class DiscoverySearch {
         self.query = query
         guard term != previousTerm else { return }
         let suggested = SearchTab.suggested(for: term)
-        if term.isEmpty || suggested != SearchTab.suggested(for: previousTerm) {
+        if term.isEmpty || (tab != .posts && suggested != SearchTab.suggested(for: previousTerm)) {
             tab = suggested
         }
         restart(delay: debounce)
+    }
+
+    func reconcile(id: String, post: Post?) {
+        guard case .results(var results) = state, results.posts.contains(where: { $0.id.lowercased() == id.lowercased() }) else { return }
+        results.reconcile(id: id, post: post)
+        state = .results(results)
     }
 
     public func selectTab(_ value: SearchTab) {

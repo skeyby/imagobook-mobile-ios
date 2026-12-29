@@ -14,6 +14,7 @@
 		1AED35F51C531CF22CE81124 /* App/BrowserAuthentication.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90BC6912DFB2C4682877C176 /* App/BrowserAuthentication.swift */; };
 		219612E65711D4D255731257 /* App/AccountMenuView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 689742D224DBE4C11D2036EF /* App/AccountMenuView.swift */; };
 		DB03D9A955104A9BBA8E2205 /* App/SearchPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = F82C07005E1047EF995B2080 /* App/SearchPage.swift */; };
+		85F9E49529AE4774BD18626E /* App/SearchPostGrid.swift in Sources */ = {isa = PBXBuildFile; fileRef = B91C251278E64341BD502119 /* App/SearchPostGrid.swift */; };
 		21FF3E781AADB1CA02F9EE03 /* App/PersonAvatarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55EA8C738A35BF87B664AE1F /* App/PersonAvatarView.swift */; };
 		2724DB0C05064D0A0862C88C /* Sources/OpenBookCore/PersonProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1C9F63193C79A5116EF3DB6 /* Sources/OpenBookCore/PersonProfile.swift */; };
 		27879EC9F8FAE23363CE76D7 /* App/PostTextNavigation.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4B06BC0A553F923F06AF903 /* App/PostTextNavigation.swift */; };
@@ -105,6 +106,7 @@
 		5D198A88E93A4D7B9848CFE2 /* App/PhotoZoom.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/PhotoZoom.swift; sourceTree = "<group>"; };
 		689742D224DBE4C11D2036EF /* App/AccountMenuView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/AccountMenuView.swift; sourceTree = "<group>"; };
 		F82C07005E1047EF995B2080 /* App/SearchPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/SearchPage.swift; sourceTree = "<group>"; };
+		B91C251278E64341BD502119 /* App/SearchPostGrid.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/SearchPostGrid.swift; sourceTree = "<group>"; };
 		69B2C92E80DE10FC85FA98F6 /* App/ImagoBookApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/ImagoBookApp.swift; sourceTree = SOURCE_ROOT; };
 		7745BF3D397B4AFCB0269A7D /* Sources/OpenBookCore/PersonFollows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/OpenBookCore/PersonFollows.swift; sourceTree = "<group>"; };
 		79A64683552F47F211D562F1 /* App/ImagoBook.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = App/ImagoBook.entitlements; sourceTree = SOURCE_ROOT; };
@@ -175,6 +177,7 @@
 				9BB8AC66408851A44E4A7EE6 /* App/VideoPlaybackCoordinator.swift */,
 				689742D224DBE4C11D2036EF /* App/AccountMenuView.swift */,
 				F82C07005E1047EF995B2080 /* App/SearchPage.swift */,
+				B91C251278E64341BD502119 /* App/SearchPostGrid.swift */,
 				A40CCF60B221ADE901FE0011 /* App/AccountDeletionView.swift */,
 				A40CCF60B221ADE901FE0001 /* App/SettingsView.swift */,
 				43F4C8393E1E734E4B18830D /* App/PhotoContentWarningView.swift */,
@@ -345,6 +348,7 @@
 				E1941331CF349F2C035AE700 /* App/VideoPlaybackCoordinator.swift in Sources */,
 				219612E65711D4D255731257 /* App/AccountMenuView.swift in Sources */,
 				DB03D9A955104A9BBA8E2205 /* App/SearchPage.swift in Sources */,
+				85F9E49529AE4774BD18626E /* App/SearchPostGrid.swift in Sources */,
 				A40CCF60B221ADE901FE0012 /* App/AccountDeletionView.swift in Sources */,
 				A40CCF60B221ADE901FE0002 /* App/SettingsView.swift in Sources */,
 				CD1AEE98030E4C2AD4E822A7 /* App/PhotoContentWarningView.swift in Sources */,

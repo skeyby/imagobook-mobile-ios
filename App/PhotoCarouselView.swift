@@ -253,7 +253,7 @@ struct PhotoCarouselView: View {
     }
 }
 
-private struct PhotoAuthorBadge: View {
+struct PhotoAuthorBadge: View {
     let author: PersonReference
     let onOpen: (() -> Void)?
     @ScaledMetric(relativeTo: .caption) private var avatarSize = 24
@@ -453,6 +453,7 @@ struct MacPhotoPager<Page: View>: NSViewControllerRepresentable {
 struct PostImage<Content: View>: View {
     let url: URL
     var preview: URL? = nil
+    var pixelBudget: CGFloat = 64_000_000
     @ViewBuilder let content: (AsyncImagePhase) -> Content
     @State private var phase: AsyncImagePhase = .empty
 
@@ -460,7 +461,7 @@ struct PostImage<Content: View>: View {
         content(phase)
             .task {
                 guard case .empty = phase else { return }
-                let result = await loadPostImage(url, preview: preview)
+                let result = await loadPostImage(url, preview: preview, pixelBudget: pixelBudget)
                 if !Task.isCancelled { phase = result }
             }
             .onDisappear {
@@ -469,7 +470,7 @@ struct PostImage<Content: View>: View {
     }
 }
 
-private func loadPostImage(_ url: URL, preview: URL?) async -> AsyncImagePhase {
+private func loadPostImage(_ url: URL, preview: URL?, pixelBudget: CGFloat = 64_000_000) async -> AsyncImagePhase {
     do {
         // Spool to disk so even responses without Content-Length cannot exhaust RAM.
         let (file, response) = try await photoSession.download(from: url)
@@ -480,7 +481,7 @@ private func loadPostImage(_ url: URL, preview: URL?) async -> AsyncImagePhase {
         }
         guard let bytes = try file.resourceValues(forKeys: [.fileSizeKey]).fileSize,
               bytes > 0, bytes <= 64 * 1024 * 1024 else {
-            if let preview, preview != url { return await loadPostImage(preview, preview: nil) }
+            if let preview, preview != url { return await loadPostImage(preview, preview: nil, pixelBudget: pixelBudget) }
             throw URLError(.dataLengthExceedsMaximum)
         }
         let data = try Data(contentsOf: file, options: .mappedIfSafe)
@@ -491,7 +492,7 @@ private func loadPostImage(_ url: URL, preview: URL?) async -> AsyncImagePhase {
             throw URLError(.cannotDecodeContentData)
         }
         var configuration = UIImageReader.Configuration()
-        let scale = sqrt(64_000_000 / (width * height))
+        let scale = sqrt(pixelBudget / (width * height))
         if scale < 1 {
             configuration.preferredThumbnailSize = CGSize(width: max(1, floor(width * scale)),
                                                           height: max(1, floor(height * scale)))

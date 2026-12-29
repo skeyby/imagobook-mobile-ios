@@ -41,13 +41,19 @@ keyboard controls on Mac.
 2. **Feed.** Scroll past pages containing only text. Check that media keeps
    loading in order without duplicates. Verify refresh in Home, a profile
    and a hashtag. After a network failure, retry explicitly.
+   In Search, compare All with the individual tabs. Check a sparse category,
+   text-only pages, a warning without a reason, a wide thumbnail at the end
+   of a row and returning from detail after scrolling. Repeat with the keyboard
+   open and after resizing the window.
 3. **Carousel.** Mix portrait, landscape and video items. Alternate arrows,
    swipes and interrupted gestures. Check that the counter, height and
    selected item agree. Open a photo or the caption, then go back and
    verify the feed position. Pinch and double-tap without opening detail.
 4. **Media.** On compatible hardware, compare SDR and HDR photos. Check
    muted autoplay, sound, fullscreen, scrolling offscreen and backgrounding.
-   Confirm that only one video plays at a time.
+   Confirm that only one video plays at a time in feeds. In Posts search,
+   verify simultaneous silent playback of visible videos, including stopping
+   when scrolled offscreen, opening detail or backgrounding the app.
 5. **Post detail.** Check three-line previews, full Markdown captions,
    linked mentions and hashtags, and EXIF fields that change with the
    selected photo. Check missing metadata, quotes and paginated comments.

@@ -68,6 +68,23 @@ struct FeedCircleFrame: ViewModifier {
     }
 }
 
+/// Shadow the backing shape only, keeping HDR images, video layers and overlays independent.
+struct FeedMediaFrame: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 4, style: .continuous)
+        content
+            .clipShape(shape)
+            .background {
+                shape.fill(FeedAppearance.background(for: scheme))
+                    .shadow(color: .black.opacity(scheme == .dark ? 0.28 : 0.12), radius: 1.5, y: 1)
+                    .allowsHitTesting(false)
+            }
+            .overlay { FeedOutline(shape: shape) }
+    }
+}
+
 /// Shared inset border for media, captions and profile controls.
 struct FeedOutline<Shape: InsettableShape>: View {
     let shape: Shape
@@ -269,8 +286,7 @@ struct PostContentView: View {
     }
 
     private var media: some View {
-        let shape = RoundedRectangle(cornerRadius: 4)
-        return Group {
+        Group {
             if covered {
                 PhotoContentWarningView(photo: post.visualMedia.first, warning: post.postCWText, preferredHeight: coverHeight) {
                     coverHeight = nil
@@ -287,9 +303,8 @@ struct PostContentView: View {
                                   onHideContent: hideAction, sharePost: presentation == .detail ? post : nil)
             }
         }
-        .background { shape.fill(Color.primary.opacity(colorScheme == .dark ? 0.055 : 0.032)) }
-        .clipShape(shape)
-        .overlay { FeedOutline(shape: shape) }
+        .background(Color.primary.opacity(colorScheme == .dark ? 0.055 : 0.032))
+        .modifier(FeedMediaFrame())
     }
 
     @ViewBuilder

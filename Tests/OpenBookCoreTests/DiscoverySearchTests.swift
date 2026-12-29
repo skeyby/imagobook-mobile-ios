@@ -28,6 +28,41 @@ private final class SearchProtocol: URLProtocol, @unchecked Sendable {
             headers["Link"] = "</rest/v1/search?q=alex&type=hashtag&limit=20&after=alex>; rel=next"
         case ("alex", "hashtag") where after == "alex":
             data = Data(#"{"hashtags":[{"hashtagName":"alex","followStatus":"none"},{"hashtagName":"alex2","followStatus":"none"}],"hasMore":{"hashtags":false}}"#.utf8)
+        case ("alex", "post"), ("mixed", nil), ("repeated", "post"), ("mismatch", "post"):
+            let file = Bundle.module.url(forResource: "posts-timeline", withExtension: "json", subdirectory: "Fixtures")!
+            let fixture = try! JSONSerialization.jsonObject(with: Data(contentsOf: file)) as! [[String: Any]]
+            var photo = fixture[0]
+            photo["postId"] = "01900000-0000-7000-8000-000000000004"
+            photo["postAttachments"] = ["audio/aac", "image/jpeg", "video/mp4"].enumerated().map { index, mime in
+                ["mediaId": String(index), "mediaMimeType": mime,
+                 "mediaUrl": "https://example.org/media/\(index)", "mediaPreviewUrl": "https://example.org/thumb/\(index)"]
+            }
+            var video = photo
+            video["postId"] = "01900000-0000-7000-8000-000000000005"
+            video["postCW"] = true
+            video["postAttachments"] = Array((photo["postAttachments"] as! [[String: String]]).suffix(1))
+            let lastID = fixture.last!["postId"] as! String
+            if q == "mixed" {
+                let mixed: [String: Any] = [
+                    "posts": fixture + [photo, video, photo], "hasMore": ["posts": true],
+                    "profiles": [], "hashtags": [["hashtagName": "mixed", "followStatus": "none"]]
+                ]
+                data = try! JSONSerialization.data(withJSONObject: mixed)
+            } else if q == "repeated" || q == "mismatch" {
+                let cursor = q == "mismatch" ? (photo["postId"] as! String) : lastID
+                headers["Link"] = "</rest/v1/search?q=\(q!)&type=post&after=\(cursor)>; rel=next"
+                data = try! JSONSerialization.data(withJSONObject: [
+                    "posts": [photo] + fixture, "hasMore": ["posts": true]
+                ])
+            } else if after == nil {
+                headers["Link"] = "</rest/v1/search?q=alex&type=post&limit=20&after=\(lastID)>; rel=next"
+                data = try! JSONSerialization.data(withJSONObject: ["posts": fixture, "hasMore": ["posts": true]])
+            } else if after == lastID {
+                data = try! JSONSerialization.data(withJSONObject: ["posts": [photo, video, photo], "hasMore": ["posts": false]])
+            } else { status = 400 }
+        case ("legacy", "post"), ("noLink", "post"):
+            status = 422
+            data = Data(#"{"errors":{"type":["unsupported"]}}"#.utf8)
         case ("legacy", _), ("noLink", _):
             data = Data(#"{"profiles":[{"personId":"01900000-0000-7000-8000-000000000001","personUsername":"alex","personDomain":"social.example","personName":"Alex"}],"hashtags":[{"hashtagName":"alex","followStatus":"none"}]}"#.utf8)
             if q == "legacy" { headers["Link"] = "<https://other.example/unsafe>; rel=next" }
@@ -77,7 +112,7 @@ private final class SearchProtocol: URLProtocol, @unchecked Sendable {
     @Test func eachTabFetchesItsOwnResults() async throws {
         let search = DiscoverySearch(debounce: .zero, tab: .all)
         search.updateQuery("alex")
-        for tab in [SearchTab.all, .profiles, .hashtags, .all] {
+        for tab in [SearchTab.all, .profiles, .hashtags, .posts, .all] {
             search.selectTab(tab)
             let request = try #require(search.request)
             await search.load(request, lookup: lookup)
@@ -90,6 +125,9 @@ private final class SearchProtocol: URLProtocol, @unchecked Sendable {
                 #expect(results.profiles?.first?.displayName == "Alex Example")
                 #expect(results.hashtags?.first?.tag.name == "alexandra")
                 #expect(results.next == nil)
+            case .posts:
+                #expect(results.posts.isEmpty)
+                #expect(results.next != nil)
             case .profiles:
                 #expect(results.profiles?.first?.displayName == "Alex Two")
                 #expect(results.next != nil)
@@ -106,9 +144,81 @@ private final class SearchProtocol: URLProtocol, @unchecked Sendable {
         }
     }
 
+    @Test func mixedSearchIncludesOnlyVisualPostsWithoutPagination() async throws {
+        let page = try await lookup(DiscoveryQuery("mixed")!)
+        #expect(page.hashtags?.first?.tag.name == "mixed")
+        #expect(page.posts.count == 2)
+        #expect(page.posts.first?.visualMedia.first?.isVideo == false)
+        #expect(page.posts.last?.postCW == true)
+        #expect(page.next == nil)
+    }
+
+    @Test func postSearchKeepsServerCursorAcrossTextOnlyPages() async throws {
+        let search = DiscoverySearch(debounce: .zero, tab: .posts)
+        search.updateQuery("alex")
+        let first = try #require(search.request)
+        await search.load(first, lookup: lookup)
+        guard case .results(let page) = search.state else { Issue.record("Missing first page"); return }
+        #expect(page.posts.isEmpty)
+        let next = try #require(page.next)
+        search.loadMore(next)
+        let second = try #require(search.request)
+        await search.load(second, lookup: lookup)
+        guard case .results(let merged) = search.state else { Issue.record("Missing media"); return }
+        #expect(merged.posts.count == 2)
+        #expect(merged.posts.first?.visualMedia.map(\.id) == ["1", "2"])
+        #expect(merged.posts.last?.visualMedia.first?.isVideo == true)
+        #expect(merged.posts.last?.postCW == true)
+        #expect(merged.next == nil)
+        let post = try #require(merged.posts.first)
+        search.reconcile(id: post.id, post: nil)
+        guard case .results(let refreshed) = search.state else { Issue.record("Lost results"); return }
+        #expect(refreshed.posts.count == 1)
+    }
+
+    @Test func repeatedPostPageCannotRestoreRemovedMediaOrKeepPaging() async throws {
+        let search = DiscoverySearch(debounce: .zero, tab: .posts)
+        search.updateQuery("repeated")
+        let first = try #require(search.request)
+        await search.load(first, lookup: lookup)
+        guard case .results(let page) = search.state else { Issue.record("Missing first page"); return }
+        let post = try #require(page.posts.first)
+        let next = try #require(page.next)
+        search.loadMore(next)
+        let second = try #require(search.request)
+        await search.load(second) { query in
+            search.reconcile(id: post.id, post: nil)
+            return try await lookup(query)
+        }
+        guard case .results(let merged) = search.state else { Issue.record("Lost results"); return }
+        #expect(merged.posts.isEmpty)
+        #expect(merged.next == nil)
+    }
+
+    @Test func rejectsCursorFromLastVisiblePostWhenRawPageEndsInText() async {
+        do {
+            _ = try await lookup(DiscoveryQuery("mismatch", tab: .posts)!)
+            Issue.record("Accepted a continuation for the wrong post")
+        } catch { #expect(error is OpenBookError) }
+    }
+
+    @Test func postSearchDoesNotAffectOtherCategories() async throws {
+        let search = DiscoverySearch(debounce: .zero, tab: .posts)
+        search.updateQuery("#legacy")
+        #expect(search.tab == .posts)
+        let request = try #require(search.request)
+        await search.load(request, lookup: lookup)
+        guard case .unavailable = search.state else { Issue.record("Unsupported category"); return }
+        search.selectTab(.all)
+        let all = try #require(search.request)
+        await search.load(all, lookup: lookup)
+        guard case .results(let results) = search.state else { Issue.record("Lost mixed search"); return }
+        #expect(results.posts.isEmpty && results.profiles?.count == 1)
+    }
+
     @Test func oldServersDoNotPaginate() async throws {
         for term in ["legacy", "noLink"] {
-            for tab in SearchTab.allCases {
+            for tab in [SearchTab.all, .profiles, .hashtags] {
                 let page = try await lookup(DiscoveryQuery(term, tab: tab)!)
                 #expect(page.next == nil)
                 #expect(page.profiles?.count == 1 || page.hashtags?.count == 1)

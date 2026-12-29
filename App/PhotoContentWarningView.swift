@@ -17,7 +17,7 @@ struct PhotoContentWarningView: View {
     }
 
     private var warningText: String? {
-        warning.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
+        mediaWarningText(warning)
     }
 
     var body: some View {
@@ -38,20 +38,7 @@ struct PhotoContentWarningView: View {
                     warningLabel
                 }
                 .background {
-                    Rectangle().fill(.quaternary)
-                        .overlay {
-                            if let image = phase.image {
-                                GeometryReader { geometry in
-                                    image.resizable().scaledToFill()
-                                        .frame(width: geometry.size.width, height: geometry.size.height)
-                                        .scaleEffect(1.15)
-                                        .blur(radius: max(40, geometry.size.width * 0.14), opaque: true)
-                                }
-                            }
-                        }
-                        .clipped()
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
+                    SensitiveMediaBackdrop(image: phase.image)
                 }
                 .contentShape(Rectangle())
             }
@@ -83,5 +70,31 @@ struct PhotoContentWarningView: View {
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
         .padding(24)
         .frame(maxWidth: .infinity)
+    }
+}
+
+func mediaWarningText(_ warning: String?) -> String? {
+    warning.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
+}
+
+/// The caller supplies only the first preview, never a clear-image fallback or player.
+struct SensitiveMediaBackdrop: View {
+    let image: Image?
+
+    var body: some View {
+        Rectangle().fill(.quaternary)
+            .overlay {
+                if let image {
+                    GeometryReader { geometry in
+                        image.resizable().scaledToFill()
+                            .frame(width: geometry.size.width, height: geometry.size.height)
+                            .scaleEffect(1.15)
+                            .blur(radius: max(40, geometry.size.width * 0.14), opaque: true)
+                    }
+                }
+            }
+            .clipped()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
