@@ -59,12 +59,16 @@ or unfollow the topic when your instance supports it.
 ## Search profiles and hashtags
 
 Open the avatar menu and choose **Search**. Type at least two characters.
-Try `helsinki` for both sections, `@helsinki` for profiles or `#helsinki` for
-hashtags. A checkmark marks hashtags you follow. You can also open a valid
-hashtag directly if it is missing from the suggestions.
+**All** shows hashtags first, followed by profiles. More hashtags appear
+when there is room. Select **Profiles** or **Hashtags** to search that
+category and scroll for more results on supported instances.
 
-Choose a result to open its feed. Back returns to the results. Close the
-panel to return to your original screen. The app keeps no search history.
+Try `helsinki` for both categories, `@helsinki` for profiles or `#helsinki`
+for hashtags. A checkmark marks hashtags you follow. You can also open a
+valid hashtag directly if it is missing from the suggestions.
+
+Choose a result to open its feed. Back returns to the results. Go back
+again to leave search. The app keeps no search history.
 
 ## Publish a post
 

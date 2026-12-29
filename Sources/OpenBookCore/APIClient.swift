@@ -83,11 +83,44 @@ public struct APIClient: Sendable {
     public func search(_ query: DiscoveryQuery, credentials: Credentials) async throws -> DiscoveryResults {
         var parameters = [URLQueryItem(name: "q", value: query.term)]
         if let scope = query.scope { parameters.append(.init(name: "type", value: scope.rawValue)) }
-        var request = URLRequest(url: credentials.instance.url("/rest/v1/search", query: parameters))
+        let url = query.continuation ?? credentials.instance.url("/rest/v1/search", query: parameters)
+        if query.continuation != nil {
+            try validateSearchPage(url, query: query, instance: credentials.instance)
+        }
+        var request = URLRequest(url: url)
         request.setValue("Bearer \(credentials.accessToken)", forHTTPHeaderField: "Authorization")
         let (result, response): (DiscoveryResults, HTTPURLResponse) = try await decode(request)
         guard response.statusCode == 200 else { throw OpenBookError.message(L10n.text("profile.searchUnexpected")) }
-        return try result.scoped(to: query)
+        var page = try result.scoped(to: query)
+        if let scope = query.scope, let cursor = page.cursor(for: scope),
+           let link = try nextLink(response, relativeTo: url) {
+            try validateSearchPage(link, query: query, instance: credentials.instance, cursor: cursor)
+            page.next = link
+        }
+        return page
+    }
+
+    private func validateSearchPage(_ url: URL, query: DiscoveryQuery, instance: Instance,
+                                    cursor: String? = nil) throws {
+        let origin = instance.origin
+        let port = origin.scheme == "https" ? 443 : 80
+        var parts = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        // The server encodes spaces as + in continuation links.
+        let encoded = parts?.percentEncodedQuery
+        parts?.percentEncodedQuery = encoded?.replacingOccurrences(of: "+", with: "%20")
+        let items = parts?.queryItems ?? []
+        let values = Dictionary(items.map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { first, _ in first })
+        guard let scope = query.scope, url.scheme == origin.scheme, url.host == origin.host,
+              (url.port ?? port) == (origin.port ?? port), url.user == nil, url.password == nil,
+              url.fragment == nil, parts?.percentEncodedPath == "/rest/v1/search",
+              items.count == values.count, Set(values.keys).isSubset(of: ["q", "type", "after", "limit"]),
+              values["q"] == query.term, values["type"] == scope.rawValue,
+              values["limit"].map({ Int($0).map { (1...100).contains($0) } ?? false }) ?? true,
+              let after = values["after"],
+              scope == .profile ? UUID(uuidString: after) != nil : PostHashtag(after)?.name == after else {
+            throw OpenBookError.message(L10n.text("page.wrongList"))
+        }
+        if let cursor, cursor != after { throw OpenBookError.message(L10n.text("page.wrongCursor")) }
     }
 
     public func searchProfiles(query: String, credentials: Credentials) async throws -> [PersonReference] {

@@ -62,9 +62,10 @@ struct HashtagPostView: View {
             VStack(spacing: 12) {
                 ProfileActionRow(shareTarget: .hashtag(tag), shareLabel: L10n.text("tags.share"), shareID: "hashtag-share") {
                     followButton
-                } portrait: { _ in
+                } portrait: { diameter in
                     Image(systemName: "number")
                         .font(.system(size: 44, weight: .medium))
+                        .modifier(FeedCircleFrame(diameter: diameter))
                         .accessibilityHidden(true)
                 }
                 .foregroundStyle(.primary)

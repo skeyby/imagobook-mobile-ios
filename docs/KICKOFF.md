@@ -110,7 +110,7 @@ Estensione concordata: un pulsante con occhio barrato permette di richiudere il 
 ## Ricerca confermata nel menu account
 
 - Cerca profili e hashtag insieme o separatamente con `@` e `#`. Servono due caratteri oltre al prefisso.
-- Indietro torna ai risultati. Chiudendo la ricerca si ritrova la schermata di partenza. Nessuna cronologia persistente.
+- La voce Cerca apre una pagina dedicata. Tutto mostra prima gli hashtag, di norma tre, aggiungendone altri se i profili lasciano spazio. Profili e Hashtag interrogano il server separatamente. Indietro torna ai risultati e poi alla schermata di partenza. Nessuna cronologia persistente.
 
 ## Estensione concordata: testata a scomparsa
 

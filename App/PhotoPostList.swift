@@ -6,7 +6,7 @@ enum FeedAppearance {
     static let mediaDynamicRange: Image.DynamicRange = .high
     static let portraitDiameter: CGFloat = 88
     static let captionFont: Font = .caption
-    static let outlineOpacity: Double = 0.20
+    static let outlineOpacity: Double = 0.25
     static let outlineWidthPixels: CGFloat = 1
 
     static func background(for scheme: ColorScheme) -> Color {
@@ -61,6 +61,7 @@ struct FeedCircleFrame: ViewModifier {
                             : [Color(white: 0.92), Color(white: 0.85)],
                         startPoint: .top, endPoint: .bottom
                     ))
+                    .shadow(color: .black.opacity(colorScheme == .dark ? 0.36 : 0.16), radius: 2, y: 1)
             }
             .overlay { FeedOutline(shape: Circle()) }
             .contentShape(Circle())

@@ -10,7 +10,6 @@ struct PersonAvatarView: View {
             if let image = phase.image { image.resizable().scaledToFill() }
             else { Image(systemName: "person.crop.circle.fill").resizable().scaledToFit().foregroundStyle(.secondary) }
         }
-        .frame(width: size, height: size)
-        .clipShape(Circle())
+        .modifier(FeedCircleFrame(diameter: size))
     }
 }

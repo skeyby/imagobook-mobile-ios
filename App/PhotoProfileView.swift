@@ -159,7 +159,6 @@ struct ProfileActionRow<Follow: View, Portrait: View>: View {
                 .frame(width: controlSize, height: controlSize)
 
             portrait(diameter)
-                .modifier(FeedCircleFrame(diameter: diameter))
 
             ShareMenu(target: shareTarget, label: shareLabel, identifier: shareID)
         }
