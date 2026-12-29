@@ -208,7 +208,7 @@ private final class SearchProtocol: URLProtocol, @unchecked Sendable {
         #expect(search.tab == .posts)
         let request = try #require(search.request)
         await search.load(request, lookup: lookup)
-        guard case .unavailable = search.state else { Issue.record("Unsupported category"); return }
+        guard case .postsUnsupported = search.state else { Issue.record("Unsupported category"); return }
         search.selectTab(.all)
         let all = try #require(search.request)
         await search.load(all, lookup: lookup)

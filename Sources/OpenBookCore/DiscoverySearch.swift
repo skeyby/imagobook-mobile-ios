@@ -170,7 +170,7 @@ enum SearchCapabilityError: Error { case unsupported }
 @MainActor @Observable
 public final class DiscoverySearch {
     public enum State {
-        case idle, loading, results(DiscoveryResults), unavailable, invalid, failure
+        case idle, loading, results(DiscoveryResults), unavailable, postsUnsupported, invalid, failure
     }
 
     public struct Request: Equatable, Sendable {
@@ -243,7 +243,7 @@ public final class DiscoverySearch {
         guard let term = DiscoveryQuery(term, tab: tab) else { return }
         switch state {
         case .loading, .results, .invalid: return
-        case .idle, .unavailable, .failure:
+        case .idle, .unavailable, .postsUnsupported, .failure:
             state = .idle
             request = Request(term: term, delay: .zero)
         }
@@ -283,7 +283,7 @@ public final class DiscoverySearch {
             } else if error is ProfileSearchHint {
                 state = .invalid
             } else if error is SearchCapabilityError {
-                state = .unavailable
+                state = request.term.scope == .post ? .postsUnsupported : .unavailable
             } else if case OpenBookError.http(let status, _) = error, [404, 405, 410, 501].contains(status) {
                 state = .unavailable
             } else {

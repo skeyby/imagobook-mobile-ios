@@ -133,6 +133,7 @@ struct SearchPage: View {
         case .idle: EmptyView()
         case .loading: ProgressView().accessibilityLabel(L10n.text("search.loading")).padding()
         case .invalid: message(L10n.text("share.searchInvalid"))
+        case .postsUnsupported: message(L10n.text("search.postsUnsupported"))
         case .unavailable: message(L10n.text("search.unavailable"))
         case .failure:
             HStack {

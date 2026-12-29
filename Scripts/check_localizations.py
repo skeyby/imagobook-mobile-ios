@@ -15,7 +15,7 @@ def catalog(name):
     if data["sourceLanguage"] != "en":
         errors.append(f"{name}: expected English source")
     # Xcode also extracts nonlinguistic SwiftUI interpolation and the app name.
-    automatic = {"", "%@%@", "+%@"} if name == "Localizable" else {"CFBundleName", "CFBundleDisplayName"}
+    automatic = {"", "#", "%@%@", "+%@"} if name == "Localizable" else {"CFBundleName", "CFBundleDisplayName"}
     return {key: entry for key, entry in data["strings"].items()
             if key not in automatic or entry.get("extractionState") == "manual"}
 

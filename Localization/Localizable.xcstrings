@@ -7788,6 +7788,29 @@
         }
       }
     },
+    "search.postsUnsupported" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your instance doesn’t support post search yet."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Palvelimesi ei vielä tue julkaisujen hakua."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La tua istanza non supporta ancora la ricerca dei post."
+          }
+        }
+      }
+    },
     "search.profiles" : {
       "extractionState" : "manual",
       "localizations" : {
