@@ -51,6 +51,7 @@ struct PhotoComposerView: View {
     @State private var removalID: UUID?
     @State private var confirmStop = false
     @State private var cameraBusy = false
+    @State private var landscapeCamera = false
     @State private var importError: String?
     @State private var confirmDiscard = false
     @State private var retry = false
@@ -65,6 +66,25 @@ struct PhotoComposerView: View {
         if importing { return L10n.text("action.cancel") }
         if addingCapture { return L10n.text("action.back") }
         return draft == nil || draft?.publication != nil ? L10n.text("action.close") : L10n.text("action.cancel")
+    }
+
+    private var cancelButton: some View {
+        Button {
+            if importing {
+                requestedSource = nil
+                capture = nil
+                selection = []
+                pickerLimits = nil
+            } else if addingCapture { addingCapture = false }
+            else if draft != nil && draft?.publication == nil { confirmDiscard = true }
+            else { dismiss() }
+        } label: {
+            Image(systemName: addingCapture && !importing ? "chevron.left" : "xmark").font(.system(size: 17, weight: .semibold))
+        }
+        .buttonStyle(FeedCircleButtonStyle.navigation)
+        .accessibilityLabel(cancelLabel)
+        .help(cancelLabel)
+        .disabled(submission != nil || cameraBusy)
     }
 
     var body: some View {
@@ -88,7 +108,14 @@ struct PhotoComposerView: View {
                 } else if library {
                     Color.clear
                 } else {
-                    PostCamera(busy: $cameraBusy, onLibrary: { requestedSource = .library }, onCapture: { capture = $0 })
+                    PostCamera(busy: $cameraBusy, landscape: landscapeCamera,
+                               onLibrary: { requestedSource = .library }, onCapture: { capture = $0 })
+                        #if os(iOS)
+                        .toolbar(landscapeCamera ? .hidden : .visible, for: .navigationBar)
+                        .overlay(alignment: .topLeading) {
+                            if landscapeCamera { cancelButton.padding(8) }
+                        }
+                        #endif
                 }
             }
             .background { FeedAppearance.background(for: scheme).ignoresSafeArea() }
@@ -98,22 +125,7 @@ struct PhotoComposerView: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button {
-                        if importing {
-                            requestedSource = nil
-                            capture = nil
-                            selection = []
-                            pickerLimits = nil
-                        } else if addingCapture { addingCapture = false }
-                        else if draft != nil && draft?.publication == nil { confirmDiscard = true }
-                        else { dismiss() }
-                    } label: {
-                        Image(systemName: addingCapture && !importing ? "chevron.left" : "xmark").font(.system(size: 17, weight: .semibold))
-                    }
-                    .buttonStyle(FeedCircleButtonStyle.navigation)
-                    .accessibilityLabel(cancelLabel)
-                    .help(cancelLabel)
-                    .disabled(submission != nil || cameraBusy)
+                    cancelButton
                 }
                 .flatBackground()
                 if let draft, draft.publication == nil, !addingCapture, !importing {
@@ -133,6 +145,12 @@ struct PhotoComposerView: View {
                 }
             }
         }
+        #if os(iOS)
+        // Measure outside the navigation bar so hiding it cannot change the decision.
+        .onGeometryChange(for: Bool.self) { $0.size.width > $0.size.height } action: {
+            landscapeCamera = $0
+        }
+        #endif
         .onChange(of: draft?.publication) { _, result in
             guard result == .published, session == store.sessionRevision else { return }
             published()

@@ -325,6 +325,7 @@ private struct CameraPreview: NSViewRepresentable {
 
 struct PostCamera: View {
     @Binding var busy: Bool
+    let landscape: Bool
     let onLibrary: () -> Void
     let onCapture: (DraftMediaFile) -> Void
     @State private var driver = CameraDriver()
@@ -337,14 +338,27 @@ struct PostCamera: View {
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
-        VStack(spacing: 16) {
+        // Keep the preview and capture session alive across rotations.
+        let layout = landscape ? AnyLayout(HStackLayout(spacing: 0)) : AnyLayout(VStackLayout(spacing: 16))
+        layout {
             ZStack {
                 Color.black
                 if ready {
                     #if os(iOS)
                     CameraPreview(driver: driver) { changeZoom(zoom * $0) }
                         .overlay(alignment: .bottom) {
-                            if let zoomRange { zoomControls(zoomRange).padding(.bottom, 8) }
+                            if let zoomRange {
+                                let controls = zoomControls(zoomRange).padding(.bottom, 8)
+                                if landscape {
+                                    // Keep the zoom pill inside the landscape picture when letterboxed.
+                                    Color.clear.aspectRatio(16.0 / 9, contentMode: .fit)
+                                        .allowsHitTesting(false)
+                                        .overlay(alignment: .bottom) { controls }
+                                        .frame(maxHeight: .infinity)
+                                } else {
+                                    controls
+                                }
+                            }
                         }
                         .allowsHitTesting(!busy || recording)
                     #else
@@ -357,40 +371,27 @@ struct PostCamera: View {
                         .padding()
                 } else if !ready || (busy && !recording) { ProgressView().tint(.white) }
             }
-            Picker(L10n.text("camera.mode"), selection: $video) {
-                Text(L10n.text("media.photo")).tag(false)
-                Text(L10n.text("media.video")).tag(true)
+            .overlay(alignment: .topTrailing) {
+                if landscape && recording {
+                    recordingIndicator.allowsHitTesting(false)
+                }
             }
-            .pickerStyle(.segmented).frame(maxWidth: 240)
-            .disabled(recording || busy || !ready)
-
-            HStack(spacing: 24) {
-                Button(action: onLibrary) {
-                    Image(systemName: "photo.on.rectangle").font(.title2)
+            if landscape {
+                VStack(spacing: 24) {
+                    modePicker.frame(height: 52)
+                    shutterButton
+                    libraryButton.frame(height: 52)
                 }
-                .buttonStyle(FeedCircleButtonStyle.profile)
-                .accessibilityLabel(L10n.text("camera.library"))
-                .accessibilityIdentifier("compose-library")
-                .disabled(recording || busy)
-
-                Button(action: shutter) {
-                    ZStack {
-                        Circle().strokeBorder(.primary, lineWidth: 3)
-                        if recording {
-                            RoundedRectangle(cornerRadius: 6).fill(.red).frame(width: 30, height: 30)
-                        } else { Circle().fill(video ? Color.red : Color.primary).padding(7) }
-                    }.frame(width: 76, height: 76)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(recording ? L10n.text("camera.stop") : video ? L10n.text("camera.record") : L10n.text("camera.take"))
-                .disabled(!ready || (busy && !recording))
-                .opacity(ready ? 1 : 0.3)
-
-                Group {
-                    if recording { Image(systemName: "record.circle").foregroundStyle(.red) }
-                    else { Color.clear }
-                }.frame(width: 52, height: 52).accessibilityHidden(true)
-            }.padding(.bottom, 20)
+                .frame(width: 156)
+                .padding(.horizontal, 12)
+            } else {
+                modePicker
+                HStack(spacing: 24) {
+                    libraryButton
+                    shutterButton
+                    recordingIndicator
+                }.padding(.bottom, 20)
+            }
         }
         .task {
             guard CameraDriver.preferredCamera() != nil else {
@@ -425,6 +426,47 @@ struct PostCamera: View {
             if value == .background && recording { driver.endRecording() }
         }
         .onDisappear { driver.stop() }
+    }
+
+    private var modePicker: some View {
+        Picker(L10n.text("camera.mode"), selection: $video) {
+            Text(L10n.text("media.photo")).tag(false)
+            Text(L10n.text("media.video")).tag(true)
+        }
+        .pickerStyle(.segmented).frame(maxWidth: 240)
+        .disabled(recording || busy || !ready)
+    }
+
+    private var libraryButton: some View {
+        Button(action: onLibrary) {
+            Image(systemName: "photo.on.rectangle").font(.title2)
+        }
+        .buttonStyle(FeedCircleButtonStyle.profile)
+        .accessibilityLabel(L10n.text("camera.library"))
+        .accessibilityIdentifier("compose-library")
+        .disabled(recording || busy)
+    }
+
+    private var shutterButton: some View {
+        Button(action: shutter) {
+            ZStack {
+                Circle().strokeBorder(.primary, lineWidth: 3)
+                if recording {
+                    RoundedRectangle(cornerRadius: 6).fill(.red).frame(width: 30, height: 30)
+                } else { Circle().fill(video ? Color.red : Color.primary).padding(7) }
+            }.frame(width: 76, height: 76)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(recording ? L10n.text("camera.stop") : video ? L10n.text("camera.record") : L10n.text("camera.take"))
+        .disabled(!ready || (busy && !recording))
+        .opacity(ready ? 1 : 0.3)
+    }
+
+    private var recordingIndicator: some View {
+        Group {
+            if recording { Image(systemName: "record.circle").foregroundStyle(.red) }
+            else { Color.clear }
+        }.frame(width: 52, height: 52).accessibilityHidden(true)
     }
 
     #if os(iOS)
