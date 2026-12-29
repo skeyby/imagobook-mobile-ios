@@ -24,6 +24,18 @@ private final class CameraDriver: NSObject, AVCapturePhotoCaptureDelegate, AVCap
     private var device: AVCaptureDevice?
     #if os(iOS)
     private var zoomMultiplier: CGFloat = 1
+    #elseif os(macOS)
+    // Keep the layer alive when SwiftUI removes the view. Its deinit reconfigures
+    // the session on the main thread, which stopRunning() may itself be waiting for.
+    @MainActor private var previewLayer: AVCaptureVideoPreviewLayer?
+
+    @MainActor func makePreviewLayer() -> AVCaptureVideoPreviewLayer {
+        if let previewLayer { return previewLayer }
+        let layer = AVCaptureVideoPreviewLayer(session: session)
+        layer.videoGravity = .resizeAspect
+        previewLayer = layer
+        return layer
+    }
     #endif
 
     static func preferredCamera() -> AVCaptureDevice? {
@@ -166,6 +178,12 @@ private final class CameraDriver: NSObject, AVCapturePhotoCaptureDelegate, AVCap
             active = false
             if movies.isRecording { movies.stopRecording() }
             session.stopRunning()
+            #if os(macOS)
+            DispatchQueue.main.async { [self] in
+                previewLayer?.session = nil
+                previewLayer = nil
+            }
+            #endif
         }
     }
 
@@ -206,6 +224,11 @@ private final class CameraDriver: NSObject, AVCapturePhotoCaptureDelegate, AVCap
         let successful = error == nil || (error as NSError?)?.userInfo[AVErrorRecordingSuccessfullyFinishedKey] as? Bool == true
         queue.async { [self] in
             defer { try? FileManager.default.removeItem(at: url) }
+            #if os(macOS)
+            // A late recording callback must not reconfigure a stopped session
+            // while the main thread is disconnecting its preview.
+            guard active else { return }
+            #endif
             if let microphone {
                 session.removeInput(microphone)
                 self.microphone = nil
@@ -289,12 +312,10 @@ private struct CameraPreview: UIViewRepresentable {
 }
 #else
 private struct CameraPreview: NSViewRepresentable {
-    let session: AVCaptureSession
+    let driver: CameraDriver
     func makeNSView(context: Context) -> NSView {
         let view = NSView()
-        let preview = AVCaptureVideoPreviewLayer(session: session)
-        preview.videoGravity = .resizeAspect
-        view.layer = preview
+        view.layer = driver.makePreviewLayer()
         view.wantsLayer = true
         return view
     }
@@ -327,7 +348,7 @@ struct PostCamera: View {
                         }
                         .allowsHitTesting(!busy || recording)
                     #else
-                    CameraPreview(session: driver.session)
+                    CameraPreview(driver: driver)
                     #endif
                 }
                 if let message {

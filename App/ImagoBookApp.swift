@@ -1,5 +1,8 @@
 import OpenBookCore
 import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
 
 @main
 struct ImagoBookApp: App {
@@ -12,10 +15,12 @@ struct ImagoBookApp: App {
                 .environmentObject(store)
                 .tint(.indigo)
                 #if os(macOS)
-                .frame(minWidth: 360, minHeight: 540)
+                .frame(minWidth: 360, minHeight: 640)
+                .background(PortraitWindow())
                 #endif
         }
         #if os(macOS)
+        .defaultSize(width: 432, height: 768)
         .commands { SettingsCommands() }
         #endif
         .onChange(of: scenePhase, initial: true) { _, phase in
@@ -23,6 +28,38 @@ struct ImagoBookApp: App {
         }
     }
 }
+
+#if os(macOS)
+/// Configure only the enclosing app window, leaving sheets and panels independent.
+private struct PortraitWindow: NSViewRepresentable {
+    final class Anchor: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            guard let window else { return }
+            // Let SwiftUI restore the saved frame before correcting older window sizes.
+            DispatchQueue.main.async { [weak self, weak window] in
+                guard let window, self?.window === window else { return }
+                let ratio = NSSize(width: 9, height: 16)
+                window.contentAspectRatio = ratio
+                guard !window.styleMask.contains(.fullScreen) else { return }
+                let size = window.contentRect(forFrameRect: window.frame).size
+                let width = size.height * ratio.width / ratio.height
+                guard abs(size.width - width) > 0.5 else { return }
+                var frame = window.frame
+                frame.size.width += width - size.width
+                // Expanding a narrow saved window can push its right edge off screen.
+                if let visible = window.screen?.visibleFrame, frame.maxX > visible.maxX {
+                    frame.origin.x = max(visible.minX, visible.maxX - frame.width)
+                }
+                window.setFrame(frame, display: true)
+            }
+        }
+    }
+
+    func makeNSView(context: Context) -> Anchor { Anchor() }
+    func updateNSView(_ nsView: Anchor, context: Context) {}
+}
+#endif
 
 private struct RootView: View {
     @EnvironmentObject private var store: AppStore

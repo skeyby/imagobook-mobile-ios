@@ -14,6 +14,8 @@ La lingua dell’app segue le preferenze di sistema per ImagoBook. I cataloghi i
 
 Il target dell'app include [Assets.xcassets](../App/Assets.xcassets) e [AppIcon.icon](../App/AppIcon.icon). La schermata di accesso mostra `ImagoBookLogo`. La Home usa `ImagoSignature` a 40 punti nella barra di 54 punti alla dimensione di testo predefinita. Il rapporto fra le altezze resta costante con Dynamic Type. Le etichette accessibili sono rispettivamente «ImagoBook» e «Imago». Il catalogo seleziona il disegno per il tema corrente e mantiene il riempimento rosso del cuore. Xcode compila l'icona della «a» per iPhone, iPad e Mac.
 
+Su macOS la finestra principale parte da 432 × 768 punti. AppKit mantiene il rapporto 9:16 durante il ridimensionamento. Al ripristino di vecchie finestre si conserva l’altezza e si corregge la larghezza, lasciando indipendenti i pannelli modali.
+
 ## Privacy Manifest
 
 Il target ImagoBook include [PrivacyInfo.xcprivacy](../App/PrivacyInfo.xcprivacy) anche per il modulo statico OpenBookCore. `UserDefaults.standard` e `@AppStorage` usano il dominio privato dell’app per ultima istanza, ID pubblico OAuth e pulizia del portachiavi (`CA92.1`). I token restano nel portachiavi. Il manifest dichiara assenza di tracking e omette i domini di tracking.
@@ -161,6 +163,8 @@ La spunta e l’orologio offrono rispettivamente «Smetti di seguire» e «Ritir
 Il pulsante della Home usa il diametro del ritratto e lo stile dei controlli circolari. Durante la composizione la riproduzione del feed è sospesa. `PostCamera` usa AVFoundation su una coda seriale e richiede il microfono solo per registrare. Su iPhone e iPad privilegia le fotocamere posteriori virtuali, lasciando ad AVFoundation la scelta dell’obiettivo anche a distanza ravvicinata. Dove disponibili, abilita fuoco ed esposizione continui. Il tocco seleziona il punto di interesse tramite il layer di anteprima. Il gesto a due dita e i controlli di zoom usano i limiti del dispositivo e mostrano il fattore relativo all’obiettivo principale.
 
 Nell’editor la foto singola mantiene le proporzioni entro il 75% dell’altezza disponibile. Per più elementi il carosello mantiene un’altezza stabile, con le proporzioni originali e una sola selezione per frecce, scorrimento e testo alternativo. `PhotosPicker` consente la selezione ordinata entro i posti residui. I file vengono importati in sequenza e aggiunti insieme solo al completamento del gruppo.
+
+Su macOS `CameraDriver` mantiene l’anteprima anche se SwiftUI rimuove la vista. Solo dopo il ritorno di `stopRunning()` sulla coda della fotocamera, il thread principale scollega e rilascia il layer. Così la rimozione dell’anteprima non riconfigura la sessione durante l’arresto.
 
 La fotocamera privilegia HEIC con priorità alla qualità e usa JPEG se HEVC non è disponibile. Per gli scatti e le foto importate in HEIC/HEIF, `PostPhoto` prepara una copia temporanea alla risoluzione originale con orientamento applicato. Se il sistema può scrivere AVIF, la codifica usa qualità 94% e spazio sRGB per SDR o BT.2100 PQ per HDR. Se Core Image non espande la gain map, da iOS 18 e macOS 15 il convertitore recupera i metadati originali tramite Image I/O e applica la mappa prima della rotazione. Se il sistema non supporta AVIF o la conversione fallisce, riprova localmente in JPEG al 94%. L’originale in libreria resta invariato. Un errore di conversione interrompe l’importazione e mostra un avviso. Le altre foto e i video mantengono il file fornito, inclusi eventuali metadati incorporati.
 
