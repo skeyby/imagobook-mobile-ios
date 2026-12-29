@@ -60,6 +60,7 @@ or unfollow the topic when your instance supports it.
 
 Open the avatar menu and choose **Search**. Type at least two characters.
 **All** shares the available space among hashtags, profiles and media posts.
+On wide screens, hashtags and profiles sit side by side above the media grid.
 When one category has few results, the others get more room. Scroll down
 to see the remaining media posts in the preview. Choose a category to
 browse further on supported instances.

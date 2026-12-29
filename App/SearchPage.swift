@@ -10,6 +10,8 @@ struct SearchPage: View {
     @State private var autofocus = true
     @State private var anchor: String?
     @ScaledMetric private var rowHeight: CGFloat = 56
+    @ScaledMetric(relativeTo: .subheadline) private var columnWidth: CGFloat = 324
+    private let columnSpacing: CGFloat = 16
     let openPost: (Post) -> Void
     let select: (ImagoRoute) -> Void
 
@@ -30,7 +32,6 @@ struct SearchPage: View {
             content
         }
         .padding(.horizontal, 10)
-        .frame(maxWidth: tab == .posts ? .infinity : 680)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(FeedAppearance.background(for: scheme).ignoresSafeArea())
         #if os(iOS)
@@ -141,7 +142,9 @@ struct SearchPage: View {
                 Button(L10n.text("action.retry")) { search.submit() }
             }
         case .results(let results):
-            list(results)
+            GeometryReader { viewport in
+                list(results, wide: viewport.size.width >= 2 * columnWidth + columnSpacing)
+            }
         }
     }
 
@@ -149,39 +152,55 @@ struct SearchPage: View {
         Text(text).font(.subheadline).foregroundStyle(.secondary).padding(12)
     }
 
-    @ViewBuilder private func list(_ results: DiscoveryResults) -> some View {
+    @ViewBuilder private func list(_ results: DiscoveryResults, wide: Bool) -> some View {
         let people = (results.profiles ?? []).filter { store.blocks.canInteract($0.id) }
         let exact = tab == .hashtags || tab == .all ? results.missingExactTag(for: search.query) : nil
         let tags = results.hashtags ?? []
         let posts = results.posts.filter { !store.blocks.hides($0) }
         let exactCount = exact == nil ? 0 : 1
         if people.isEmpty && tags.isEmpty && exact == nil && posts.isEmpty && results.next == nil {
-            message(L10n.text("search.empty"))
+            message(L10n.text("search.empty")).frame(maxWidth: .infinity)
         } else if tab == .all || tab == .posts {
-            let preview = SearchPreviewLayout(tags: tags.count + exactCount, profiles: people.count, lineHeight: rowHeight)
+            let preview = SearchPreviewLayout(tags: tags.count + exactCount, profiles: people.count, lineHeight: rowHeight, wide: wide)
             SearchPostGrid(posts: posts, anchor: $anchor, preview: tab == .all ? preview : nil) { post in
                 focused = false
                 openPost(post)
             } header: { tagCount, profileCount in
-                tagRows(tags.prefix(tagCount - exactCount), exact: exact)
-                profileRows(people.prefix(profileCount))
+                let visibleTags = tags.prefix(tagCount - exactCount)
+                let visiblePeople = people.prefix(profileCount)
+                if wide && tagCount > 0 && profileCount > 0 {
+                    HStack(alignment: .top, spacing: columnSpacing) {
+                        VStack(spacing: 0) { tagRows(visibleTags, exact: exact) }
+                        VStack(spacing: 0) { profileRows(visiblePeople) }
+                    }
+                } else {
+                    resultRows(wide: wide, tags: visibleTags, exact: exact, people: visiblePeople)
+                }
             } footer: {
                 if let next = results.next { continuation(next) }
             }
         } else {
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: 0) {
-                    tagRows(tags[...], exact: exact)
-                    profileRows(people[...])
+                LazyVStack(spacing: 0) {
+                    resultRows(wide: wide, tags: tags[...], exact: exact, people: people[...])
+                        .scrollTargetLayout()
                     if let next = results.next { continuation(next) }
                 }
-                .scrollTargetLayout()
             }
             .id(tab)
             .scrollPosition(id: $anchor, anchor: .top)
             .scrollDismissesKeyboard(.interactively)
             .scrollBounceBehavior(.basedOnSize)
             .padding(.vertical, 4)
+        }
+    }
+
+    private func resultRows(wide: Bool, tags: ArraySlice<DiscoveryResults.Tag>,
+                            exact: PostHashtag?, people: ArraySlice<PersonReference>) -> some View {
+        let columns = Array(repeating: GridItem(.flexible(), spacing: columnSpacing), count: wide ? 2 : 1)
+        return LazyVGrid(columns: columns, spacing: 0) {
+            tagRows(tags, exact: exact)
+            profileRows(people)
         }
     }
 

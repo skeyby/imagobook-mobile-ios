@@ -34,8 +34,10 @@
 		6928E22696EFB5BAD99B2FAE /* Sources/OpenBookCore/APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54DB836857256E95182A9E7D /* Sources/OpenBookCore/APIClient.swift */; };
 		71A8CBD71F2DA9D38560FD7B /* App/PostDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97E74DFDFCA7BB6C6BBBCB98 /* App/PostDetailView.swift */; };
 		788C28856F7D77E596878126 /* Sources/OpenBookCore/PostMedia.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2AB8BABD906B0318FDD6D11E /* Sources/OpenBookCore/PostMedia.swift */; };
+		4F2A5D852B0E4206A0ED8E42 /* Sources/OpenBookCore/PhotoTransfer.swift in Sources */ = {isa = PBXBuildFile; fileRef = FF397F5FF6744C2FB1FFA225 /* Sources/OpenBookCore/PhotoTransfer.swift */; };
 		B992A394A012B785F17EEE88 /* Sources/OpenBookCore/PostPhoto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94D11B27FC5F947FEE0E7D34 /* Sources/OpenBookCore/PostPhoto.swift */; };
 		79A9C114ED0FE0B67355ACBA /* App/PhotoCarouselView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EB09BAB82EAB5EA3E057222 /* App/PhotoCarouselView.swift */; };
+		884ABE16804A4B4897310889 /* App/RemoteImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA52E9478B774D6E97E73A64 /* App/RemoteImage.swift */; };
 		85A5AFECDB65E023213277A8 /* App/PhotoTimelineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E1418341971551D202DC2AF /* App/PhotoTimelineView.swift */; };
 		920D73F01E17A50DD0366ED1 /* Sources/OpenBookCore/PostReactions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C092C45A3BED055309F418A /* Sources/OpenBookCore/PostReactions.swift */; };
 		A40CCF60B221ADE901FE0002 /* App/SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A40CCF60B221ADE901FE0001 /* App/SettingsView.swift */; };
@@ -84,8 +86,10 @@
 		095BA97ECE08FDE39916274C /* Sources/OpenBookCore/PostComposer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/OpenBookCore/PostComposer.swift; sourceTree = "<group>"; };
 		0CB124EB97FF5B085C8D0E85 /* App/KeychainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/KeychainStore.swift; sourceTree = SOURCE_ROOT; };
 		1EB09BAB82EAB5EA3E057222 /* App/PhotoCarouselView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/PhotoCarouselView.swift; sourceTree = "<group>"; };
+		DA52E9478B774D6E97E73A64 /* App/RemoteImage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/RemoteImage.swift; sourceTree = "<group>"; };
 		22E57AD635925C714BC3A765 /* Sources/OpenBookCore/MarkdownText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/OpenBookCore/MarkdownText.swift; sourceTree = "<group>"; };
 		2AB8BABD906B0318FDD6D11E /* Sources/OpenBookCore/PostMedia.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/OpenBookCore/PostMedia.swift; sourceTree = "<group>"; };
+		FF397F5FF6744C2FB1FFA225 /* Sources/OpenBookCore/PhotoTransfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/OpenBookCore/PhotoTransfer.swift; sourceTree = "<group>"; };
 		94D11B27FC5F947FEE0E7D34 /* Sources/OpenBookCore/PostPhoto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/OpenBookCore/PostPhoto.swift; sourceTree = "<group>"; };
 		2B419ED53C0DC93D93DA45BC /* App/PostLocationRequest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/PostLocationRequest.swift; sourceTree = "<group>"; };
 		2DB9AFA076AC4AA9A0FA62B1 /* Localization/Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localization/Localizable.xcstrings; sourceTree = SOURCE_ROOT; };
@@ -190,6 +194,7 @@
 				0112DAE3F84CB4DF5179BE01 /* App/Info.plist */,
 				79A64683552F47F211D562F1 /* App/ImagoBook.entitlements */,
 				1EB09BAB82EAB5EA3E057222 /* App/PhotoCarouselView.swift */,
+				DA52E9478B774D6E97E73A64 /* App/RemoteImage.swift */,
 				5D198A88E93A4D7B9848CFE2 /* App/PhotoZoom.swift */,
 				F5265ECFFE12DF4FB77643C6 /* App/PhotoPostList.swift */,
 				F1DF01A0224BF674829A8DA9 /* App/PhotoProfileView.swift */,
@@ -208,6 +213,7 @@
 				095BA97ECE08FDE39916274C /* Sources/OpenBookCore/PostComposer.swift */,
 				2DB9AFA276AC4AA9A0FA62B1 /* Sources/OpenBookCore/L10n.swift */,
 				2AB8BABD906B0318FDD6D11E /* Sources/OpenBookCore/PostMedia.swift */,
+				FF397F5FF6744C2FB1FFA225 /* Sources/OpenBookCore/PhotoTransfer.swift */,
 				94D11B27FC5F947FEE0E7D34 /* Sources/OpenBookCore/PostPhoto.swift */,
 				DBAB126E76AC4AA9A0FA62B1 /* Sources/OpenBookCore/CredentialRenewal.swift */,
 				A40CCF60B221ADE901FE0021 /* Sources/OpenBookCore/AccountDeletion.swift */,
@@ -359,6 +365,7 @@
 				144851D86A1671FAB6B6F825 /* App/KeychainStore.swift in Sources */,
 				2F6E327DF27FC70386CC008A /* App/ImagoBookApp.swift in Sources */,
 				79A9C114ED0FE0B67355ACBA /* App/PhotoCarouselView.swift in Sources */,
+				884ABE16804A4B4897310889 /* App/RemoteImage.swift in Sources */,
 				C71F932DF7584A838A3D56AA /* App/PhotoZoom.swift in Sources */,
 				60117473F29950A6D6024A09 /* App/PhotoPostList.swift in Sources */,
 				4619BAFDB139245FD6C6150C /* App/PhotoProfileView.swift in Sources */,
@@ -377,6 +384,7 @@
 				0097C6C49BA71E789C74FB2A /* Sources/OpenBookCore/PostComposer.swift in Sources */,
 				2DB9AFA276AC4AA9A0FA62B2 /* Sources/OpenBookCore/L10n.swift in Sources */,
 				788C28856F7D77E596878126 /* Sources/OpenBookCore/PostMedia.swift in Sources */,
+				4F2A5D852B0E4206A0ED8E42 /* Sources/OpenBookCore/PhotoTransfer.swift in Sources */,
 				B992A394A012B785F17EEE88 /* Sources/OpenBookCore/PostPhoto.swift in Sources */,
 				DBAB126E76AC4AA9A0FA62B2 /* Sources/OpenBookCore/CredentialRenewal.swift in Sources */,
 				A40CCF60B221ADE901FE0022 /* Sources/OpenBookCore/AccountDeletion.swift in Sources */,

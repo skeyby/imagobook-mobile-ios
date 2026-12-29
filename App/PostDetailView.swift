@@ -367,7 +367,7 @@ struct QuoteCard: View {
                     }
                     Spacer(minLength: 0)
                     if let url {
-                        PostImage(url: url) { phase in
+                        RemoteImage(url: url, pixelBudget: .icon) { phase in
                             if let image = phase.image { image.resizable().scaledToFill() }
                             else { Image(systemName: isVideo ? "video" : "photo") }
                         }

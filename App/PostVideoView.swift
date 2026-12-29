@@ -71,7 +71,7 @@ struct PostVideoView: View {
             }
             if !ownsPlayer || !playback.ready {
                 if isSelected, let preview = media.imagePreviewURL {
-                    AsyncImage(url: preview) { phase in
+                    RemoteImage(url: preview, pixelBudget: .videoPoster) { phase in
                         if let image = phase.image {
                             image.resizable().allowedDynamicRange(FeedAppearance.mediaDynamicRange).scaledToFit()
                         }

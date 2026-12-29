@@ -7,9 +7,17 @@ struct SearchPreviewLayout {
     let tags: Int
     let profiles: Int
     let lineHeight: CGFloat
+    let wide: Bool
 
     // The first screen limits only the header. All available post rows remain scrollable.
     func headerCounts(height: CGFloat, postRows: Int, postHeight: CGFloat) -> (tags: Int, profiles: Int) {
+        if wide {
+            // Reserve a third for both lists together. Short grids give unused height back.
+            let available = height - min(height * 2 / 3, CGFloat(postRows) * postHeight)
+            let rows = max(1, Int(available / lineHeight))
+            let capacity = tags == 0 || profiles == 0 ? 2 * rows : rows
+            return (min(tags, capacity), min(profiles, capacity))
+        }
         let limits = [tags, profiles, postRows]
         let heights = [lineHeight, lineHeight, postHeight]
         // Keep one of each even with a keyboard or large text. The list can scroll.
@@ -71,7 +79,7 @@ struct SearchPostGrid<Header: View, Footer: View>: View {
     var body: some View {
         GeometryReader { viewport in
             let gap = 8 * pixelLength
-            let count = max(3, Int((viewport.size.width + gap) / (135 + gap)))
+            let count = min(4, max(3, Int((viewport.size.width + gap) / (135 + gap))))
             let side = max(0, (viewport.size.width + gap) / CGFloat(count) - gap)
             let grid = rows(columns: count)
             let allocation = preview?.headerCounts(height: viewport.size.height, postRows: grid.count, postHeight: side + gap)
@@ -216,11 +224,7 @@ private struct SearchPostTile: View {
 }
 
 @MainActor private func gridImage<Content: View>(_ url: URL, @ViewBuilder content: @escaping (AsyncImagePhase) -> Content) -> some View {
-    #if os(iOS)
-    PostImage(url: url, pixelBudget: 1_000_000, content: content).id(url)
-    #else
-    AsyncImage(url: url, content: content).id(url)
-    #endif
+    RemoteImage(url: url, pixelBudget: .thumbnail, content: content)
 }
 
 

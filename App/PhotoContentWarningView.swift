@@ -22,7 +22,7 @@ struct PhotoContentWarningView: View {
 
     var body: some View {
         Button(action: onReveal) {
-            AsyncImage(url: photo?.imagePreviewURL) { phase in
+            RemoteImage(url: photo?.imagePreviewURL, pixelBudget: .thumbnail) { phase in
                 ZStack {
                     // Let SwiftUI measure the preview and the label in the same pass.
                     // Writing the measured ratio back to state can cycle during scrolling.

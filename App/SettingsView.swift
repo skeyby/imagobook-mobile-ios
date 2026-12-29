@@ -154,11 +154,13 @@ struct SettingsView: View {
     @ViewBuilder private var instanceInfo: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 12) {
-                AsyncImage(url: metadata?.instanceIcon) { image in
-                    image.resizable().scaledToFit()
-                } placeholder: {
-                    Image(systemName: "network").font(.title2).foregroundStyle(.tint)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity).background(.tint.opacity(0.1))
+                RemoteImage(url: metadata?.instanceIcon, pixelBudget: .icon) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFit()
+                    } else {
+                        Image(systemName: "network").font(.title2).foregroundStyle(.tint)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity).background(.tint.opacity(0.1))
+                    }
                 }
                 .frame(width: 44, height: 44)
                 .clipShape(RoundedRectangle(cornerRadius: 10))
