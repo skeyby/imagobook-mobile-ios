@@ -17,6 +17,13 @@ private final class SearchProtocol: URLProtocol, @unchecked Sendable {
         var status = 200
         var data = Data()
         switch (q, scope) {
+        case ("hidden@social.example", nil), ("hidden@social.example", "profile"):
+            let resolve = items.first { $0.name == "resolve" }
+            if resolve == nil {
+                data = Data(#"{"profiles":[]}"#.utf8)
+            } else if resolve?.value == "true", after == nil {
+                data = Data(#"{"profiles":[{"personId":"01900000-0000-7000-8000-000000000003","personUsername":"hidden","personDomain":"social.example","personName":"Hidden"}],"hasMore":{"profiles":false}}"#.utf8)
+            } else { status = 400 }
         case ("alex", nil), ("alex@social.example", "profile"), ("alexan", "hashtag"):
             let file = Bundle.module.url(forResource: "profile-search", withExtension: "json", subdirectory: "Fixtures")!
             data = try! Data(contentsOf: file)
@@ -93,6 +100,109 @@ private final class SearchProtocol: URLProtocol, @unchecked Sendable {
         let token = try JSONDecoder().decode(TokenResponse.self, from: Data(#"{"access_token":"test-token","token_type":"Bearer","expires_in":3600}"#.utf8))
         let auth = try Credentials(instance: Instance("https://example.org"), clientID: "client", token: token)
         return try await api.search(query, credentials: auth)
+    }
+
+    @Test(arguments: ["hidden@social.example", " @hidden@social.example "])
+    func submitResolvesAfterEmptySuggestions(_ input: String) async throws {
+        let search = DiscoverySearch(debounce: .zero)
+        search.updateQuery(input)
+        let local = try #require(search.request)
+        await search.load(local, lookup: lookup)
+        guard case .results(let suggestions) = search.state else {
+            Issue.record("Missing suggestions")
+            return
+        }
+        #expect(suggestions.profiles?.isEmpty == true)
+        #expect(search.canResolve)
+        search.submit()
+        let exact = try #require(search.request)
+        search.submit()
+        #expect(search.request == exact)
+        await search.load(exact, lookup: lookup)
+        guard case .results(let results) = search.state else {
+            Issue.record("Missing exact result")
+            return
+        }
+        #expect(results.profiles?.first?.displayName == "Hidden")
+        #expect(results.next == nil)
+        #expect(!search.canResolve)
+        search.updateQuery("@other@social.example")
+        #expect(search.canResolve)
+    }
+
+    @Test func immediateSubmitSupersedesDebounceAndTabChangeReturnsToLocalSearch() async throws {
+        let search = DiscoverySearch()
+        search.updateQuery("hidden@social.example")
+        let pending = try #require(search.request)
+        search.submit()
+        let exact = try #require(search.request)
+        await search.load(pending) { _ in
+            Issue.record("Superseded autocomplete reached the network")
+            throw CancellationError()
+        }
+        await search.load(exact) { query in
+            #expect(query.resolve && query.scope == nil)
+            search.selectTab(.profiles)
+            return try await lookup(query)
+        }
+        let local = try #require(search.request)
+        await search.load(local, lookup: lookup)
+        guard case .results(let results) = search.state else { Issue.record("Missing profiles"); return }
+        #expect(results.profiles?.isEmpty == true)
+        #expect(search.canResolve)
+    }
+
+    @Test func exactLookupRejectsEvenAValidLocalContinuation() async throws {
+        var query = try #require(DiscoveryQuery("@hidden@social.example", resolve: true))
+        query.continuation = URL(string: "https://example.org/rest/v1/search?q=hidden@social.example&type=profile&after=01900000-0000-7000-8000-000000000003")
+        do {
+            _ = try await lookup(query)
+            Issue.record("Accepted a cursor on an exact lookup")
+        } catch OpenBookError.message(let message) {
+            #expect(message == L10n.text("page.wrongList"))
+        }
+    }
+
+    @Test func lateAutocompleteCannotReplaceSubmittedAddress() async throws {
+        let search = DiscoverySearch(debounce: .zero)
+        search.updateQuery("@hidden@social.example")
+        let local = try #require(search.request)
+        await search.load(local) { query in
+            search.submit()
+            let exact = try #require(search.request)
+            await search.load(exact, lookup: lookup)
+            return try await lookup(query)
+        }
+        guard case .results(let results) = search.state else {
+            Issue.record("Missing result")
+            return
+        }
+        #expect(results.profiles?.first?.displayName == "Hidden")
+    }
+
+    @Test func retryPreservesSearchMode() async throws {
+        let search = DiscoverySearch(debounce: .zero)
+        search.updateQuery("@hidden@social.example")
+        for resolve in [false, true] {
+            if resolve { search.submit() }
+            let initial = try #require(search.request)
+            await search.load(initial) { _ in throw URLError(.timedOut) }
+            search.retry()
+            let retry = try #require(search.request)
+            await search.load(retry) { query in
+                #expect(query.resolve == resolve)
+                return try await lookup(query)
+            }
+        }
+    }
+
+    @Test func onlyFullProfileAddressesCanResolve() {
+        for input in ["@alex", "alex@", "@@alex@example.org", "alex @example.org", "https://example.org/@alex", "#alex@example.org"] {
+            #expect(DiscoveryQuery(input, tab: .all, resolve: true)?.resolve == false)
+        }
+        for tab in [SearchTab.posts, .hashtags] {
+            #expect(DiscoveryQuery("alex@example.org", tab: tab, resolve: true)?.resolve == false)
+        }
     }
 
     @Test func scopesAndExactTag() async throws {

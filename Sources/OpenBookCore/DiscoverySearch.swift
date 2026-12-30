@@ -18,10 +18,11 @@ public struct DiscoveryQuery: Equatable, Sendable {
 
     let term: String
     let scope: Scope?
+    let resolve: Bool
 
     var continuation: URL?
 
-    public init?(_ input: String, tab: SearchTab? = nil) {
+    public init?(_ input: String, tab: SearchTab? = nil, resolve: Bool = false) {
         let term = input.trimmingCharacters(in: .whitespacesAndNewlines)
         let scope: Scope? = switch tab ?? SearchTab.suggested(for: term) {
         case .profiles: .profile
@@ -33,6 +34,9 @@ public struct DiscoveryQuery: Equatable, Sendable {
         guard useful.count >= 2 else { return nil }
         self.term = String(useful)
         self.scope = scope
+        // The instance validates the domain and handles federation.
+        self.resolve = resolve && (scope == nil || scope == .profile)
+            && term.wholeMatch(of: #/@?[^@\s/:?#]+@[^@\s/:?#]+/#) != nil
     }
 }
 
@@ -186,6 +190,11 @@ public final class DiscoverySearch {
     public enum PageError { case failed, expired }
     public private(set) var pageError: PageError?
     public private(set) var tab: SearchTab
+    private var submittedAddress = false
+    public var canResolve: Bool {
+        !submittedAddress && DiscoveryQuery(term, tab: tab, resolve: true)?.resolve == true
+    }
+
     private var seenCursors = Set<String>()
 
     public init(debounce: Duration = .milliseconds(300), tab: SearchTab = .all) {
@@ -224,10 +233,15 @@ public final class DiscoverySearch {
     }
 
     public func restart(delay: Duration = .zero) {
+        start(DiscoveryQuery(term, tab: tab), delay: delay)
+    }
+
+    private func start(_ query: DiscoveryQuery?, delay: Duration = .zero) {
+        submittedAddress = query?.resolve == true
         state = .idle
         seenCursors.removeAll()
         pageError = nil
-        request = DiscoveryQuery(term, tab: tab).map { Request(term: $0, delay: delay) }
+        request = query.map { Request(term: $0, delay: delay) }
     }
 
     public func loadMore(_ url: URL, retry: Bool = false) {
@@ -240,13 +254,19 @@ public final class DiscoverySearch {
     }
 
     public func submit() {
-        guard let term = DiscoveryQuery(term, tab: tab) else { return }
+        guard request?.term.resolve != true,
+              let query = DiscoveryQuery(term, tab: tab, resolve: true) else { return }
         switch state {
-        case .loading, .results, .invalid: return
-        case .idle, .unavailable, .postsUnsupported, .failure:
-            state = .idle
-            request = Request(term: term, delay: .zero)
+        case .loading, .results, .invalid:
+            guard query.resolve && !submittedAddress else { return }
+        case .idle, .unavailable, .postsUnsupported, .failure: break
         }
+        start(query)
+    }
+
+    public func retry() {
+        guard case .failure = state else { return }
+        start(DiscoveryQuery(term, tab: tab, resolve: submittedAddress))
     }
 
     public func cancelPending() {

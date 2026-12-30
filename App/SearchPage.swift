@@ -99,6 +99,12 @@ struct SearchPage: View {
         search.updateQuery(text)
     }
 
+    private func submit() {
+        if search.canResolve { anchor = nil }
+        search.submit()
+        focused = false
+    }
+
     private var field: some View {
         HStack(spacing: 8) {
             Image(systemName: "magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
@@ -110,7 +116,7 @@ struct SearchPage: View {
                 .textInputAutocapitalization(.never)
                 #endif
                 .submitLabel(.search)
-                .onSubmit { search.submit(); focused = false }
+                .onSubmit(submit)
                 .accessibilityIdentifier("search-field")
             if !search.query.isEmpty {
                 Button { update(""); focused = true } label: {
@@ -139,7 +145,7 @@ struct SearchPage: View {
         case .failure:
             HStack {
                 message(L10n.text("search.failed"))
-                Button(L10n.text("action.retry")) { search.submit() }
+                Button(L10n.text("action.retry")) { search.retry() }
             }
         case .results(let results):
             GeometryReader { viewport in
@@ -159,7 +165,14 @@ struct SearchPage: View {
         let posts = results.posts.filter { !store.blocks.hides($0) }
         let exactCount = exact == nil ? 0 : 1
         if people.isEmpty && tags.isEmpty && exact == nil && posts.isEmpty && results.next == nil {
-            message(L10n.text("search.empty")).frame(maxWidth: .infinity)
+            VStack(spacing: 0) {
+                message(L10n.text("search.empty"))
+                if search.canResolve {
+                    Button(L10n.text("search.resolve"), action: submit)
+                        .padding(8)
+                }
+            }
+            .frame(maxWidth: .infinity)
         } else if tab == .all || tab == .posts {
             let preview = SearchPreviewLayout(tags: tags.count + exactCount, profiles: people.count, lineHeight: rowHeight, wide: wide)
             SearchPostGrid(posts: posts, anchor: $anchor, preview: tab == .all ? preview : nil) { post in

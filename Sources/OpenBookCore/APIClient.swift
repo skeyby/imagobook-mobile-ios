@@ -83,6 +83,7 @@ public struct APIClient: Sendable {
     public func search(_ query: DiscoveryQuery, credentials: Credentials) async throws -> DiscoveryResults {
         var parameters = [URLQueryItem(name: "q", value: query.term)]
         if let scope = query.scope { parameters.append(.init(name: "type", value: scope.rawValue)) }
+        if query.resolve { parameters.append(.init(name: "resolve", value: "true")) }
         let url = query.continuation ?? credentials.instance.url("/rest/v1/search", query: parameters)
         if query.continuation != nil {
             try validateSearchPage(url, query: query, instance: credentials.instance)
@@ -92,7 +93,7 @@ public struct APIClient: Sendable {
         let (result, response): (DiscoveryResults, HTTPURLResponse) = try await decode(request)
         guard response.statusCode == 200 else { throw OpenBookError.message(L10n.text("profile.searchUnexpected")) }
         var page = try result.scoped(to: query)
-        if let scope = query.scope, let cursor = page.cursor(for: scope),
+        if !query.resolve, let scope = query.scope, let cursor = page.cursor(for: scope),
            let link = try nextLink(response, relativeTo: url) {
             try validateSearchPage(link, query: query, instance: credentials.instance, cursor: cursor)
             page.next = link
@@ -110,7 +111,7 @@ public struct APIClient: Sendable {
         parts?.percentEncodedQuery = encoded?.replacingOccurrences(of: "+", with: "%20")
         let items = parts?.queryItems ?? []
         let values = Dictionary(items.map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { first, _ in first })
-        guard let scope = query.scope, url.scheme == origin.scheme, url.host == origin.host,
+        guard !query.resolve, let scope = query.scope, url.scheme == origin.scheme, url.host == origin.host,
               (url.port ?? port) == (origin.port ?? port), url.user == nil, url.password == nil,
               url.fragment == nil, parts?.percentEncodedPath == "/rest/v1/search",
               items.count == values.count, Set(values.keys).isSubset(of: ["q", "type", "after", "limit"]),

@@ -69,6 +69,11 @@ Try `helsinki` for all categories, `@helsinki` for profiles or `#helsinki`
 for hashtags. A checkmark marks hashtags you follow. You can also open a
 valid hashtag directly if it is missing from the suggestions.
 
+To look up a profile missing from suggestions, enter `@name@domain` or
+`name@domain` in **All** or **Profiles** and press **Search** or Return.
+You can also choose **Look up full address** when suggestions are empty.
+On supported instances this may contact the remote server.
+
 **Posts** searches posts on supported instances. The grid shows the first
 photo or video of each matching media post. Landscape previews use two
 spaces when available. Visible videos play together without sound.
