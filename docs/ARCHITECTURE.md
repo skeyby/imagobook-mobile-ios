@@ -83,6 +83,18 @@ Il carosello usa un'unica selezione per foto mostrata, swipe, frecce e contatore
 
 Ogni post fotografico riprende dalla gemella gli angoli delle immagini a raggio 4 e il bordo interno da un pixel fisico (`pixelLength`). In timeline e ricerca `FeedMediaFrame` disegna una leggera ombra sul fondo di foto e video. La griglia separa le miniature con 8 pixel fisici. Foto, video, linguette, avatar e pulsanti del profilo condividono il bordo in colore primario adattivo. In `FeedAppearance`, `outlineOpacity` regola l’opacità (25%) e `outlineWidthPixels` lo spessore in pixel fisici (1). `PersonAvatarView` applica la stessa cornice circolare dei pulsanti. L’ombra esterna è disegnata sul fondo del cerchio e rimane stabile durante il caricamento. La decorazione non aggiunge margini e non intercetta swipe o pulsanti del carosello.
 
+## Presentazione su Apple TV
+
+Lo schema separato `ImagoBookTV` (tvOS 18+) usa `App/TV` e collega lo stesso framework statico `OpenBookCore`. L'app TV riusa la registrazione OAuth pubblica, PKCE, `ASWebAuthenticationSession` senza finestra di presentazione, rinnovo delle credenziali e Portachiavi. Il bundle separato isola la sessione. Non importa token da iPhone.
+
+`Slideshow` legge la sorgente selezionata da `PhotoFeed`, conserva l'ordine degli allegati e scarta post con CW anche senza motivo, autori eliminati, blocchi noti e URL non validi prima di creare le viste. Continua sulle pagine prive di elementi visualizzabili. A fine giro ricarica la sorgente dal server, anche se le ultime pagine non contengono media visibili. Il controllo periodico (5, 15, 30 o 60 minuti, 15 di default) avviene al termine della diapositiva corrente e conserva la posizione se la prima pagina visibile non cambia. Per una sorgente vuota ripete la lettura dopo l’intervallo mentre la schermata è attiva. La TV salva localmente solo la preferenza di intervallo della presentazione. Il menù Mostra apre Timeline, Mondo o un hashtag seguito. Ogni cambio crea una nuova presentazione senza riutilizzare i cursori precedenti. La scelta vale per la sessione corrente. Aggiorna rilegge la sorgente attiva, mentre un errore di rete richiede un nuovo tentativo esplicito.
+
+La vista TV mostra la foto completa con sfondo sfocato e riusa il caricamento nativo con un budget di 10 megapixel. Il timer di 12 secondi parte alla visualizzazione della foto. I video partono muti e avanzano al termine. Didascalia, menu, pausa e passaggio in background interrompono la riproduzione automatica.
+
+La presentazione attiva disabilita il timer di inattività di tvOS anche tra due diapositive. In pausa, nei menù, nella didascalia, in caso di errore del feed o quando si lascia la presentazione, tvOS riprende la normale gestione del risparmio energetico.
+
+Sul telecomando il primo clic su Select attende 300 ms prima di aprire la didascalia. Un secondo clic entro questo intervallo modifica il Mi piace senza fermare il carosello. Cambiare diapositiva annulla il clic in attesa. Il cuore usa lo stato confermato di `PostReactions` condiviso fra allegati e sorgenti, con lo stesso controllo delle revisioni usato nel feed mobile.
+
 ## Riproduzione video
 
 `Post.visualMedia` seleziona immagini e video senza modificare gli allegati originali; `PhotoCarouselView` alterna `RemotePhotoView` e `PostVideoView` mantenendo un'unica selezione. I video condividono larghezza, finitura, spaziatura e overlay delle fotografie. Le dimensioni API guidano il caricamento (fallback 16:9), poi `AVPlayerItem.presentationSize` aggiorna il rapporto effettivo, senza ritagli né proporzioni minime imposte.

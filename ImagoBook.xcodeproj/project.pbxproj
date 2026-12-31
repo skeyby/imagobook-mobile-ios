@@ -68,6 +68,19 @@
 		E1941331CF349F2C035AE700 /* App/VideoPlaybackCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BB8AC66408851A44E4A7EE6 /* App/VideoPlaybackCoordinator.swift */; };
 		F0810020258C1EAE6315D436 /* Sources/OpenBookCore/PostText.swift in Sources */ = {isa = PBXBuildFile; fileRef = A723D38AD4CFE3C5146CC9DF /* Sources/OpenBookCore/PostText.swift */; };
 		F5C2753BD6F50E287952F722 /* Sources/OpenBookCore/Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3843CFE97786CB2656EB34E5 /* Sources/OpenBookCore/Models.swift */; };
+		49F7367660F146F2AA79B063 /* Sources/OpenBookCore/Slideshow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7425E422543843C0940C9457 /* Sources/OpenBookCore/Slideshow.swift */; };
+		425CCDA1B3AA427C80464B50 /* App/TV/ImagoBookTV.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DE8A531B6154DBF862BFF0E /* App/TV/ImagoBookTV.swift */; };
+		44D9639A7E914BCF821ABA3D /* App/TV/TVHome.swift in Sources */ = {isa = PBXBuildFile; fileRef = C644460F451E47129B4111E2 /* App/TV/TVHome.swift */; };
+		63884C3673B846D68BAB7175 /* App/TV/TVSlideView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3A51FFB266B49B88650E260 /* App/TV/TVSlideView.swift */; };
+		0CB7E7529D0A41FB8D73CF55 /* App/AppStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BF2C0908FA1A949F0857078 /* App/AppStore.swift */; };
+		641D45CCFF284EB49E45C976 /* App/KeychainStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CB124EB97FF5B085C8D0E85 /* App/KeychainStore.swift */; };
+		8525606FF0FE429E99A66D31 /* App/BrowserAuthentication.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90BC6912DFB2C4682877C176 /* App/BrowserAuthentication.swift */; };
+		02E2981F6E5145B2B602C1A0 /* App/RemoteImage.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA52E9478B774D6E97E73A64 /* App/RemoteImage.swift */; };
+		491C32BD8EB34B489CF62D9E /* App/VideoPlaybackCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BB8AC66408851A44E4A7EE6 /* App/VideoPlaybackCoordinator.swift */; };
+		23964C8723DB44A0917AB655 /* OpenBookCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = D069509556BFAFFC25586CC3 /* OpenBookCore.framework */; };
+		2868E0EC6F0E4F8384C319AB /* Localization/Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 2DB9AFA076AC4AA9A0FA62B1 /* Localization/Localizable.xcstrings */; };
+		D65B1D30C85444F39C13B9B1 /* App/PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = AE092F9B8BCD4D2BBDACD921 /* App/PrivacyInfo.xcprivacy */; };
+		23287DFB399043C290D4D777 /* App/Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 880725E3587945288311372E /* App/Assets.xcassets */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -78,6 +91,7 @@
 			remoteGlobalIDString = 744DBEE4E0A69DC936004899;
 			remoteInfo = OpenBookCore;
 		};
+		4110EF92A3E84D82AA8F2897 /* PBXContainerItemProxy */ = {isa = PBXContainerItemProxy; containerPortal = 98F54143AB4E86B28C3AFEE0 /* Project object */; proxyType = 1; remoteGlobalIDString = 744DBEE4E0A69DC936004899; remoteInfo = OpenBookCore; };
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
@@ -145,6 +159,12 @@
 		F5265ECFFE12DF4FB77643C6 /* App/PhotoPostList.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/PhotoPostList.swift; sourceTree = "<group>"; };
 		F82C07005E1047EF995B2080 /* App/SearchPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/SearchPage.swift; sourceTree = "<group>"; };
 		FF397F5FF6744C2FB1FFA225 /* Sources/OpenBookCore/PhotoTransfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/OpenBookCore/PhotoTransfer.swift; sourceTree = "<group>"; };
+		6DE8A531B6154DBF862BFF0E /* App/TV/ImagoBookTV.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/TV/ImagoBookTV.swift; sourceTree = SOURCE_ROOT; };
+		C644460F451E47129B4111E2 /* App/TV/TVHome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/TV/TVHome.swift; sourceTree = SOURCE_ROOT; };
+		E3A51FFB266B49B88650E260 /* App/TV/TVSlideView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = App/TV/TVSlideView.swift; sourceTree = SOURCE_ROOT; };
+		4CC0B39B03BA4EB482CF6514 /* App/TV/Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = App/TV/Info.plist; sourceTree = SOURCE_ROOT; };
+		7425E422543843C0940C9457 /* Sources/OpenBookCore/Slideshow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Sources/OpenBookCore/Slideshow.swift; sourceTree = SOURCE_ROOT; };
+		88A545C769DC4E37B73E8B50 /* ImagoBookTV.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ImagoBookTV.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -163,6 +183,9 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		5E5EF0BB1B704217A05DDB80 /* Frameworks */ = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (
+				23964C8723DB44A0917AB655 /* OpenBookCore.framework in Frameworks */,
+			); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -237,6 +260,7 @@
 				AB23D38AD4CFE3C5146CC9DF /* Sources/OpenBookCore/PrivateShare.swift */,
 				7745BF3D397B4AFCB0269A7D /* Sources/OpenBookCore/PersonFollows.swift */,
 				D2EC712945D4466ABE8B548A /* Sources/OpenBookCore/HashtagFollows.swift */,
+				7425E422543843C0940C9457 /* Sources/OpenBookCore/Slideshow.swift */,
 				934CB2F9BD5A44259F940BD9 /* Sources/OpenBookCore/DiscoverySearch.swift */,
 			);
 			name = OpenBookCore;
@@ -246,6 +270,7 @@
 			isa = PBXGroup;
 			children = (
 				69F8D45498D7E20DA99BB780 /* App */,
+				3171629F738D46129BB85321 /* TV */,
 				82C062CB28C8FF6C54323B56 /* OpenBookCore */,
 				FBDC4F23F93125BBEEAE800C /* Products */,
 			);
@@ -254,12 +279,19 @@
 		FBDC4F23F93125BBEEAE800C /* Products */ = {
 			isa = PBXGroup;
 			children = (
+				88A545C769DC4E37B73E8B50 /* ImagoBookTV.app */,
 				8BCD5BC4CDFDF0918087C782 /* ImagoBook.app */,
 				D069509556BFAFFC25586CC3 /* OpenBookCore.framework */,
 			);
 			name = Products;
 			sourceTree = "<group>";
 		};
+		3171629F738D46129BB85321 /* TV */ = {isa = PBXGroup; children = (
+				6DE8A531B6154DBF862BFF0E /* App/TV/ImagoBookTV.swift */,
+				C644460F451E47129B4111E2 /* App/TV/TVHome.swift */,
+				E3A51FFB266B49B88650E260 /* App/TV/TVSlideView.swift */,
+				4CC0B39B03BA4EB482CF6514 /* App/TV/Info.plist */,
+			); name = TV; sourceTree = "<group>"; };
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -297,6 +329,20 @@
 			productReference = 8BCD5BC4CDFDF0918087C782 /* ImagoBook.app */;
 			productType = "com.apple.product-type.application";
 		};
+		6EDCFD71CD0E4C168F201992 /* ImagoBookTV */ = {isa = PBXNativeTarget;
+			buildConfigurationList = F89D75305F3445769FD84EA0 /* Build configuration list for PBXNativeTarget "ImagoBookTV" */;
+			buildPhases = (
+				406A99F01B4E46FB90248D20 /* Sources */,
+				5E5EF0BB1B704217A05DDB80 /* Frameworks */,
+				4A21F710BEB64084B2D54546 /* Resources */,
+			);
+			buildRules = ();
+			dependencies = (123A20AADD5B43528871BADA /* PBXTargetDependency */,);
+			name = ImagoBookTV;
+			productName = ImagoBookTV;
+			productReference = 88A545C769DC4E37B73E8B50 /* ImagoBookTV.app */;
+			productType = "com.apple.product-type.application";
+		 };
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -322,6 +368,7 @@
 			projectRoot = "";
 			targets = (
 				C13732C8E715C9BEE4FA51C9 /* ImagoBook */,
+				6EDCFD71CD0E4C168F201992 /* ImagoBookTV */,
 				744DBEE4E0A69DC936004899 /* OpenBookCore */,
 			);
 		};
@@ -340,6 +387,11 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		4A21F710BEB64084B2D54546 /* Resources */ = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (
+				23287DFB399043C290D4D777 /* App/Assets.xcassets in Resources */,
+				2868E0EC6F0E4F8384C319AB /* Localization/Localizable.xcstrings in Resources */,
+				D65B1D30C85444F39C13B9B1 /* App/PrivacyInfo.xcprivacy in Resources */,
+			); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -408,10 +460,21 @@
 				AB810020258C1EAE6315D436 /* Sources/OpenBookCore/PrivateShare.swift in Sources */,
 				AEF318B34ED84A46A24E1119 /* Sources/OpenBookCore/PersonFollows.swift in Sources */,
 				0028D5C58E234227AC037B51 /* Sources/OpenBookCore/HashtagFollows.swift in Sources */,
+				49F7367660F146F2AA79B063 /* Sources/OpenBookCore/Slideshow.swift in Sources */,
 				D6A944F8093A4AA7958EF1ED /* Sources/OpenBookCore/DiscoverySearch.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		406A99F01B4E46FB90248D20 /* Sources */ = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (
+				425CCDA1B3AA427C80464B50 /* App/TV/ImagoBookTV.swift in Sources */,
+				44D9639A7E914BCF821ABA3D /* App/TV/TVHome.swift in Sources */,
+				63884C3673B846D68BAB7175 /* App/TV/TVSlideView.swift in Sources */,
+				0CB7E7529D0A41FB8D73CF55 /* App/AppStore.swift in Sources */,
+				641D45CCFF284EB49E45C976 /* App/KeychainStore.swift in Sources */,
+				8525606FF0FE429E99A66D31 /* App/BrowserAuthentication.swift in Sources */,
+				02E2981F6E5145B2B602C1A0 /* App/RemoteImage.swift in Sources */,
+				491C32BD8EB34B489CF62D9E /* App/VideoPlaybackCoordinator.swift in Sources */,
+			); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -420,6 +483,7 @@
 			target = 744DBEE4E0A69DC936004899 /* OpenBookCore */;
 			targetProxy = D799BAE6088A90139B415FCC /* PBXContainerItemProxy */;
 		};
+		123A20AADD5B43528871BADA /* PBXTargetDependency */ = {isa = PBXTargetDependency; target = 744DBEE4E0A69DC936004899 /* OpenBookCore */; targetProxy = 4110EF92A3E84D82AA8F2897 /* PBXContainerItemProxy */; };
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
@@ -436,6 +500,8 @@
 				MODULE_VERIFIER_SUPPORTED_LANGUAGE_STANDARDS = "gnu17 gnu++14";
 				PRODUCT_BUNDLE_IDENTIFIER = it.brancatelli.imagobook.mobile.core;
 				PRODUCT_NAME = OpenBookCore;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx appletvos appletvsimulator";
+				TVOS_DEPLOYMENT_TARGET = 18.0;
 				SKIP_INSTALL = YES;
 			};
 			name = Release;
@@ -453,6 +519,8 @@
 				MODULE_VERIFIER_SUPPORTED_LANGUAGE_STANDARDS = "gnu17 gnu++14";
 				PRODUCT_BUNDLE_IDENTIFIER = it.brancatelli.imagobook.mobile.core;
 				PRODUCT_NAME = OpenBookCore;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx appletvos appletvsimulator";
+				TVOS_DEPLOYMENT_TARGET = 18.0;
 				SKIP_INSTALL = YES;
 			};
 			name = Debug;
@@ -620,6 +688,34 @@
 			};
 			name = Debug;
 		};
+		0F2B7B6DCC57485E80572689 /* Debug */ = {isa = XCBuildConfiguration; buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = App/TV/Info.plist;
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = it.brancatelli.imagobook.tv;
+				PRODUCT_NAME = ImagoBookTV;
+				SDKROOT = appletvos;
+				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 18.0;
+			};
+			name = Debug; };
+		9FE8C991849F4DE0AA776C72 /* Release */ = {isa = XCBuildConfiguration; buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = App/TV/Info.plist;
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = it.brancatelli.imagobook.tv;
+				PRODUCT_NAME = ImagoBookTV;
+				SDKROOT = appletvos;
+				SUPPORTED_PLATFORMS = "appletvos appletvsimulator";
+				TARGETED_DEVICE_FAMILY = 3;
+				TVOS_DEPLOYMENT_TARGET = 18.0;
+			};
+			name = Release; };
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -650,6 +746,10 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		F89D75305F3445769FD84EA0 /* Build configuration list for PBXNativeTarget "ImagoBookTV" */ = {isa = XCConfigurationList; buildConfigurations = (
+				0F2B7B6DCC57485E80572689 /* Debug */,
+				9FE8C991849F4DE0AA776C72 /* Release */,
+			); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 /* End XCConfigurationList section */
 	};
 	rootObject = 98F54143AB4E86B28C3AFEE0 /* Project object */;

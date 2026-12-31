@@ -41,7 +41,8 @@ public struct DiscoveryQuery: Equatable, Sendable {
 }
 
 public struct DiscoveryResults: Decodable, Sendable {
-    public struct Tag: Decodable, Sendable {
+    public struct Tag: Decodable, Sendable, Identifiable {
+        public var id: String { tag.name }
         public let tag: PostHashtag
         public let following: Bool
 

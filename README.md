@@ -68,6 +68,22 @@ The project uses Apple frameworks and has no third-party package dependencies.
 4. Enter your instance’s hostname, such as `social.example.org`. ImagoBook assumes HTTPS.
 5. Choose **Sign in with OpenBook** and authorize the app in the browser.
 
+### Apple TV prototype
+
+Select the **ImagoBookTV** scheme and an Apple TV destination running tvOS 18
+or later. This separate target uses its own session. Sign in to
+watch your Home slideshow. Photos stay on screen for 12 seconds and videos
+play muted. Posts with content warnings are skipped.
+
+Use Left and Right to browse and Play/Pause to pause or resume. Press Select
+once for the caption or twice to like or unlike the post without pausing.
+A red heart shows your like on every slide of that post. Press Back to open
+the menu and choose **Show** to switch between Timeline, World and a followed hashtag.
+Refresh reloads the selected feed. Each launch starts on Timeline.
+Auto-refresh checks for changes every 5, 15 (default), 30 or 60 minutes at
+the next slide boundary. The app remembers the interval and reloads the
+feed at the end of each run, even if the interval hasn’t elapsed.
+
 ## Documentation
 
 | Guide | What you’ll find |

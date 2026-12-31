@@ -7,7 +7,7 @@ import UIKit
 #endif
 
 @MainActor
-final class BrowserAuthentication: NSObject, ASWebAuthenticationPresentationContextProviding {
+final class BrowserAuthentication: NSObject {
     private var session: ASWebAuthenticationSession?
 
     func authenticate(url: URL) async throws -> URL {
@@ -17,7 +17,9 @@ final class BrowserAuthentication: NSObject, ASWebAuthenticationPresentationCont
                 if let callback { continuation.resume(returning: callback) }
                 else { continuation.resume(throwing: error ?? OpenBookError.message(L10n.text("auth.interrupted"))) }
             }
+            #if !os(tvOS)
             session.presentationContextProvider = self
+            #endif
             self.session = session
             if !session.start() {
                 self.session = nil
@@ -25,7 +27,10 @@ final class BrowserAuthentication: NSObject, ASWebAuthenticationPresentationCont
             }
         }
     }
+}
 
+#if !os(tvOS)
+extension BrowserAuthentication: ASWebAuthenticationPresentationContextProviding {
     func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
         #if os(macOS)
         NSApplication.shared.keyWindow ?? NSApplication.shared.windows.first ?? ASPresentationAnchor()
@@ -35,3 +40,4 @@ final class BrowserAuthentication: NSObject, ASWebAuthenticationPresentationCont
         #endif
     }
 }
+#endif

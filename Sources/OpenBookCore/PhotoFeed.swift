@@ -39,17 +39,28 @@ extension Media {
 
 public enum PhotoFeedSource: Hashable, Sendable {
     case timeline
+    case world
     case person(String)
     case hashtag(PostHashtag)
 
+    var engine: String? {
+        switch self {
+        case .timeline: "timeline"
+        case .world: "world"
+        case .hashtag, .person: nil
+        }
+    }
+
     var sort: String {
-        if case .hashtag = self { return "postPublishedAt" }
-        return "postTimelineAt"
+        switch self {
+        case .world, .hashtag: "postPublishedAt"
+        case .timeline, .person: "postTimelineAt"
+        }
     }
 
     var path: String {
         switch self {
-        case .timeline: "/rest/v1/posts"
+        case .timeline, .world: "/rest/v1/posts"
         case .person(let id): "/rest/v1/persons/\(id.lowercased())/posts"
         case .hashtag(let tag): "/rest/v1/hashtags/\(tag.name)/posts"
         }
@@ -57,7 +68,7 @@ public enum PhotoFeedSource: Hashable, Sendable {
 
     var query: [URLQueryItem] {
         var items: [URLQueryItem] = [.init(name: "sort", value: sort), .init(name: "direction", value: "desc")]
-        if case .timeline = self { items += [.init(name: "engine", value: "timeline"), .init(name: "limit", value: "20")] }
+        if let engine { items += [.init(name: "engine", value: engine), .init(name: "limit", value: "20")] }
         if case .hashtag = self { items.append(.init(name: "limit", value: "20")) }
         return items
     }

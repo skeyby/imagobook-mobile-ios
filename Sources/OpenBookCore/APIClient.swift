@@ -201,7 +201,7 @@ public struct APIClient: Sendable {
 
     func blockedPeople(next: URL?, credentials: Credentials) async throws -> CollectionPage<PersonReference> {
         let path = "/rest/v1/me/blocks"
-        if let next { try validateBlockPage(next, path: path, instance: credentials.instance) }
+        if let next { try validateCollectionPage(next, path: path, instance: credentials.instance) }
         let url = next ?? credentials.instance.url(path, query: [.init(name: "limit", value: "20")])
         var request = URLRequest(url: url)
         request.setValue("Bearer \(credentials.accessToken)", forHTTPHeaderField: "Authorization")
@@ -210,27 +210,45 @@ public struct APIClient: Sendable {
             throw OpenBookError.message(L10n.text("page.wrongList"))
         }
         let link = try items.isEmpty ? nil : nextLink(reply, relativeTo: url)
-        if let link { try validateBlockPage(link, path: path, instance: credentials.instance, lastID: items.last?.id) }
+        if let link { try validateCollectionPage(link, path: path, instance: credentials.instance, lastID: items.last?.id) }
         return CollectionPage(items: items, next: link)
     }
 
-    private func validateBlockPage(_ link: URL, path: String, instance: Instance, lastID: String? = nil) throws {
+    public func followedHashtags(next: URL?, credentials: Credentials) async throws -> CollectionPage<DiscoveryResults.Tag> {
+        let path = "/rest/v1/me/hashtags"
+        let instance = credentials.instance
+        if let next { try validateCollectionPage(next, path: path, instance: instance) }
+        let url = next ?? instance.url(path, query: [.init(name: "limit", value: "100")])
+        var request = URLRequest(url: url)
+        request.setValue("Bearer \(credentials.accessToken)", forHTTPHeaderField: "Authorization")
+        let (items, response): ([DiscoveryResults.Tag], HTTPURLResponse) = try await decode(request)
+        guard response.statusCode == 200 else { throw OpenBookError.message(L10n.text("page.wrongList")) }
+        let link = try items.isEmpty ? nil : nextLink(response, relativeTo: url)
+        if let link { try validateCollectionPage(link, path: path, instance: instance, lastID: items.last?.id) }
+        return CollectionPage(items: items, next: link)
+    }
+
+    private func validateCollectionPage(_ link: URL, path: String, instance: Instance, lastID: String? = nil) throws {
         let origin = instance.origin
         let port = origin.scheme == "https" ? 443 : 80
         let parts = URLComponents(url: link, resolvingAgainstBaseURL: false)
         let query = parts?.queryItems ?? []
         let keys = Set(query.map(\.name))
+        let hashtags = path == "/rest/v1/me/hashtags"
+        let allowed: Set<String> = hashtags ? ["after", "limit", "sort", "direction"] : ["after", "limit"]
         let anchor = query.first { $0.name == "after" }?.value
         let limit = query.first { $0.name == "limit" }
         guard link.scheme == origin.scheme, link.host == origin.host,
               (link.port ?? port) == (origin.port ?? port),
               link.user == nil, link.password == nil, link.fragment == nil, parts?.percentEncodedPath == path,
-              keys.count == query.count, keys.isSubset(of: ["after", "limit"]),
-              anchor.flatMap(UUID.init(uuidString:)) != nil,
+              keys.count == query.count, keys.isSubset(of: allowed),
+              let anchor, hashtags ? PostHashtag(anchor)?.name == anchor : UUID(uuidString: anchor) != nil,
+              query.allSatisfy({ $0.name != "sort" || $0.value == "hashtagName" }),
+              query.allSatisfy({ $0.name != "direction" || $0.value == "asc" }),
               limit.map({ $0.value.flatMap(Int.init).map { (1...100).contains($0) } ?? false }) ?? true else {
             throw OpenBookError.message(L10n.text("page.wrongList"))
         }
-        if let lastID, anchor?.lowercased() != lastID.lowercased() {
+        if let lastID, anchor.lowercased() != lastID.lowercased() {
             throw OpenBookError.message(L10n.text("page.wrongCursor"))
         }
     }
@@ -527,20 +545,16 @@ public struct APIClient: Sendable {
         let parts = URLComponents(url: url, resolvingAgainstBaseURL: false)
         let items = parts?.queryItems ?? []
         let query = Dictionary(items.map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { first, _ in first })
-        var allowed: Set<String> = ["sort", "direction", "after", "afterAt"]
-        if case .timeline = source { allowed.formUnion(["engine", "limit"]) }
-        let requiresTimestamp: Bool
-        if case .hashtag = source {
-            allowed = ["sort", "direction", "after", "limit"]
-            requiresTimestamp = false
-        } else { requiresTimestamp = true }
+        var allowed = Set(source.query.map(\.name)).union(["after"])
+        let requiresTimestamp = source.sort == "postTimelineAt"
+        if requiresTimestamp { allowed.insert("afterAt") }
         guard url.scheme == origin.scheme, url.host == origin.host,
               (url.port ?? defaultPort) == (origin.port ?? defaultPort),
               url.user == nil, url.password == nil, url.fragment == nil,
               parts?.path == source.path,
               parts?.percentEncodedPath == URLComponents(url: instance.url(source.path), resolvingAgainstBaseURL: false)?.percentEncodedPath, Set(items.map(\.name)).count == items.count,
               Set(query.keys).isSubset(of: allowed),
-              (source != .timeline || query["engine"] == "timeline"), (query["sort"] ?? source.sort) == source.sort,
+              query["engine"] == source.engine, (query["sort"] ?? source.sort) == source.sort,
               (query["direction"] ?? "desc") == "desc", query["after"].flatMap(UUID.init(uuidString:)) != nil,
               (!requiresTimestamp || !(query["afterAt"] ?? "").isEmpty),
               query["limit"].map({ Int($0).map { (1...100).contains($0) } ?? false }) ?? true else {

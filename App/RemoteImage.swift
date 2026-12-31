@@ -11,6 +11,9 @@ enum ImagePixelBudget: Int {
     case icon = 256_000
     case thumbnail = 1_000_000
     case videoPoster = 4_000_000
+    #if os(tvOS)
+    case television = 10_000_000
+    #endif
     case photo = 64_000_000
 }
 
@@ -60,7 +63,7 @@ func loadRemoteImage(_ url: URL, preview: URL?, pixelBudget: ImagePixelBudget = 
             throw URLError(.cannotDecodeContentData)
         }
         let scale = sqrt(CGFloat(pixelBudget.rawValue) / (width * height))
-        #if os(iOS)
+        #if os(iOS) || os(tvOS)
         var configuration = UIImageReader.Configuration()
         if scale < 1 {
             configuration.preferredThumbnailSize = CGSize(width: max(1, floor(width * scale)),

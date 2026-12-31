@@ -53,8 +53,40 @@ private final class TimelineProtocol: URLProtocol, @unchecked Sendable {
             }
             let query = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)!.queryItems ?? []
             let value: (String) -> String? = { name in query.first { $0.name == name }?.value }
+            if scenario == "world" || scenario == "tags" {
+                #expect(request.value(forHTTPHeaderField: "Authorization") == "Bearer test-token")
+                let path = scenario == "world" ? "/rest/v1/posts" : "/rest/v1/me/hashtags"
+                #expect(request.url?.path == path)
+                var headers: [String: String] = [:]
+                let data: Data
+                if scenario == "world" {
+                    #expect(value("engine") == "world")
+                    #expect(value("sort") == "postPublishedAt")
+                    #expect(value("afterAt") == nil)
+                    let post = try postObject(value("after") == nil ? 1 : 2, images: value("after") != nil)
+                    if value("after") == nil {
+                        headers["Link"] = "<https://example.org/rest/v1/posts?engine=world&sort=postPublishedAt&after=01900000-0000-7000-8000-000000000001>; rel=\"next\""
+                    }
+                    data = try JSONSerialization.data(withJSONObject: [post])
+                } else {
+                    let first = value("after") == nil
+                    if first {
+                        headers["Link"] = "<https://example.org/rest/v1/me/hashtags?after=music&direction=asc&sort=hashtagName>; rel=\"next\""
+                    } else {
+                        #expect(value("after") == "music")
+                    }
+                    data = try JSONSerialization.data(withJSONObject: [
+                        ["hashtagName": first ? "music" : "travel", "followStatus": "accepted"]
+                    ])
+                }
+                client?.urlProtocol(self, didReceive: HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: headers)!, cacheStoragePolicy: .notAllowed)
+                client?.urlProtocol(self, didLoad: data)
+                client?.urlProtocolDidFinishLoading(self)
+                return
+            }
+            let protectedUpdate = scenario == "longFeed" && request.value(forHTTPHeaderField: "Authorization") == "Bearer updated-token"
             guard request.url?.path == "/rest/v1/posts", request.url?.host == "example.org",
-                  request.value(forHTTPHeaderField: "Authorization") == "Bearer test-token",
+                  protectedUpdate || request.value(forHTTPHeaderField: "Authorization") == "Bearer test-token",
                   value("engine") == "timeline", value("sort") == "postTimelineAt", value("direction") == "desc",
                   value("limit") == "20", value("after") == nil || value("afterAt") == boundary else {
                 throw OpenBookError.message("Unexpected timeline request")
@@ -63,10 +95,32 @@ private final class TimelineProtocol: URLProtocol, @unchecked Sendable {
             var status = 200
             var posts: [[String: Any]]
             var headers = ["Content-Type": "application/json"]
-            if scenario == "longFeed" {
+            if scenario == "slideshow" {
+                if hasCursor {
+                    var post = try postObject(3, images: true)
+                    let photo = (post["postAttachments"] as! [[String: Any]])[0]
+                    var video = photo
+                    video["mediaId"] = "01900000-0000-7000-8000-000000000102"
+                    video["mediaMimeType"] = "video/mp4"
+                    video["mediaUrl"] = "https://media.example/clip.mp4"
+                    var audio = photo
+                    audio["mediaMimeType"] = "audio/aac"
+                    post["postAttachments"] = [photo, audio, video]
+                    var interactions = try #require(post["postMyInteractions"] as? [String: Any])
+                    interactions["postLiked"] = true
+                    post["postMyInteractions"] = interactions
+                    posts = [post, post, try postObject(4, images: true)]
+                } else {
+                    var sensitive = try postObject(1, images: true)
+                    sensitive["postCW"] = true
+                    posts = [sensitive, try postObject(2, images: true)]
+                    headers["Link"] = "<\(try nextPage(2))>; rel=\"next\""
+                }
+            } else if scenario == "longFeed" {
                 let cursor = value("after")
                 if cursor == nil {
                     posts = [try postObject(1, images: true), try postObject(2, images: true)]
+                    if protectedUpdate { posts[1]["postCW"] = true }
                     headers["Link"] = "<\(try nextPage(2))>; rel=\"next\""
                 } else if cursor == (try postObject(2, images: true))["postId"] as? String {
                     posts = [try postObject(3, images: false), try postObject(4, images: false)]
@@ -118,6 +172,209 @@ private final class TimelineProtocol: URLProtocol, @unchecked Sendable {
         configuration.protocolClasses = [TimelineProtocol.self]
         configuration.httpAdditionalHeaders = ["X-Scenario": scenario]
         return APIClient(session: URLSession(configuration: configuration))
+    }
+
+    @Test func worldSlideshowContinuesPastTextOnlyPageWithoutTimelineCursor() async throws {
+        let show = Slideshow(source: .world, api: api("world"), likes: PostReactions(.like))
+        let auth = try credentials()
+        await show.perform(.refresh, credentials: { auth }, hidden: { _ in false })
+        #expect(show.current?.post.id.hasSuffix("002") == true)
+        #expect(show.errorMessage == nil)
+    }
+
+    @Test func worldRejectsTimelineCursorAndEngine() async throws {
+        let client = api("world")
+        let auth = try credentials()
+        let page = "https://example.org/rest/v1/posts?sort=postPublishedAt&after=01900000-0000-7000-8000-000000000001"
+        for query in ["&engine=timeline", "&engine=world&afterAt=2026-01-01", ""] {
+            await #expect(throws: (any Error).self) {
+                _ = try await client.posts(source: .world, nextPage: URL(string: page + query)!, credentials: auth)
+            }
+        }
+    }
+
+    @Test func followedTagsUseTheirOwnCursorAndRejectOtherDestinations() async throws {
+        let client = api("tags")
+        let auth = try credentials()
+        let first = try await client.followedHashtags(next: nil, credentials: auth)
+        let second = try await client.followedHashtags(next: try #require(first.next), credentials: auth)
+        #expect(first.items.map(\.id) == ["music"])
+        #expect(second.items.map(\.id) == ["travel"])
+        #expect(second.next == nil)
+        for link in ["https://other.example/rest/v1/me/hashtags?after=music",
+                     "https://example.org/rest/v1/me/blocks?after=music",
+                     "https://example.org/rest/v1/me/hashtags?after=music&after=travel"] {
+            await #expect(throws: OpenBookError.self) {
+                try await client.followedHashtags(next: URL(string: link), credentials: auth)
+            }
+        }
+    }
+
+    @Test func slideshowSkipsProtectedAndHiddenPagesAndPreservesCarouselOrder() async throws {
+        let show = Slideshow(api: api("slideshow"), likes: PostReactions(.like))
+        let auth = try credentials()
+        func step(_ action: Slideshow.Action) async {
+            await show.perform(action, credentials: { auth }, hidden: { $0.id.hasSuffix("002") })
+        }
+        await step(.refresh)
+        let first = try #require(show.current)
+        #expect(first.post.id.hasSuffix("003"))
+        #expect(first.position == 1 && first.count == 2 && first.media.isImage)
+        await step(.next)
+        #expect(show.current?.media.isVideo == true)
+        #expect(show.current?.position == 2)
+        await step(.previous)
+        #expect(show.current?.position == 1)
+        await step(.next)
+        await step(.next)
+        #expect(show.current?.post.id.hasSuffix("004") == true)
+        await step(.next)
+        #expect(show.current?.post.id == first.post.id)
+        #expect(show.current?.position == 1)
+    }
+
+    @Test func slideshowSharesServerLikesAcrossAttachmentsAndReloads() async throws {
+        let likes = PostReactions(.like)
+        let show = Slideshow(api: api("slideshow"), likes: likes)
+        let auth = try credentials()
+        func step(_ action: Slideshow.Action) async {
+            await show.perform(action, credentials: { auth }, hidden: { $0.id.hasSuffix("002") })
+        }
+        await step(.refresh)
+        let photo = try #require(show.current)
+        #expect(likes.states[photo.post.id]?.active == true)
+        await step(.next)
+        let video = try #require(show.current)
+        #expect(video.media.isVideo)
+        #expect(likes.state(for: video.post).active)
+        likes.reset()
+        await step(.refresh)
+        #expect(likes.states[photo.post.id]?.active == true)
+    }
+
+    @Test func slideshowLoadsAtBoundaryAndRefreshesFromHome() async throws {
+        let show = Slideshow(api: api("longFeed"), likes: PostReactions(.like))
+        let auth = try credentials()
+        var requests = 0
+        func step(_ action: Slideshow.Action) async {
+            await show.perform(action, credentials: { requests += 1; return auth }, hidden: { _ in false })
+        }
+        await step(.refresh)
+        await step(.next)
+        #expect(requests == 1)
+        await step(.next)
+        #expect(requests == 3)
+        #expect(show.current?.post.id.hasSuffix("005") == true)
+        await step(.refresh)
+        #expect(show.current?.post.id.hasSuffix("001") == true)
+        #expect(requests == 4)
+    }
+
+    @Test(arguments: [5, 15, 30, 60])
+    func slideshowChecksAtIntervalAndContinuesWhenUnchanged(minutes: Int) async throws {
+        let show = Slideshow(api: api("longFeed"), likes: PostReactions(.like))
+        let auth = try credentials()
+        var requests = 0
+        func step(_ action: Slideshow.Action) async {
+            await show.perform(action, credentials: { requests += 1; return auth }, hidden: { _ in false })
+        }
+        await step(.refresh)
+        let interval = Duration.seconds(minutes * 60)
+        let now = ContinuousClock.now
+        #expect(show.automaticAction(after: interval, now: now + interval - .seconds(1)) == .next)
+        let due = show.automaticAction(after: interval, now: now + interval)
+        #expect(due == .check)
+        await step(due)
+        #expect(requests == 2)
+        #expect(show.current?.post.id.hasSuffix("002") == true)
+        #expect(show.automaticAction(after: interval) == .next)
+        await step(.check)
+        #expect(show.current?.post.id.hasSuffix("005") == true)
+    }
+
+    @Test func slideshowPeriodicCheckPicksUpNewLeadingMedia() async throws {
+        let show = Slideshow(api: api("longFeed"), likes: PostReactions(.like))
+        let auth = try credentials()
+        await show.perform(.refresh, credentials: { auth }, hidden: { $0.id.hasSuffix("001") })
+        #expect(show.current?.post.id.hasSuffix("002") == true)
+        await show.perform(.check, credentials: { auth }, hidden: { _ in false })
+        #expect(show.current?.post.id.hasSuffix("001") == true)
+    }
+
+    @Test func slideshowReadsServerAtEndEvenWhenLastPageIsHidden() async throws {
+        let show = Slideshow(api: api(), likes: PostReactions(.like))
+        let auth = try credentials()
+        var requests = 0
+        func step(_ action: Slideshow.Action, hideLast: Bool = false) async {
+            await show.perform(action, credentials: { requests += 1; return auth },
+                               hidden: { hideLast && $0.id.hasSuffix("002") })
+        }
+        await step(.refresh)
+        await step(.next, hideLast: true)
+        #expect(requests == 3)
+        #expect(show.current?.post.id.hasSuffix("001") == true)
+        await step(.next)
+        #expect(show.current?.post.id.hasSuffix("002") == true)
+        let end = show.automaticAction(after: .seconds(3600))
+        #expect(end == .refresh)
+        await step(end)
+        #expect(requests == 5)
+        #expect(show.current?.post.id.hasSuffix("001") == true)
+    }
+
+    @Test func refreshDropsNewlyProtectedLastPostEvenWithContinuation() async throws {
+        let show = Slideshow(api: api("longFeed"), likes: PostReactions(.like))
+        let auth = try credentials()
+        let token = try JSONDecoder().decode(TokenResponse.self, from: Data(#"{"access_token":"updated-token","token_type":"Bearer","expires_in":3600}"#.utf8))
+        let updated = try Credentials(instance: auth.instance, clientID: "test-client", token: token)
+        await show.perform(.refresh, credentials: { auth }, hidden: { _ in false })
+        await show.perform(.check, credentials: { updated }, hidden: { _ in false })
+        #expect(show.current?.post.id.hasSuffix("001") == true)
+        await show.perform(.next, credentials: { updated }, hidden: { _ in false })
+        #expect(show.current?.post.id.hasSuffix("005") == true)
+    }
+
+    @Test func retryAtHiddenTailStartsNewCycleFromServer() async throws {
+        let show = Slideshow(api: api(), likes: PostReactions(.like))
+        let auth = try credentials()
+        await show.perform(.refresh, credentials: { auth }, hidden: { _ in false })
+        await show.perform(.next, credentials: { throw URLError(.timedOut) }, hidden: { _ in false })
+        #expect(show.errorMessage != nil)
+        var requests = 0
+        await show.perform(.retry, credentials: { requests += 1; return auth }, hidden: { $0.id.hasSuffix("002") })
+        #expect(requests == 2)
+        #expect(show.errorMessage == nil)
+        #expect(show.current?.post.id.hasSuffix("001") == true)
+    }
+
+    @Test func slideshowRetriesFailedRestartWithoutSkippingFirstPage() async throws {
+        let show = Slideshow(api: api("longFeed"), likes: PostReactions(.like))
+        let auth = try credentials()
+        await show.perform(.refresh, credentials: { auth }, hidden: { _ in false })
+        await show.perform(.next, credentials: { auth }, hidden: { _ in false })
+        await show.perform(.refresh, credentials: { throw URLError(.notConnectedToInternet) }, hidden: { _ in false })
+        #expect(show.errorMessage != nil)
+        #expect(show.current == nil)
+        await show.perform(.retry, credentials: { auth }, hidden: { _ in false })
+        #expect(show.current?.post.id.hasSuffix("001") == true)
+    }
+
+    @Test func slideshowStopsOnPageErrorUntilExplicitRetry() async throws {
+        let show = Slideshow(api: api("invalidCursor"), likes: PostReactions(.like))
+        let auth = try credentials()
+        var requests = 0
+        func step(_ action: Slideshow.Action) async {
+            await show.perform(action, credentials: { requests += 1; return auth }, hidden: { _ in false })
+        }
+        await step(.refresh)
+        await step(.next)
+        #expect(show.errorMessage != nil)
+        await step(.next)
+        #expect(requests == 2)
+        await step(.retry)
+        #expect(requests == 3)
+        #expect(show.errorMessage == nil)
+        #expect(show.current?.post.id.hasSuffix("001") == true)
     }
 
     @Test func skipsNonPhotoPageAndKeepsServerOrderAndDeduplication() async throws {

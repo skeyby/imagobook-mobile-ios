@@ -170,6 +170,7 @@ final class AppStore: ObservableObject {
         await blocks.load(reset: reset, credentials: authorizedCredentials)
     }
 
+    #if !os(tvOS)
     func changeBlock(_ request: BlockRequest) async {
         guard request.session == sessionGeneration, !follows.busy.contains(request.id),
               blocks.blocking(request.id) != request.blocking else { return }
@@ -187,6 +188,7 @@ final class AppStore: ObservableObject {
             }
         }
     }
+    #endif
 
     func submitReport(_ target: ReportTarget, draft: NewReport, session: Int) async throws {
         let id = target.commentID ?? target.postID
