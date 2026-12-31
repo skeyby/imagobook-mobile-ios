@@ -65,6 +65,12 @@
 - Adapt navigation and layout to iPhone, iPad and Mac. Do not make essential actions depend only on touch gestures; provide accessible controls and appropriate pointer/keyboard behavior.
 - Keep loading, empty, unavailable and error states distinct. Do not present unimplemented or unread data as an empty server result, or a partial media scan as a complete profile archive.
 
+## App identity and releases
+
+- Keep ImagoBook (iOS, iPadOS and macOS) and ImagoBookTV (tvOS) on the same App Store Connect record. Both app targets must inherit the same bundle identifier, marketing version, build number and development team from `App/ImagoBook.xcconfig` in Debug and Release. Keep OpenBookCore’s identifier separate.
+- Change versions and build numbers only when requested. Update the shared file once, avoid target overrides, and verify the resolved values for each platform. Keep platform-specific signing profiles and artwork separate.
+- Each platform needs its own archive. Leave Archive and upload to the user unless explicitly asked to perform them.
+
 ## Public App Store documentation
 
 - This repository is public. Document only reusable processes in tracked `AppStore/` files. Use placeholders in examples and synthetic data for screenshots and demo assets.

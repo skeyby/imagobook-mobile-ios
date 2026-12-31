@@ -1,0 +1,5 @@
+// Shared by both app targets in Debug and Release.
+PRODUCT_BUNDLE_IDENTIFIER = it.brancatelli.imagobook.mobile
+MARKETING_VERSION = 1.0.2
+CURRENT_PROJECT_VERSION = 16
+DEVELOPMENT_TEAM = 7N73LAQU36

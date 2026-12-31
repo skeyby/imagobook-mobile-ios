@@ -19,7 +19,8 @@ def replace(path, before, after):
 
 
 bundle = "it.brancatelli.imagobook.mobile"
-for name in ("ImagoBook.xcodeproj/project.pbxproj", "App/Info.plist",
+for name in ("ImagoBook.xcodeproj/project.pbxproj", "App/ImagoBook.xcconfig",
+             "App/Info.plist", "App/TV/Info.plist",
              "App/KeychainStore.swift", "Sources/OpenBookCore/OAuth.swift"):
     path = work / name
     text = path.read_text()
